@@ -5,12 +5,13 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import { WATER_Y, groundHeight } from '../game/world';
-import { bodyR } from '../game/giants';
+import { bodyR, giantOf, type Tele } from '../game/giants';
 import { WATER_U } from './season';
 
 const RINGS = 48, DROPS = 220;
 /** spray asked for from elsewhere (the river dragon breaking the surface): where, how many drops, how hard, a ring */
 export const WATER_FX: { x: number; z: number; n: number; p: number; r?: number }[] = [];
+type Spray = { x: number; z: number; n: number; power: number; due: number; yaw?: number; radius: number };
 
 function softTex() {
   const c = document.createElement('canvas');
@@ -58,7 +59,10 @@ export function WaterFx({ sim }: { sim: Sim }) {
       root.add(s);
       return { s, t: 0, v: new THREE.Vector3(), size: 0.2 };
     });
-    return { root, rings, drops, last: new Map<number, { ripple: number; hit: number }>(), clock: 0 };
+    return {
+      root, rings, drops, last: new Map<number, { ripple: number; hit: number }>(), clock: 0,
+      serpentMarks: new Map<string, { landed: boolean; nextCurl: number; seen: number }>(), sprays: [] as Spray[],
+    };
   }, []);
 
   const ring = (x: number, z: number, r0: number, r1: number, life: number) => {
@@ -69,15 +73,65 @@ export function WaterFx({ sim }: { sim: Sim }) {
     it.r1 = r1;
     it.m.visible = true;
   };
-  const splash = (x: number, z: number, n: number, power: number) => {
+  const splash = (x: number, z: number, n: number, power: number, yaw?: number) => {
     for (let k = 0; k < n; k++) {
       const d = S.drops.find((q) => q.t <= 0) ?? S.drops[Math.floor(Math.random() * DROPS)];
-      const a = Math.random() * Math.PI * 2, out = (0.6 + Math.random()) * power;
+      const a = yaw === undefined ? Math.random() * Math.PI * 2 : yaw + (Math.random() - 0.5) * 1.2;
+      const out = (0.6 + Math.random()) * power * (yaw === undefined ? 1 : 2.4);
       d.s.position.set(x + Math.cos(a) * 0.3 * power, WATER_Y + 0.1, z + Math.sin(a) * 0.3 * power);
       d.v.set(Math.cos(a) * out, (2.5 + Math.random() * 3.5) * power, Math.sin(a) * out);
       d.size = (0.15 + Math.random() * 0.25) * Math.sqrt(power);
       d.t = 0.7 + Math.random() * 0.5;
       d.s.visible = true;
+    }
+  };
+
+  const serpentSplash = (t: Tele) => {
+    // Co-op replaces the telegraph objects each snapshot, so key by the mark's fixed footprint.
+    const key = `${t.owner}:${t.shape}:${t.x}:${t.z}:${t.yaw}:${t.r}:${t.r2}`;
+    let mark = S.serpentMarks.get(key);
+    if (!mark) S.serpentMarks.set(key, (mark = { landed: false, nextCurl: 0, seen: S.clock }));
+    mark.seen = S.clock;
+    const schedule = (x: number, z: number, n: number, power: number, radius: number, delay = 0, yaw?: number) => {
+      if (S.sprays.length >= 100 || groundHeight(x, z) > WATER_Y - 0.12) return;
+      S.sprays.push({ x, z, n, power, radius, due: S.clock + delay, yaw });
+    };
+    if (t.t < t.wind) {
+      if (t.shape === 'ring' && t.t >= mark.nextCurl) {
+        mark.nextCurl = t.t + 0.1;
+        const progress = t.t / t.wind, radius = t.r + (t.r2 - t.r) * progress;
+        for (let i = 0; i < 3; i++) {
+          const a = t.t * 7 + i * Math.PI * 2 / 3;
+          schedule(t.x + Math.cos(a) * radius, t.z + Math.sin(a) * radius, 3, 0.6 + progress, 1.5, 0, a + Math.PI / 2);
+        }
+      }
+      return;
+    }
+    if (mark.landed) return;
+    mark.landed = true;
+    if (t.shape === 'line' || t.shape === 'cone') {
+      const heading = -t.yaw - Math.PI / 2;
+      const steps = t.shape === 'line' ? 7 : 4;
+      for (let i = 1; i <= steps; i++) {
+        const d = t.r * i / steps;
+        const spread = t.shape === 'cone' ? Math.sin(t.r2) * d * 0.45 : t.r2 * 0.55;
+        for (const side of [-1, 1]) {
+          const x = t.x + Math.cos(heading) * d - Math.sin(heading) * spread * side;
+          const z = t.z + Math.sin(heading) * d + Math.cos(heading) * spread * side;
+          schedule(x, z, 5, 1.35, 2.8, (i - 1) * 0.035, heading);
+        }
+      }
+    } else if (t.shape === 'ring' || t.r >= 9) {
+      const radius = t.shape === 'ring' ? t.r2 + (t.r - t.r2) * 0.62 : t.r * 0.8;
+      for (let i = 0; i < 14; i++) {
+        const a = i / 14 * Math.PI * 2;
+        schedule(t.x + Math.cos(a) * radius, t.z + Math.sin(a) * radius, 7, 1.65, 3.1, i * 0.017, a);
+      }
+      schedule(t.x, t.z, 12, 1.2, t.r + 2);
+    } else {
+      const breach = t.r >= 5;
+      schedule(t.x, t.z, breach ? 40 : 11, breach ? 2.65 : 1.3, t.r + 2);
+      if (breach) schedule(t.x, t.z, 12, 1.1, t.r + 4, 0.16);
     }
   };
 
@@ -110,10 +164,22 @@ export function WaterFx({ sim }: { sim: Sim }) {
     }
     // a giant's blow landing in the water throws a wall of it up
     for (const t of sim.teles)
-      if (t.t >= t.wind && t.t - dt < t.wind && groundHeight(t.x, t.z) < WATER_Y - 0.3) {
+      if (giantOf(sim.fighters[t.owner])?.look === 'serpent') {
+        if (sim.indoor < 0 && Math.hypot(t.x - cam.x, t.z - cam.z) < 90) serpentSplash(t);
+      } else if (t.t >= t.wind && t.t - dt < t.wind && groundHeight(t.x, t.z) < WATER_Y - 0.3) {
         splash(t.x, t.z, 24, t.shape === 'circle' ? 1.6 + t.r * 0.1 : 1.4);
         ring(t.x, t.z, 0.5, t.r + 2, 1.4);
       }
+    if (sim.indoor >= 0) S.sprays.length = 0;
+    for (const [key, mark] of S.serpentMarks)
+      if (S.clock - mark.seen > 0.4) S.serpentMarks.delete(key);
+    for (let i = S.sprays.length - 1; i >= 0; i--) {
+      const e = S.sprays[i];
+      if (e.due > S.clock) continue;
+      splash(e.x, e.z, e.n, e.power, e.yaw);
+      ring(e.x, e.z, 0.35, e.radius, e.yaw === undefined ? 1.25 : 0.75);
+      S.sprays.splice(i, 1);
+    }
     // white water by day, a dim grey under the moon (these are unlit: they must not glow at night)
     const lum = 0.16 + 0.84 * Math.min(1, Math.max(0, WATER_U.uDay.value));
     for (let e = WATER_FX.shift(); e; e = WATER_FX.shift()) {

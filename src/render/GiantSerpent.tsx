@@ -224,6 +224,9 @@ export const serpentLive = () => ({
   spin: 0,
   ang: new Float32Array(NB * 3),
   vel: new Float32Array(NB * 3),
+  pitchTarget: new Float32Array(NB),
+  yawTarget: new Float32Array(NB),
+  rollTarget: new Float32Array(NB),
   y: 0,
   z: 0,
   roll: 0,
@@ -258,7 +261,6 @@ export interface SerpentIn {
   chain?: Float32Array;
 }
 
-const ease = (x: number) => 1 - (1 - x) * (1 - x);
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const WAVE = [0.05, 0.08, 0.11, 0.14, 0.16, 0.18];
 /** in the water the tail lies along the surface (in the file it is held up behind) */
@@ -291,9 +293,15 @@ export function poseSerpent(body: SerpentBody, L: SerpentLive, I: SerpentIn) {
   L.t += dt;
   L.ph += dt * (1.6 + Math.min(I.speed, 12) * 0.3);
   // targets: X (pitch: + head down / tail up on the back chain is - ), Y (yaw: + to its left), R (roll)
-  const X = new Float32Array(NB), Y = new Float32Array(NB), R = new Float32Array(NB);
-  let lift = 0, push = 0, roll = Math.sin(L.ph) * 0.03 * I.swim, rootPitch = 0, spin = 0;
+  const X = L.pitchTarget, Y = L.yawTarget, R = L.rollTarget;
+  X.fill(0);
+  Y.fill(0);
+  R.fill(0);
   const turn = Math.max(-2, Math.min(2, I.turn));
+  let lift = Math.sin(L.ph * 0.65) * 0.018 * I.swim, push = 0;
+  let roll = (Math.sin(L.ph - 0.4) * 0.055 - turn * 0.065) * I.swim;
+  let rootPitch = Math.sin(L.ph - 0.8) * 0.035 * I.swim;
+  let spin = 0;
   // swimming: a wave down the body to the fin (bigger as it goes faster; a slower second wave so it never repeats),
   // small humps, the tail along the water; turning, the tail swings out behind and the head leads
   const amp = 0.8 + Math.min(1, I.speed / 6) * 0.7;
@@ -334,8 +342,11 @@ export function poseSerpent(body: SerpentBody, L: SerpentLive, I: SerpentIn) {
   const mv = I.dead ? null : I.move;
   if (mv) {
     L.gest = '';
-    const W = mv.wind, t = mv.t, pre = ease(clamp01(t / W)), post = t > W ? (t - W) / 0.6 : 0;
-    const hit = t > W ? (post < 0.25 ? post / 0.25 : Math.max(0, 1 - (post - 0.25) / 0.75)) : 0;
+    const W = mv.wind, t = mv.t, strike = t - W;
+    const pre = smooth(0, W * 0.8, t) * (1 - smooth(0.18, 0.48, strike));
+    const post = Math.max(0, strike / 0.5);
+    // Start the snap just before contact so the spring-damped head meets the hit.
+    const hit = smooth(-0.15, 0.025, strike) * (1 - smooth(0.055, 0.42, strike));
     const rear = (k: number) => {
       X[SHOULDER] += -0.4 * k;
       X[NECK] += -0.35 * k;
@@ -351,11 +362,12 @@ export function poseSerpent(body: SerpentBody, L: SerpentLive, I: SerpentIn) {
         X[NECK] += 0.4 * hit;
         X[HEAD] += -0.2 * hit;
         X[JAW] = 0.6 * pre * (1 - hit) - 0.08 * hit;
-        push += 0.2 * hit;
+        push += 0.16 * hit - 0.06 * pre * (1 - hit);
+        lift += 0.045 * hit;
         break;
       case 'jtail': {
         // the tail drawn round to one side, then whipped across; the forelegs braced, the head turned to follow
-        const sw = clamp01(post / 0.3);
+        const sw = smooth(-0.18, 0.075, strike);
         BACK.forEach((b, j) => {
           Y[b] += (0.3 * pre * (1 - sw) - 0.45 * sw * Math.max(0, 1 - post)) * (0.6 + j * 0.15);
           X[b] += -0.15 * pre * (1 - sw); // up out of the water before the blow
@@ -364,21 +376,23 @@ export function poseSerpent(body: SerpentBody, L: SerpentLive, I: SerpentIn) {
         look += -0.5 * pre * (1 - sw);
         for (const k of [0, 1]) X[UP + k] += 0.25 * pre;
         X[JAW] = 0.35 * pre;
-        spin = (t > W ? 3.2 : 0) * Math.max(0, 1 - post);
+        spin = -0.22 * pre * (1 - sw) + 0.68 * sw * (1 - smooth(0.09, 0.5, strike));
+        roll += 0.18 * (hit - pre * (1 - sw));
         break;
       }
       case 'spout': {
-        rear(pre);
-        const on = t > W ? Math.max(0, 1 - post) : 0;
+        rear(pre * (1 - hit * 0.6));
+        const on = smooth(-0.07, 0.04, strike) * (1 - smooth(0.19, 0.46, strike));
         X[NECK] += 0.3 * on;
         X[HEAD] += -0.3 * on + (on > 0 ? Math.sin(t * 40) * 0.03 : 0);
         X[JAW] = 0.25 * pre + 0.45 * on;
         claws(0.4 * pre, 0);
+        push -= on * 0.045;
         break;
       }
       case 'whirl': {
         // curls into a ring and turns, the legs drawn in
-        const c = Math.max(pre, t > W ? Math.max(0, 1 - post * 0.6) : 0);
+        const c = pre * (1 - smooth(0.14, 0.5, strike));
         BACK.forEach((b) => (Y[b] += 0.45 * c));
         Y[SHOULDER] += 0.35 * c;
         Y[NECK] += 0.3 * c;
@@ -387,13 +401,15 @@ export function poseSerpent(body: SerpentBody, L: SerpentLive, I: SerpentIn) {
           X[MID + k] += (LEGS[k].front ? 0.5 : -0.5) * c;
         }
         X[JAW] = 0.3 * c;
-        spin = 2.8 * c;
+        spin = Math.sin(Math.PI * smooth(0, W + 0.5, t)) * 0.95;
+        roll -= 0.19 * c;
         break;
       }
       case 'dive': {
         // under, then up out of the water onto you, claws first
-        const Rr = 0.55, up = t > W - Rr ? clamp01((t - (W - Rr)) / Rr) : 0;
-        lift += -0.3 * pre * (1 - up) + 0.05 * up * (1 - hit);
+        const up = smooth(W - 0.48, W - 0.08, t);
+        const breach = up * (1 - smooth(0.07, 0.47, strike));
+        lift += -0.26 * pre * (1 - up) * I.swim + 0.16 * breach - 0.05 * hit;
         X[SHOULDER] += 0.3 * pre * (1 - up) - 0.45 * up * (1 - hit) + 0.25 * hit;
         X[NECK] += 0.2 * pre * (1 - up) - 0.35 * up * (1 - hit) + 0.35 * hit;
         claws(up * (1 - hit), hit * 0.8);
@@ -499,9 +515,9 @@ export function poseSerpent(body: SerpentBody, L: SerpentLive, I: SerpentIn) {
     }
     X[JAW] = 0.5;
   }
-  // every joint on its spring (two half steps: stiff joints stay steady at low frame rates)
-  const h = dt / 2;
-  for (let s = 0; s < 2; s++)
+  const steps = Math.max(1, Math.ceil(dt * 120));
+  const h = dt / steps;
+  for (let s = 0; s < steps; s++)
     for (let i = 0; i < NB; i++) {
       const w = STIFF[i], z = DAMP[i];
       for (let c = 0; c < 3; c++) {
@@ -517,8 +533,7 @@ export function poseSerpent(body: SerpentBody, L: SerpentLive, I: SerpentIn) {
   L.roll += (roll - L.roll) * k;
   L.rootPitch += (rootPitch - L.rootPitch) * k;
   L.wade += (I.wade - L.wade) * (1 - Math.exp(-dt * 3));
-  if (spin) L.spin += spin * dt;
-  else L.spin -= Math.sin(L.spin) * Math.min(1, dt * 2); // back to facing its way
+  L.spin += (spin - L.spin) * (1 - Math.exp(-dt * 12));
   body.inner.position.set(0, L.y + L.wade / S, -SP[ROOT][0] + L.z);
   body.inner.rotation.set(L.rootPitch, L.spin, L.roll);
 }
@@ -545,6 +560,12 @@ export function bodyPath(P: ReturnType<typeof pathLive>, nx: number, nz: number,
     for (let k = 0; k < 9; k++) {
       d[k * 2] = bx;
       d[k * 2 + 1] = bz;
+    }
+    q[2] = nx;
+    q[3] = nz;
+    for (let k = 1; k < 9; k++) {
+      q[(k + 1) * 2] = q[k * 2] + bx * SEG[k];
+      q[(k + 1) * 2 + 1] = q[k * 2 + 1] + bz * SEG[k];
     }
     P.ok = true;
   }
@@ -662,7 +683,10 @@ function Serpent({ sim, f }: { sim: Sim; f: Fighter }) {
     const swim = clamp01((WATER_Y - 0.3 - ground) / 1.3);
     const wade = swim * Math.min(0, WATER_Y + 0.15 - (f.pos[1] + SP[ROOT][1] * S));
     const st = (f as any).giant as { move: { m: { id: string; wind: number }; t: number } | null; open: number } | undefined;
-    poseSerpent(body, live, { dt, chain: path.yaw, speed: live.speed, turn: 0, look, swim, move: st?.move ? { id: st.move.m.id, wind: st.move.m.wind, t: st.move.t } : null, open: (st?.open ?? 0) > 0, dead: live.deadT, wade });
+    const move = st?.move;
+    // Guests interpolate the action clock between host snapshots.
+    const moveT = move ? Math.max(move.t, Math.min(move.t + 0.14, f.actT)) : 0;
+    poseSerpent(body, live, { dt, chain: path.yaw, speed: live.speed, turn: live.turnR, look, swim, move: move ? { id: move.m.id, wind: move.m.wind, t: moveT } : null, open: (st?.open ?? 0) > 0, dead: live.deadT, wade });
     // where it cuts the water: white water round it (the river shader), spray where it breaks the surface fast
     g.updateMatrixWorld(true);
     let on = 0;

@@ -652,6 +652,9 @@ function runMove(s: Sim, f: Fighter, def: GiantDef, st: GState, _t: Fighter, dt:
 function landFx(s: Sim, f: Fighter, def: GiantDef, m: GiantMove, mk: Tele) {
   const y = s.floorAt(mk.x, mk.z) + 0.15;
   s.shake(m.fx === 'roar' || m.fx === 'slam' ? 0.8 : 0.5, mk.x, mk.z);
+  // WaterFx draws the river dragon's foam and spray at the surface; keep land feedback on dry ground.
+  const serpentWater = def.look === 'serpent' && s.indoor < 0;
+  if (serpentWater && (mk.shape === 'circle' || mk.shape === 'ring') && groundHeight(mk.x, mk.z) < WATER_Y - 0.12) return;
   if (m.fx === 'ice' && !m.drop) {
     // 寒冰: the ground bursts into spikes of ice over the mark (a strip's grow away from the one who threw it)
     const g = s.floorAt(mk.x, mk.z);
@@ -679,7 +682,9 @@ function landFx(s: Sim, f: Fighter, def: GiantDef, m: GiantMove, mk: Tele) {
     const fx = -Math.sin(mk.yaw), fz = -Math.cos(mk.yaw);
     for (let k = 1; k <= 6; k++) {
       const u = (k / 6) * mk.r;
-      s.vfx('sparkBurst', [mk.x + fx * u, s.floorAt(mk.x + fx * u, mk.z + fz * u) + 0.3, mk.z + fz * u], 10, def.color, 5, 0.1, 'up', 0.7);
+      const x = mk.x + fx * u, z = mk.z + fz * u;
+      if (serpentWater && groundHeight(x, z) < WATER_Y - 0.12) continue;
+      s.vfx('sparkBurst', [x, s.floorAt(x, z) + 0.3, z], 10, def.color, 5, 0.1, 'up', 0.7);
     }
   }
 }
