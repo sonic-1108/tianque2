@@ -43,7 +43,7 @@ import { kitAfter, kitGuard, kitHidden, kitSpeed, kitStep, kitSwing } from './ki
 import { NPCS, QUESTS, fromStory, type NpcRole } from './quests';
 import { controlRemote, hostKill, makeCoopSlots } from '../net/coop';
 import { makeGhosts } from '../net/world';
-import { END_TOUCH, doEndTouch, endTouch, makeEndgame, newEnd, onEndKill, onPlayerDown, roomOpen, startTower, endTower, stepEndgame } from './endgame';
+import { END_TOUCH, doEndTouch, endTouch, makeEndgame, newEnd, onEndKill, onPlayerDown, roomOpen, startTower, endTower, stepEndgame, towerBest } from './endgame';
 import { ALL_FOLK, ROOMS, ROOM_Y, roomAt, roomSpawn, roomExit, roomRealm } from './interiors';
 import { pushOutOfRealm, realmFloor, realmGap } from './realms';
 import { hasPerk } from './wardrobe';
@@ -921,7 +921,9 @@ export class Sim {
       (g.type === 'hunt' && !!P.done?.hunt) ||
       (g.type === 'gear' && (P.gear ?? []).length >= g.n) ||
       (g.type === 'giants' && g.keys.every((k) => !!P.done?.['seal:' + k])) ||
-      (g.type === 'tianmo' && !!P.done?.['tianmo']);
+      (g.type === 'tianmo' && !!P.done?.['tianmo']) ||
+      (g.type === 'jiao' && !!P.done?.['jiao']) ||
+      (g.type === 'tower' && towerBest(P) >= g.floor);
     if (done) {
       Q.state = 'ready';
       if (q.auto) return this.turnInQuest();

@@ -5,7 +5,7 @@ import { FOLK, PLACES, placeOf } from './places';
 import { GD_PAV, roadPoint } from './layout';
 import { HOME } from './village';
 import { RIVALS, roadPath, type EscortSpec } from './jianghu';
-import { ABYSS } from './endLayout';
+import { ABYSS, JIAO_POOL, TOWER } from './endLayout';
 
 export type Goal =
   | { type: 'learn' } // learn a first move (K)
@@ -27,7 +27,9 @@ export type Goal =
   | { type: 'escort' } // bring someone safely along a road (Quest.escort)
   // 后传 (endgame.ts): after 伪帝
   | { type: 'giants'; keys: string[] } // beat each of these giants again (镇魔四印)
-  | { type: 'tianmo' }; // beat 天魔本相 in 天魔窟
+  | { type: 'tianmo' } // beat 天魔本相 in 天魔窟
+  | { type: 'jiao' }
+  | { type: 'tower'; floor: number };
 
 export type NpcRole = 'elder' | 'doctor' | 'teller';
 
@@ -483,6 +485,49 @@ export const QUESTS: Quest[] = (() => {
     xp: 600,
   });
   q.push({ title: '散人之道', giver: 'elder', intro: '你学过七家的招，一家都不属于。到了三十级，按 K 可以转职，学一家的大招。也可以一直做个散人。路怎么走，你自己定。', done: '青石村记住你了。天阙的钟，往后由你来敲。', goal: { type: 'level', level: 30 }, xp: 500 });
+  q.push({
+    title: '东河来信',
+    giver: 'elder',
+    auto: true,
+    chapter: {
+      name: '续章 · 河灯照夜',
+      text: '天魔窟封住以后，东河停了三天渡船。\n第四天，有个船工走到青石村，带来一封被河水泡透的信。信上还看得清的，只有「试炼塔」三个字。',
+    },
+    intro: '船工说，有人从试炼塔运来一块旧镇石，半路翻了船。慧明正在查石上的来历，你去问问他。',
+    done: '镇石出自试炼塔。河蛟在水底盘着，不清了河道，船工没法把石头捞起来。',
+    goal: { type: 'talk', npc: 'doctor' },
+    xp: 500,
+  });
+  q.push({
+    title: '清渡口',
+    giver: 'doctor',
+    direct: true,
+    auto: true,
+    intro: '去大地图上标着「蛟」的水潭，打倒覆舟河蛟。已经除掉它的话，船工就可以直接下水。',
+    done: '船工从水下捞起了镇石。慧明擦去淤泥，认出背面刻的是试炼塔第十层的旧印。',
+    goal: { type: 'jiao' },
+    xp: 2600,
+  });
+  q.push({
+    title: '塔上寻印',
+    giver: 'doctor',
+    direct: true,
+    auto: true,
+    intro: '去天阙试炼塔，打通第十层，让塔门记下你的战绩。以前打通过，第十层的刻记也算数。',
+    done: '第十层的刻记和镇石背面的旧印对上了：这块石头原是护住东河渡口的，战乱时才被搬上了塔。慧明让船工把它送回旧址。',
+    goal: { type: 'tower', floor: 10 },
+    xp: 3800,
+  });
+  q.push({
+    title: '渡口复航',
+    giver: 'elder',
+    direct: true,
+    auto: true,
+    intro: '东河重新开渡了。回青石村找石伯，告诉他船工带回来的消息。',
+    done: '石伯把第一张渡船票夹进了村里的账簿。入夜以后，东河两岸又能看见对岸的灯了。',
+    goal: { type: 'talk', npc: 'elder' },
+    xp: 900,
+  });
   // fewer dens to clear, so each story step pays more
   for (const x of q) x.xp = Math.round(x.xp * 1.6);
   return q;
@@ -526,6 +571,8 @@ export function goalPos(g: Goal): [number, number] | null {
     return [sm.x, sm.z];
   }
   if (g.type === 'tianmo') return [ABYSS.x, ABYSS.z];
+  if (g.type === 'jiao') return JIAO_POOL;
+  if (g.type === 'tower') return [TOWER.x, TOWER.z];
   return null;
 }
 /** "he walks the road out to the north, 180 to 290 steps out" */
@@ -583,5 +630,5 @@ export function fromStory(idx: number, from: 2 | 3 | 4) {
     if (QUESTS[i].v6 || QUESTS[i].v5 || (from <= 3 && QUESTS[i].v4) || (from === 2 && QUESTS[i].v3)) continue;
     if (++k === idx) return i;
   }
-  return QUESTS.length;
+  return QUESTS.findIndex((q) => q.title === '东河来信');
 }

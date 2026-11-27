@@ -219,6 +219,8 @@ function QuestTracker({ sim }: { sim: Sim }) {
   else if (g.type === 'post') what = '拔掉一处伪朝关卡（大地图上的“关卡”）';
   else if (g.type === 'escort') what = sim.jh.escort?.waiting ? `去接${sim.jh.escort.name}` : `护送${sim.jh.escort?.name ?? ''}，别让他倒下`;
   else if (g.type === 'gear') what = `去张记铁铺打造装备 ${(sim.progress.gear ?? []).length} / ${g.n}`;
+  else if (g.type === 'jiao') what = '打倒覆舟河蛟（大地图上的「蛟」）';
+  else if (g.type === 'tower') what = `打通天阙试炼塔第 ${g.floor} 层（大地图上的「塔」）`;
   const tgt = questTarget(sim);
   const dist = tgt ? Math.round(Math.hypot(tgt[0] - p[0], tgt[1] - p[2])) : 0;
   return (
