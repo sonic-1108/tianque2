@@ -203,8 +203,8 @@ function All({ sim }: { sim: Sim }) {
               </span>
               <span>
                 <button onClick={() => whisper(p.n)}>私聊</button>
-                {!friends.has(p.i) && <button onClick={() => addFriend(p.i)}>加好友</button>}
-                <button onClick={() => invite(sim, p.i)}>邀请组队</button>
+                {!p.bot && !friends.has(p.i) && <button onClick={() => addFriend(p.i)}>加好友</button>}
+                {!p.bot && <button onClick={() => invite(sim, p.i)}>邀请组队</button>}
               </span>
             </div>
           ))}

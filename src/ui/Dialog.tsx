@@ -150,6 +150,7 @@ function PlayerDialog({ sim, onClose }: { sim: Sim; onClose: () => void }) {
   const box = useNumberKeys();
   const f = sim.fighters[sim.dialog], id = (f as any).other as string;
   const friend = world.friends.some((x) => x.id === id);
+  const bot = world.players.find((p) => p.i === id)?.bot;
   return (
     <div className="dialog talk-in" ref={box}>
       <div className="dialog-name">
@@ -161,9 +162,9 @@ function PlayerDialog({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         <button className="hot" onClick={() => (chat('near', `向${f.name}抱拳：幸会！`), onClose())}>
           抱拳问好
         </button>
-        {!friend && <button onClick={() => (addFriend(id), onClose())}>加为好友</button>}
+        {!bot && !friend && <button onClick={() => (addFriend(id), onClose())}>加为好友</button>}
         <button onClick={() => (window.dispatchEvent(new CustomEvent('tq-whisper', { detail: f.name })), onClose())}>私聊</button>
-        <button onClick={() => (invite(sim, id), onClose())}>邀请组队</button>
+        {!bot && <button onClick={() => (invite(sim, id), onClose())}>邀请组队</button>}
         <button onClick={onClose}>离开 (F)</button>
       </div>
     </div>

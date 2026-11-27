@@ -11,11 +11,13 @@ import { account, onAuth } from './account';
 import { coop, hostRoom, joinRoom } from './coop';
 import { HEROES } from '../game/heroes';
 import { GARMENTS } from '../game/wardrobe';
+import { groundHeight } from '../game/world';
 
 export const GHOSTS = 16;
 export interface Other {
   i: string;
   n: string;
+  bot?: boolean;
   x: number;
   y: number;
   z: number;
@@ -140,7 +142,7 @@ function onMsg(m: any) {
       world.rev++;
       break;
     case 'w':
-      world.players = m.ps ?? [];
+      world.players = (m.ps ?? []).map((p: Other) => p.bot ? { ...p, y: groundHeight(p.x, p.z) } : p);
       break;
     case 'chat':
       push(m);

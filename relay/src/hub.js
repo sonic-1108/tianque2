@@ -36,6 +36,16 @@ const cleanText = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, 
 const cleanName = (s) => cleanText(s, 12);
 const SAVE_MAX = 600000;
 
+// System characters have stable identities and never need a login session.
+const AI_HEROES = [
+  { i: 'ai-songfeng', n: '松风剑客〔AI〕', m: 'hero-jianke.glb', l: 24, x: 4, z: -13, yaw: 0, reply: '幸会。我在青石村北边值守。迷路时，按 M 看大地图。' },
+  { i: 'ai-qinghe', n: '青禾药师〔AI〕', m: 'dixian.glb', l: 20, x: 12, z: 5, yaw: -1.5, reply: '受伤了就去找慧明，他就在青石村里。' },
+  { i: 'ai-beidu', n: '北渡游侠〔AI〕', m: 'ranger.glb', l: 28, x: -12, z: -2, yaw: 1, reply: '要和朋友并肩闯江湖，按 O 去「组队」开个房间。' },
+];
+const AI_PRESENCE = AI_HEROES.map(({ reply, ...hero }) => ({
+  ...hero, bot: true, y: 0, vx: 0, vz: 0, a: 'idle', h: 1, r: -1, g: '', p: null,
+}));
+
 export class Hub {
   constructor(state, env) {
     this.state = state;
@@ -130,6 +140,7 @@ export class Hub {
       if (!EMAIL.test(email)) return json({ error: '邮箱格式不对' }, 400);
       if (!/^[0-9a-f]{64}$/.test(pw)) return json({ error: '密码没有按规矩加密' }, 400);
       if ([...name].length < 2) return json({ error: '名号至少两个字' }, 400);
+      if (AI_HEROES.some((hero) => hero.n === name)) return json({ error: '这个名号由江湖系统保留' }, 409);
       if (this.limited('reg:' + ip, 6, 3600000)) return json({ error: '注册太频繁，过一会儿再来' }, 429);
       if (this.one('SELECT id FROM accounts WHERE email = ?', email)) return json({ error: '这个邮箱已经注册过了' }, 409);
       if (this.one('SELECT id FROM accounts WHERE name = ?', name)) return json({ error: '这个名号已经有人用了' }, 409);
@@ -215,13 +226,15 @@ export class Hub {
     for (const f of this.rows('SELECT b FROM friends WHERE a = ?', id)) if (live.has(f.b)) this.to(f.b, { t: 'fon', id, on });
   }
   /** the list of everyone out there, to everyone (throttled) */
+  presence() {
+    return JSON.stringify({ t: 'w', ps: [...AI_PRESENCE, ...[...this.st.values()].map(({ at, ...p }) => p)] });
+  }
   broadcast(force = false, except) {
     const now = Date.now();
     if (!force && now - this.sent < 180) return;
     this.sent = now;
     for (const [k, v] of this.st) if (now - v.at > 12000) this.st.delete(k);
-    const ps = [...this.st.values()].map(({ at, ...p }) => p);
-    const msg = JSON.stringify({ t: 'w', ps });
+    const msg = this.presence();
     for (const { ws, a } of this.sockets()) if (a.id && ws !== except) this.put(ws, msg);
   }
   async webSocketMessage(ws, msg) {
@@ -250,6 +263,7 @@ export class Hub {
       const mail = this.rows('SELECT src, text, at, (SELECT name FROM accounts WHERE id = src) AS name FROM mail WHERE dst = ? ORDER BY n', me.id);
       this.sql.exec('DELETE FROM mail WHERE dst = ?', me.id);
       this.put(ws, JSON.stringify({ t: 'hello', me: { id: me.id, name: me.name }, friends: this.friendsOf(me.id), reqs: this.requestsOf(me.id), mail, log: this.log.slice(-30) }));
+      this.put(ws, this.presence());
       if (first) this.tellFriends(me.id, true);
       return;
     }
@@ -307,7 +321,14 @@ export class Hub {
         for (const o of this.sockets()) if (o.a.id && o.a.party === a.party) this.put(o.ws, s);
       } else {
         // 私聊: by id or by 名号; a friend who's away finds it waiting
-        const tgt = this.one('SELECT id, name FROM accounts WHERE id = ? OR name = ?', String(m.to ?? ''), String(m.to ?? ''));
+        const recipient = String(m.to ?? '');
+        const hero = AI_HEROES.find((h) => h.i === recipient || h.n === recipient);
+        if (hero) {
+          this.to(a.id, { ...out, to: hero.i, toName: hero.n });
+          this.to(a.id, { t: 'chat', ch, from: hero.i, name: hero.n, text: hero.reply, at: now, to: a.id, toName: a.name });
+          return;
+        }
+        const tgt = this.one('SELECT id, name FROM accounts WHERE id = ? OR name = ?', recipient, recipient);
         if (!tgt) return this.put(ws, JSON.stringify({ t: 'sys', text: '没有这个人' }));
         const w = { ...out, to: tgt.id, toName: tgt.name };
         if (this.online().has(tgt.id)) this.to(tgt.id, w);
