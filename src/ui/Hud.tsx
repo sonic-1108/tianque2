@@ -12,7 +12,7 @@ import type { Sim } from '../game/sim';
 import { ULT_CHARGE } from '../game/sim';
 import { SKILLS } from '../game/skills';
 import { DENS, FOE_KINDS, bossNameOf, menNameOf } from '../game/foes';
-import { giantOpen, giantPhase } from '../game/giants';
+import { giantOf, giantOpen, giantPhase } from '../game/giants';
 import { WORLD_R } from '../game/world';
 import { ROADS } from '../game/layout';
 import { PLACES } from '../game/places';
@@ -278,17 +278,20 @@ function GiantBar({ sim }: { sim: Sim }) {
   const g = sim.fighters[sim.giantFight];
   if (!g || g.hp <= 0) return null;
   const open = giantOpen(g) > 0, ph = giantPhase(g);
+  const monk = giantOf(g)?.key === 'kuhan';
+  const fire = monk && ph === 3;
   return (
     <div className={'giant-bar' + (open ? ' open' : '')}>
       <div className="gb-name">
-        {g.name} <span>{['', '一', '二', '三'][ph]}阶</span>
+        {fire ? '焚窟火僧 · 苦寒' : g.name} <span>{['', '一', '二', '三'][ph]}阶</span>
         {open && <em>破绽！伤害翻倍</em>}
       </div>
       <div className="gb-bar">
         <i style={{ width: `${(g.hp / g.maxHp) * 100}%` }} />
-        <s style={{ left: '33.3%' }} />
-        <s style={{ left: '66.6%' }} />
+        <s style={{ left: monk ? '50%' : '33.3%' }} />
+        <s style={{ left: monk ? '75%' : '66.6%' }} />
       </div>
+      {fire && <div className="gb-name"><span>岩浆正在蔓延 · 站上未发红的石地</span></div>}
     </div>
   );
 }

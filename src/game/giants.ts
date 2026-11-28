@@ -11,6 +11,8 @@ import type { Fighter } from './types';
 
 import { FOE_KINDS } from './foes';
 import { WATER_Y, groundHeight } from './world';
+import { realmById, realmGap } from './realms';
+import { KUHAN_FIRE } from './kuhanLava';
 
 export type TeleShape = 'circle' | 'ring' | 'cone' | 'line';
 export interface Tele {
@@ -49,7 +51,7 @@ export interface GiantMove {
   weight: number;
   anim: string;
   /** what it looks like landing */
-  fx: 'slam' | 'rocks' | 'roar' | 'sweep' | 'beam' | 'ice' | 'water' | 'blood' | 'gold';
+  fx: 'slam' | 'rocks' | 'roar' | 'sweep' | 'beam' | 'ice' | 'water' | 'blood' | 'gold' | 'lava';
   /** calls this many of its men (from its pool) */
   adds?: number;
   /** drags whoever is within the mark toward its middle while it winds up (a whirlpool), metres a second */
@@ -234,22 +236,20 @@ export const GIANTS: Record<string, GiantDef> = {
       { id: 'nova', name: '天魔解体', shape: 'ring', at: 'self', r: 20, r2: 5, wind: 1.8, dmg: 0.4, knock: 16, phase: 3, weight: 2, anim: 'skill_slash', fx: 'roar' },
     ],
   },
-  // 冰窟狂僧 · 苦寒 (owner: he was weak, and fought with the 梵音 monk's moves): a man, not a giant, in the old temple's
-  // ice cave, every blow of his ice: a freezing palm, icicles from the roof, a prison of ice round him, a dash over the
-  // ice, an avalanche, lotuses of ice, and at the last 万载寒域, where the only safe place is right beside him
+  // 苦寒 begins with ice and breaks into the fire phase below half health.
   kuhan: {
     key: 'kuhan',
     name: '冰窟狂僧 · 苦寒',
     model: 'boss-kuhan.glb',
-    scale: 1,
-    bodyR: 0.6,
-    bodyH: 2.0,
+    scale: 2.45,
+    bodyR: 1.45,
+    bodyH: 4.45,
     hpMul: 1, // his life is set when he is made (snow.ts)
     color: '#9fe6ff',
     look: 'gold',
     ground: 18,
     intro: '冰上坐着的老僧睁开了眼，眉毛上结着霜。「又一个想下山去敲钟的？」他一掌按在冰上，整座寒寺都裂开了。看清地上的圈：被冻住了就飞快地交替按 A、D。',
-    phaseLines: ['（苦寒的袈裟冻成了冰甲，窟顶的冰锥一根根松动了）', '（他把自己封进寒冰，又破冰而出：「三十年了，没人走得出这座寺」）'],
+    phaseLines: ['苦寒披上冰甲，窟顶的冰锥开始松动。', '冰甲碎了，底下全是火。岩浆正在蔓延，快往没有发红的石地走！'],
     adds: [],
     helpers: [],
     moves: [
@@ -258,8 +258,11 @@ export const GIANTS: Record<string, GiantDef> = {
       { id: 'kh_prison', name: '冰魄寒狱', shape: 'ring', at: 'self', r: 9, r2: 2.6, wind: 1.5, dmg: 0.16, knock: 5, freeze: 4, open: 1.8, phase: 1, weight: 2, anim: 'skill_slash', fx: 'ice' },
       { id: 'kh_dash', name: '踏冰追魂', shape: 'line', at: 'self', r: 15, r2: 1.5, wind: 0.95, dmg: 0.17, knock: 9, rush: true, phase: 2, weight: 3, anim: 'attack_1', fx: 'ice' },
       { id: 'kh_avalanche', name: '雪崩掌', shape: 'cone', at: 'self', r: 12, r2: 0.55, wind: 1.4, dmg: 0.21, knock: 10, freeze: 4, open: 2.4, phase: 2, weight: 2, anim: 'skill_spell', fx: 'ice' },
-      { id: 'kh_lotus', name: '冰莲绽', shape: 'circle', at: 'target', r: 4.2, n: 3, spread: 6, wind: 1.6, dmg: 0.18, knock: 6, freeze: 4, phase: 3, weight: 2, anim: 'skill_spell', fx: 'ice' },
-      { id: 'kh_domain', name: '万载寒域', shape: 'ring', at: 'self', r: 16, r2: 2.4, wind: 2.2, dmg: 0.3, knock: 8, freeze: 7, open: 3, phase: 3, weight: 2, anim: 'skill_slash', fx: 'ice' },
+      { id: 'kh_lotus', name: '冰莲绽', shape: 'circle', at: 'target', r: 4.2, n: 3, spread: 6, wind: 1.6, dmg: 0.18, knock: 6, freeze: 4, phase: 2, weight: 2, anim: 'skill_spell', fx: 'ice' },
+      { id: 'kh_domain', name: '万载寒域', shape: 'ring', at: 'self', r: 16, r2: 3.8, wind: 2.2, dmg: 0.3, knock: 8, freeze: 7, open: 3, phase: 2, weight: 2, anim: 'skill_slash', fx: 'ice' },
+      { id: 'kh_fire_palm', name: '焚心一掌', shape: 'cone', at: 'self', r: 12, r2: 0.55, wind: 1.25, dmg: 0.24, knock: 8, open: 1.8, phase: 3, weight: 3, anim: 'skill_spell', fx: 'lava' },
+      { id: 'kh_fire_cross', name: '四脉地火', shape: 'line', at: 'self', r: 15, r2: 1.4, n: 4, spread: Math.PI / 2, wind: 1.55, dmg: 0.28, knock: 8, open: 2.3, phase: 3, weight: 3, anim: 'skill_slash', fx: 'lava' },
+      { id: 'kh_fire_ring', name: '熔狱开坛', shape: 'ring', at: 'self', r: 14, r2: 4.2, wind: 1.9, dmg: 0.32, launch: 5, open: 3, phase: 3, weight: 2, anim: 'skill_slash', fx: 'lava' },
     ],
   },
   // 水战 (owner: fights in the water): a river 蛟 in the wide deep pool below the fisherman, its 水寇 on the banks
@@ -313,6 +316,7 @@ interface GState {
   helpers: number[];
   adds: number[];
   roarT: number;
+  lavaT?: number;
   /** its life as first made (challenges and the tower scale from it) */
   baseHp?: number;
 }
@@ -325,7 +329,7 @@ export function rearmGiant(s: Sim, g: Fighter, o: { hpMul?: number; dmgMul?: num
   if (!st) return;
   st.baseHp ??= g.maxHp;
   g.maxHp = g.hp = Math.round(st.baseHp * (o.hpMul ?? 1));
-  Object.assign(st, { phase: 1, move: null, cd: 2.5, open: 0, awake: false, roarT: 0 });
+  Object.assign(st, { phase: 1, move: null, cd: 2.5, open: 0, awake: false, roarT: 0, lavaT: 0 });
   const a = g as any;
   a.tierDmg = o.dmgMul ?? 1;
   a.tierCd = o.cdMul ?? 1;
@@ -439,6 +443,7 @@ export function giantThink(s: Sim, f: Fighter, dt: number) {
     (f as any).leaveT = 0;
     if (st.awake) {
       st.awake = false;
+      st.lavaT = 0;
       st.move = null;
       s.teles = s.teles.filter((m) => m.owner !== f.id);
       for (const id of st.helpers) bench(s.fighters[id]);
@@ -464,7 +469,9 @@ export function giantThink(s: Sim, f: Fighter, dt: number) {
   f.aggro = true;
   st.open = Math.max(0, st.open - dt);
   // a new phase at two thirds and one third: a roar, a breath, harder moves
-  const want = f.hp < f.maxHp * 0.34 ? 3 : f.hp < f.maxHp * 0.67 ? 2 : 1;
+  const fireMonk = def.key === 'kuhan';
+  const want = f.hp < f.maxHp * (fireMonk ? 0.5 : 0.34) ? 3 : f.hp < f.maxHp * (fireMonk ? 0.75 : 0.67) ? 2 : 1;
+  const fireTransition = fireMonk && want === 3;
   if (want > st.phase) {
     st.phase = want;
     st.move = null;
@@ -473,10 +480,15 @@ export function giantThink(s: Sim, f: Fighter, dt: number) {
     st.roarT = 1.6;
     st.cd = 1.8;
     f.st.invuln = 1.6;
-    s.text(f, def.phaseLines[want - 2] ?? '吼！', def.color);
+    const color = fireTransition ? KUHAN_FIRE : def.color;
+    s.text(f, def.phaseLines[want - 2] ?? '吼！', color);
     s.toast(`${def.name}：${def.phaseLines[want - 2] ?? '吼！'}`);
     s.shake(0.9, f.pos[0], f.pos[2]);
-    s.vfx('ring', [f.pos[0], f.pos[1] + 0.2, f.pos[2]], 12, def.color, 0.9, 0.2, 1.4);
+    s.vfx('ring', [f.pos[0], f.pos[1] + 0.2, f.pos[2]], 12, color, 0.9, 0.2, 1.4);
+    if (fireTransition) {
+      st.lavaT = 0;
+      s.vfx('sparkBurst', [f.pos[0], f.pos[1] + 1.5, f.pos[2]], 42, color, 10, 0.18, 'up', 1.4);
+    } else if (fireMonk) s.vfx('iceRing', f.pos, 2.5, 8, 15, 2.2);
     s.setAct(f, 'cast', 1.6, 'skill_slash');
     // the shout throws everyone near back
     for (const o of foesOf(s, f)) {
@@ -528,14 +540,15 @@ export function giantThink(s: Sim, f: Fighter, dt: number) {
   } else {
     // between moves: turn on its target, close in a little
     s.faceTo(f, t.pos[0], t.pos[2]);
-    if (d > def.bodyR + 5) {
+    if (d > def.bodyR + 5 && !fireMonk) {
       const dx = (t.pos[0] - f.pos[0]) / d, dz = (t.pos[2] - f.pos[2]) / d;
       a.wish = [dx * 0.55, dz * 0.55];
     }
   }
   if ((st.cd -= dt) > 0 || st.open > 0) return;
   // the next move: from those its phase knows, the near ones liked when you're close, the far ones when you're not
-  const pool = def.moves.filter((m) => m.phase <= st.phase && !(m.id === (a.lastMove ?? '')));
+  const pool = def.moves.filter((m) => m.phase <= st.phase && m.id !== a.lastMove &&
+    (!fireMonk || (m.fx === 'lava') === (st.phase === 3)));
   let total = 0;
   const w = pool.map((m) => {
     const reach = m.at === 'target' ? 30 : m.shape === 'line' ? m.r : m.r + def.bodyR;
@@ -556,8 +569,9 @@ function startMove(s: Sim, f: Fighter, def: GiantDef, st: GState, m: GiantMove, 
   s.faceTo(f, t.pos[0], t.pos[2]);
   const fx = -Math.sin(f.yaw), fz = -Math.cos(f.yaw);
   const marks: Tele[] = [];
+  const color = m.fx === 'lava' ? KUHAN_FIRE : def.color;
   const lay = (shape: TeleShape, x: number, z: number, yaw: number, r: number, r2: number) => {
-    const T: Tele = { shape, x, z, yaw, r, r2, t: 0, wind: m.wind, color: def.color, owner: f.id };
+    const T: Tele = { shape, x, z, yaw, r, r2, t: 0, wind: m.wind, color, owner: f.id };
     marks.push(T);
     s.teles.push(T);
   };
@@ -580,8 +594,22 @@ function startMove(s: Sim, f: Fighter, def: GiantDef, st: GState, m: GiantMove, 
   }
   st.move = { m, t: 0, marks, done: false };
   if (m.rush) st.move.rushTo = m.at === 'target' ? [marks[0].x, marks[0].z] : [f.pos[0] + fx * (m.r - 2), f.pos[2] + fz * (m.r - 2)];
+  if (def.key === 'kuhan' && st.move.rushTo) {
+    const cave = realmById('icecave');
+    if (cave) {
+      const [tx, tz] = st.move.rushTo;
+      const [x, , z] = f.pos;
+      let fraction = 0;
+      for (let i = 1; i <= 14; i++) {
+        const u = i / 14;
+        if (realmGap(cave, x + (tx - x) * u, z + (tz - z) * u) < def.bodyR + 0.45) break;
+        fraction = u;
+      }
+      st.move.rushTo = [x + (tx - x) * fraction, z + (tz - z) * fraction];
+    }
+  }
   s.setAct(f, 'cast', m.wind + 0.6, m.anim);
-  s.text(f, m.name, def.color);
+  s.text(f, m.name, color);
 }
 
 function runMove(s: Sim, f: Fighter, def: GiantDef, st: GState, _t: Fighter, dt: number) {
@@ -627,7 +655,7 @@ function runMove(s: Sim, f: Fighter, def: GiantDef, st: GState, _t: Fighter, dt:
         }
         // a share of the victim's life (the player's pool doubled when healing stopped coming free: blows take three quarters of what they did)
         const share = (o.team === 'player' ? m.dmg * 0.75 : m.dmg * 0.6) * (def.soft ?? 1) * ((f as any).tierDmg ?? 1);
-        s.hit(f, o, o.maxHp * share, { noScale: true, knock: m.knock, launch: m.launch, down: m.launch ? 0.9 : undefined, heavy: true, fromX: mk.shape === 'circle' ? mk.x : f.pos[0], fromZ: mk.shape === 'circle' ? mk.z : f.pos[2], color: def.color });
+        s.hit(f, o, o.maxHp * share, { noScale: true, knock: m.knock, launch: m.launch, down: m.launch ? 0.9 : undefined, heavy: true, fromX: mk.shape === 'circle' ? mk.x : f.pos[0], fromZ: mk.shape === 'circle' ? mk.z : f.pos[2], color: mk.color });
         // 天狼's frost locks whoever it catches in ice
         if (m.freeze && o.hp > 0) s.freeze(o, m.freeze);
       }
@@ -674,10 +702,10 @@ function landFx(s: Sim, f: Fighter, def: GiantDef, m: GiantMove, mk: Tele) {
     }
   }
   if (mk.shape === 'circle') {
-    s.vfx('ring', [mk.x, y, mk.z], mk.r * 1.2, def.color, 0.9, 0.15, 0.6);
-    s.vfx('sparkBurst', [mk.x, y + 0.4, mk.z], 26, m.fx === 'rocks' ? '#9a8b7a' : def.color, 7, 0.12, 'up', 0.9);
+    s.vfx('ring', [mk.x, y, mk.z], mk.r * 1.2, mk.color, 0.9, 0.15, 0.6);
+    s.vfx('sparkBurst', [mk.x, y + 0.4, mk.z], 26, m.fx === 'rocks' ? '#9a8b7a' : mk.color, 7, 0.12, 'up', 0.9);
   } else if (mk.shape === 'ring') {
-    s.vfx('ring', [mk.x, y, mk.z], mk.r, def.color, 1, 0.25, 0.8);
+    s.vfx('ring', [mk.x, y, mk.z], mk.r, mk.color, 1, 0.25, 0.8);
     s.vfx('ring', [mk.x, y + 0.5, mk.z], mk.r * 0.7, '#ffffff', 0.6, 0.15, 0.5);
   } else {
     // a strip or a fan: bursts along it
@@ -686,7 +714,7 @@ function landFx(s: Sim, f: Fighter, def: GiantDef, m: GiantMove, mk: Tele) {
       const u = (k / 6) * mk.r;
       const x = mk.x + fx * u, z = mk.z + fz * u;
       if (serpentWater && groundHeight(x, z) < WATER_Y - 0.12) continue;
-      s.vfx('sparkBurst', [x, s.floorAt(x, z) + 0.3, z], 10, def.color, 5, 0.1, 'up', 0.7);
+      s.vfx('sparkBurst', [x, s.floorAt(x, z) + 0.3, z], 10, mk.color, 5, 0.1, 'up', 0.7);
     }
   }
 }

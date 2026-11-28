@@ -18,6 +18,7 @@ import { realmById, realmFloor, realmOpen } from './realms';
 import { ROOMS } from './interiors';
 import { makeGiant, rearmGiant } from './giants';
 import { stepSnowRoute } from './snowRoute';
+import { stepKuhanLava } from './kuhanLava';
 export { SNOW_CAMP };
 /** fires that warm you: the camp's, and two rock shelters up on the snow */
 export const SNOW_FIRES: [number, number][] = [
@@ -62,7 +63,7 @@ export { SNOW_TRAIL } from './snowmap';
 const CAVE = realmById('icecave');
 /** the room the cave's inside is (looked up when wanted: interiors.ts is made after this module) */
 const caveRoom = () => ROOMS.find((r) => r.realm === 'icecave')?.id;
-export const MONK_AT: [number, number] = CAVE ? realmOpen(CAVE, 0, -24) : [-822, -843];
+export const MONK_AT: [number, number] = CAVE ? realmOpen(CAVE, -3, -26) : [-822, -843];
 const monkY = () => (CAVE ? realmFloor(CAVE, MONK_AT[0], MONK_AT[1]) : groundHeight(MONK_AT[0], MONK_AT[1]));
 /** the snowfield's bounds, for the wolves and the map */
 export const inSnowfield = (x: number, z: number) => x < -380 && x > -920 && z < -560 && z > -920;
@@ -166,6 +167,7 @@ export function stepSnow(s: Sim, dt: number) {
     }
   }
   stepSnowRoute(s, monkBeatenHere);
+  stepKuhanLava(s, dt);
   // the wolves feel your blows: a basic swing in its striking moment, or a move just let go, in front within reach
   const swinging = (p.act === 'attack' && p.actT > 0.08 && p.actT < 0.4) || (!!p.run && (p.run.t ?? 0) < 0.7);
   if (swinging) {

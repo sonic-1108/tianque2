@@ -99,6 +99,9 @@ export const GIANT_MOTION: Record<string, GMotion> = {
   kh_avalanche: { ...PUSH, strike: 0.35 },
   kh_lotus: ROAR,
   kh_domain: POUND,
+  kh_fire_palm: PUSH,
+  kh_fire_cross: { ...SWEEP, spin: 0.55 },
+  kh_fire_ring: POUND,
   // 天魔本相
   claw: { ...SWEEP, spin: 1 },
   stomp: POUND,

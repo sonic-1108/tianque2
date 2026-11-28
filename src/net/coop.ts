@@ -258,7 +258,7 @@ export function hostAfterStep(s: Sim, dt: number) {
     if (a.benched || a.away || a.ghost || (f.hp <= 0 && f.actT > 3 && f.team !== 'ally') || !near(f)) continue;
     const row: any[] = [f.id, r1(f.pos[0]), r2(f.pos[1]), r1(f.pos[2]), r2(f.yaw), f.act, f.anim, r2(f.actT), r2(f.actDur), Math.round(f.hp), Math.round(f.maxHp), a.hitAt ?? 0, (a.hitHeavy ? 1 : 0) | (a.frozen ? 2 : 0), f.run ? [f.run.id, r2(f.run.t)] : 0];
     const g = a.giant;
-    row.push(g ? [g.key, g.move ? g.move.m.id : '', g.move ? r2(g.move.t) : 0, r2(g.open), g.phase, g.awake ? 1 : 0] : 0);
+    row.push(g ? [g.key, g.move ? g.move.m.id : '', g.move ? r2(g.move.t) : 0, r2(g.open), g.phase, g.awake ? 1 : 0, g.lavaT === undefined ? null : r2(g.lavaT)] : 0);
     if (key || a.netDirty) row.push(f.model, f.name, f.team);
     a.netDirty = false;
     F.push(row);
@@ -397,9 +397,11 @@ function applySnap(s: Sim, m: any) {
     }
     f.run = row[13] ? ({ ...(f.run ?? {}), id: row[13][0], t: row[13][1] } as any) : null;
     if (row[14] && a.giant) {
-      const [key, mid, mt, open, phase, awake] = row[14];
+      const [key, mid, mt, open, phase, awake, lavaT] = row[14];
       const def = GIANTS[key];
-      a.giant.move = mid ? { m: def.moves.find((x) => x.id === mid), t: mt, marks: [], done: mt >= (def.moves.find((x) => x.id === mid)?.wind ?? 1) } : null;
+      const move = def?.moves.find((x) => x.id === mid);
+      a.giant.move = move ? { m: move, t: mt, marks: [], done: mt >= move.wind } : null;
+      a.giant.lavaT = lavaT ?? undefined;
       a.giant.open = open;
       a.giant.phase = phase;
       a.giant.awake = !!awake;

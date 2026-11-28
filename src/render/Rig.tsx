@@ -48,6 +48,7 @@ const bodyOf = (sim: Sim, f: Fighter) => (f.id === sim.player.id && f.model === 
 /** bodies whose painted metal reads too dark in the world (no reflections to light it): less metal, more colour */
 const LOOK_TUNE: Record<string, { metal: number; bright: number; rough?: number; glow?: [string, number] }> = {
   'giant-tongren.glb': { metal: 0.25, bright: 1.7, rough: 0.7 },
+  'boss-kuhan.glb': { metal: 0.12, bright: 1.35, rough: 0.66 },
   // 剑冢守灵: a ghost in old armour, lit cold blue from inside
   'boss-jianhun.glb': { metal: 0.3, bright: 1.25, glow: ['#5ec8ff', 0.35] },
 };
@@ -446,9 +447,11 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     if (mats && gd) {
       // a giant's skin: blood under it pulsing (or bronze, or gold), a yellow glow while it stands open
       const t = performance.now() / 1000, open = giantOpen(f) > 0, k = body.flash > 0.01 ? body.flash * body.flash * 0.6 : 0;
-      const pulse = 0.1 + giantPhase(f) * 0.03 + Math.sin(t * (giantPhase(f) * 2 + 2)) * 0.07;
+      const ph = giantPhase(f);
+      const pulse = 0.1 + ph * 0.03 + Math.sin(t * (ph * 2 + 2)) * 0.07;
       // a giant with its own painted body (giant-*.glb) is already red: only a faint glow under the skin
       const base = new THREE.Color(gd.color).multiplyScalar(f.model.startsWith('giant-') ? pulse * 0.35 : pulse);
+      if (gd.key === 'kuhan') base.set(ph === 3 ? '#ff7830' : '#8edfff').multiplyScalar(ph === 3 ? 0.44 + 0.12 * Math.sin(t * 7) : 0.2 + pulse * 0.35);
       if (open) base.lerp(new THREE.Color('#ffd84a'), 0.3 + Math.sin(t * 12) * 0.12);
       for (const m of mats) m.emissive.setRGB(base.r + k, base.g + k, base.b + k);
       body.flash *= Math.exp(-dt * 15);
