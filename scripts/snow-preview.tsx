@@ -1,12 +1,13 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {Canvas,useFrame} from '@react-three/fiber';
-import {MeshStandardMaterial} from 'three';
-import {applyCharacterShading} from '../src/render/characterShading';
-import {applyCharacterShading as oldShading} from './old-character-shading';
+import {Color,MeshStandardMaterial} from 'three';
+import {TQ_DYE,applyCharacterShading} from '../src/render/characterShading';
+import {TQ_DYE as oldDye,applyCharacterShading as oldShading} from './old-character-shading';
 
 const old=new URLSearchParams(location.search).has('old');
 const y=125;
+for (const dye of [TQ_DYE,oldDye]) dye.a.value=dye.b.value=new Color('#667788');
 const materials=[new MeshStandardMaterial({color:'#e89427'}),new MeshStandardMaterial({color:'#3bc8ad'})];
 materials.forEach((material,i)=>(old?oldShading:applyCharacterShading)(material,i===0,false));
 function Aim() {
