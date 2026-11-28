@@ -6,7 +6,7 @@ const fs=require('node:fs');
   fs.mkdirSync(process.env.FRAMES,{recursive:true});
   const page=await browser.newPage({viewport:{width:640,height:420}});
   const fail=[];
-  page.on('pageerror',e=>fail.push(e.message));
+  page.on('pageerror',e=>{console.log(e.message);fail.push(e.message);});
   page.on('console',m=>{if(m.type()==='error'&&/WebGLProgram|Shader Error/.test(m.text())) fail.push(m.text());});
   for(const [name,query] of [['before','?old'],['after','']]) {
    await page.goto('http://127.0.0.1:4173/tianque2/snow-preview.html'+query);
