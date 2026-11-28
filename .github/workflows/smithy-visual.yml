@@ -18,6 +18,7 @@ jobs:
       - run: npm run typecheck && npm run build
       - name: Install isolated browser
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
           npm install --prefix "$RUNNER_TEMP/river-tools" playwright
           "$RUNNER_TEMP/river-tools/node_modules/.bin/playwright" install chromium
       - name: Render encounter
