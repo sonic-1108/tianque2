@@ -25,15 +25,18 @@ export function applyCharacterShading(m: THREE.MeshStandardMaterial, isPlayer: b
       sh.uniforms.tqDyeK = TQ_DYE.k;
     }
     // 飞虫沙暴: everything above world height tqCut is gone (eaten from the head down), with a glowing ragged edge
-    sh.uniforms.tqCut = cut ?? { value: 99 };
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float tqWY;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\ntqWY = (modelMatrix * vec4(transformed, 1.0)).y;');
-    let f = sh.fragmentShader.replace('void main() {', 'uniform float tqDark;\nuniform float tqCut;\nvarying float tqWY;\nvoid main() {');
-    f = f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    let f = sh.fragmentShader.replace('void main() {', 'uniform float tqDark;\nvoid main() {');
+    if (cut) {
+      sh.uniforms.tqCut = cut;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float tqWY;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\ntqWY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      f = f.replace('void main() {', 'uniform float tqCut;\nvarying float tqWY;\nvoid main() {');
+      f = f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float tqGrain = fract(sin(dot(floor(gl_FragCoord.xy / 2.0), vec2(12.9898, 78.233))) * 43758.5453);
       float tqEdge = tqCut + (tqGrain - 0.5) * 0.16 - tqWY;
       if (tqEdge < 0.0) discard;`);
+    }
     if (monkGold) {
       f = f
         .replace('#include <map_fragment>', `#include <map_fragment>
@@ -106,7 +109,7 @@ export function applyCharacterShading(m: THREE.MeshStandardMaterial, isPlayer: b
           diffuseColor.rgb = mix(tqSuit, tqC, max(tqSkin, tqHair));
         }`);
     }
-    f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    if (cut) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += vec3(0.9, 0.55, 0.2) * (1.0 - smoothstep(0.0, 0.07, tqEdge)) * step(tqCut, 50.0) * 1.5;`);
     f = f.replace('#include <aomap_fragment>', `#include <aomap_fragment>
       {
@@ -119,6 +122,6 @@ export function applyCharacterShading(m: THREE.MeshStandardMaterial, isPlayer: b
       }`);
     sh.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'tq-char-' + (isPlayer ? 'p' : 'e') + (monkGold ? 'g' : '') + (suit ? 's' : '') + (hemp ? 'h' : '');
+  m.customProgramCacheKey = () => 'tq-char-' + (isPlayer ? 'p' : 'e') + (monkGold ? 'g' : '') + (suit ? 's' : '') + (hemp ? 'h' : '') + (cut ? 'c' : '');
   m.needsUpdate = true;
 }
