@@ -1,7 +1,7 @@
 // 兵器图谱 (G anywhere; 打造 at 张记铁铺 with 张大锤): the nine elements' weapon lines, five stages each, what every stage
 // takes and where those things come from; the materials by element; armour and charms; the old plain weapons and the
 // prizes. Forging and reforging only at the smithy (`make`); wearing anywhere. Logic in game/forge.ts, data in mats.ts.
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Sim } from '../game/sim';
 import { AFFINITY, EL, ELS, FORM_NAME, FORM_OF, GRADE_NAME, LINE_FORM, MATS, PAIRED, RESONANCE, STAGES, fwArt, fwId, fwName, holdsLine, matId, matName, recipe, BASE_MATS, type El, type Form } from '../game/mats';
 import { fwBlock, fwForge, houseOf, ownedStage, wielded } from '../game/forge';
@@ -12,7 +12,7 @@ type Tab = 'atlas' | 'mats' | 'armor' | 'old';
 
 /** a weapon drawn as a silhouette in its element's light; the stages add glow, runes and a halo */
 export function WeaponGlyph({ form, el, n, size = 56 }: { form: Form; el: El; n: number; size?: number }) {
-  const E = EL[el], id = `g${el}${n}${form}`;
+  const E = EL[el], id = useId();
   const blade = `url(#${id}b)`;
   const glow = [1.5, 3, 5, 8, 12][n - 1];
   const runes = n >= 2;
@@ -156,127 +156,128 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
   const w = wielded(P);
   const [tab, setTab] = useState<Tab>('atlas');
   const [sel, setSel] = useState<{ el: El; n: number }>(() => (w ? { el: w.el, n: Math.min(5, w.n + 1) } : { el: aff ?? 'fire', n: 1 }));
-  const [flash, setFlash] = useState('');
-  const pro = !!P.hero;
+  const [notice, setNotice] = useState('');
+  const [onlyOwned, setOnlyOwned] = useState(false);
+  const [matQuery, setMatQuery] = useState('');
+  const [onlyReady, setOnlyReady] = useState(false);
+  const [readyElements, setReadyElements] = useState(false);
+  const query = matQuery.trim().toLowerCase();
+  const materialIds = [...ELS.flatMap((el) => ([0, 1, 2] as const).map((g) => matId(el, g))), ...Object.keys(BASE_MATS)]
+    .filter((id) => (!onlyOwned || (B[id] ?? 0) > 0) && (!query || `${matName(id)} ${MATS[id]?.from ?? BASE_MATS[id]?.from ?? ''}`.toLowerCase().includes(query)));
+  const element = EL[sel.el];
+  const have = ownedStage(P, sel.el);
+  const ready = ELS.filter((el) => {
+    const next = ownedStage(P, el) + 1;
+    return next <= STAGES.length && !fwBlock(sim, el, next, true);
+  });
+  const inspect = (el: El, n: number) => {
+    setSel({ el, n });
+    setNotice('');
+  };
+  const selectElement = (el: El) => inspect(el, Math.min(STAGES.length, ownedStage(P, el) + 1));
+  const confirm = (message: string) => {
+    setNotice(message);
+    bump();
+  };
   return (
     <div className="game-wrap">
-      <div className="game-box atlas-box">
-        <div className="game-title">{make ? '张记铁铺 · 兵器图谱' : '兵器图谱'}</div>
-        <div className="atlas-top">
-          <span className="bag-coins">铜钱 {purse(P)} 文</span>
-          <span className="atlas-hand">
-            手里：{gearName(P, equipped(P).weapon)}
-            {w && <i style={{ color: EL[w.el].color }}> · {EL[w.el].name} {STAGES[w.n - 1].name}{w.res ? ' · 共鸣' : ''}</i>}
-          </span>
-        </div>
-        <div className="ward-tabs">
-          {(
-            [
-              ['atlas', '兵器图谱'],
-              ['mats', '素材'],
-              ['armor', '护甲佩饰'],
-              ['old', '旧兵 · 奖赏'],
-            ] as [Tab, string][]
-          ).map(([k, name]) => (
-            <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-              {name}
-            </button>
-          ))}
-        </div>
-        {tab === 'atlas' && (
-          <div className="atlas-body">
-            <div className="atlas-grid">
-              <div className="ag-head" />
-              {STAGES.map((st) => (
-                <div key={st.n} className={'ag-head' + (st.pro ? ' pro' : '')}>
-                  {st.name}
-                  <small>{st.pro ? '转职后' : `${st.lvl} 级`}</small>
-                </div>
-              ))}
-              {ELS.map((el) => {
-                const E = EL[el], have = ownedStage(P, el);
-                return [
-                  <div key={el} className="ag-row" style={{ color: E.color }}>
-                    <span className="ag-el" style={{ background: E.deep, borderColor: E.color }}>{E.name}</span>
-                    <span className="ag-eff">
-                      {E.effect}
-                      {aff === el && <b className="ag-aff">本命</b>}
-                    </span>
-                  </div>,
-                  ...STAGES.map((st) => {
-                    const n = st.n, mine = have >= n, cur = have === n, on = w?.el === el && w.n === n;
-                    const next = n === have + 1, ready = next && !fwBlock(sim, el, n, true);
-                    const locked = st.pro && !pro;
-                    return (
-                      <button
-                        key={el + n}
-                        className={'ag-cell' + (mine ? ' mine' : '') + (cur ? ' cur' : '') + (on ? ' on' : '') + (ready && make ? ' ready' : '') + (locked ? ' locked' : '') + (sel.el === el && sel.n === n ? ' sel' : '') + (!mine && !next ? ' far' : '')}
-                        onClick={() => setSel({ el, n })}
-                        title={fwName(el, n, house)}
-                      >
-                        <WeaponPic el={el} n={n} size={40} />
-                        <span className="ag-name">{E.names[n - 1]}</span>
-                        {locked && <span className="ag-lock">转职</span>}
-                      </button>
-                    );
-                  }),
-                ];
-              })}
-            </div>
-            <Detail sim={sim} make={make} el={sel.el} n={sel.n} flash={flash} onForge={(msg) => (setFlash(msg), bump(), setTimeout(() => setFlash(''), 900))} onWear={bump} />
+      <div className="game-box atlas-box" role="dialog" aria-modal="true" aria-labelledby="atlas-title">
+        <header className="atlas-header">
+          <div>
+            <h2 id="atlas-title">{make ? '张记铁铺' : '兵器图谱'}</h2>
+            <p className="atlas-hand">当前兵器 <strong>{gearName(P, equipped(P).weapon)}</strong>
+              {w && <span> · {EL[w.el].name}系{w.res ? ' · 共鸣' : ''}</span>}
+            </p>
           </div>
-        )}
-        {tab === 'mats' && (
-          <div className="atlas-mats">
-            <p className="bag-desc">每种敌人掉自己那一系的素材：粗料是寻常人身上的，精料要找头领、悬赏犯、外圈的人，极料一个大头目一天只掉一块。</p>
-            {ELS.map((el) => {
-              const E = EL[el];
-              return (
-                <div key={el} className="am-row">
-                  <span className="ag-el" style={{ background: E.deep, borderColor: E.color, color: E.color }}>{E.name}</span>
-                  {([0, 1, 2] as const).map((g) => {
-                    const id = matId(el, g), M = MATS[id];
+          <div className="atlas-header-actions">
+            <span className="atlas-coins"><strong>{purse(P).toLocaleString('zh-CN')}</strong> 文</span>
+            <button type="button" className="atlas-close" onClick={onClose} aria-label="关闭兵器图谱" title="关闭（Esc）">×</button>
+          </div>
+        </header>
+        <nav className="atlas-tabs" aria-label="铁铺分类">
+          {([
+            ['atlas', '兵器 · 重铸'], ['mats', '材料与来源'], ['armor', '护甲佩饰'], ['old', '旧兵与奖赏'],
+          ] as [Tab, string][]).map(([key, name]) => (
+            <button type="button" key={key} aria-pressed={tab === key} onClick={() => { setTab(key); setNotice(''); }}>{name}</button>
+          ))}
+        </nav>
+        <div className="atlas-content">
+          {tab === 'atlas' && (
+            <div className="atlas-body">
+              <div className="atlas-catalog">
+                <div className="atlas-section-head">
+                  <h3>选择元素</h3>
+                  {make && (ready.length > 0 || readyElements) && (
+                    <button type="button" className="atlas-plain" aria-pressed={readyElements} onClick={() => {
+                      if (!readyElements && !ready.includes(sel.el)) selectElement(ready[0]);
+                      setReadyElements(!readyElements);
+                    }}>
+                      {readyElements ? '显示全部元素' : `只看可锻造 · ${ready.length} 系`}
+                    </button>
+                  )}
+                </div>
+                <div className="atlas-elements" aria-label="兵器元素">
+                  {ELS.filter((el) => !readyElements || ready.includes(el) || el === sel.el).map((el) => (
+                    <button type="button" className="atlas-element" key={el} aria-pressed={sel.el === el} onClick={() => selectElement(el)}>
+                      <span className="ag-el" style={{ background: EL[el].deep, borderColor: EL[el].color, color: EL[el].color }}>{EL[el].name}</span>
+                      <span><strong>{EL[el].effect}</strong><small>{aff === el ? '本命共鸣' : make && ready.includes(el) ? '可锻造' : ownedStage(P, el) ? `已铸到 ${ownedStage(P, el)} 阶` : '未铸造'}</small></span>
+                    </button>
+                  ))}
+                </div>
+                <div className="atlas-section-head"><h3>{element.name}系进阶</h3></div>
+                <div className="atlas-stages" aria-label="兵器进阶">
+                  {STAGES.map((stage) => {
+                    const n = stage.n;
+                    const status = w?.el === sel.el && w.n === n ? '已装备' : have === n ? '已拥有' : have > n ? '已重铸'
+                      : stage.pro && !P.hero ? '转职后解锁' : n === have + 1 && ready.includes(sel.el) && make ? '可锻造' : `需 ${stage.lvl} 级`;
                     return (
-                      <div key={id} className={'am-mat' + ((B[id] ?? 0) > 0 ? '' : ' none')}>
-                        <Seal id={id} size={28} />
-                        <div>
-                          <b>
-                            {M.name} <span className="am-n">× {B[id] ?? 0}</span>
-                          </b>
-                          <div className="bag-desc">{GRADE_NAME[g]}料 · {M.from}</div>
-                        </div>
-                      </div>
+                      <button type="button" className="atlas-stage" key={n} aria-pressed={sel.n === n} onClick={() => inspect(sel.el, n)}>
+                        <WeaponPic el={sel.el} n={n} size={54} />
+                        <strong>{stage.name}</strong><small>{status}</small>
+                      </button>
                     );
                   })}
                 </div>
-              );
-            })}
-            <div className="am-row base">
-              {Object.entries(BASE_MATS).map(([id, b]) => (
-                <div key={id} className="am-mat">
-                  <Seal id={id} size={28} />
-                  <div>
-                    <b>
-                      {b.name} <span className="am-n">× {B[id] ?? 0}</span>
-                    </b>
-                    <div className="bag-desc">{b.from}</div>
-                  </div>
-                </div>
-              ))}
+                <p className="atlas-tip">{make ? '重铸会消耗上一阶兵器。已装备的同系兵器会随之升级。' : '可查看配方或切换已拥有的装备。打造和重铸需找张大锤。'}</p>
+              </div>
+              <Detail sim={sim} make={make} el={sel.el} n={sel.n} onForge={confirm} onWear={bump} />
             </div>
-          </div>
-        )}
-        {(tab === 'armor' || tab === 'old') && <GearList sim={sim} make={make} which={tab} onChange={bump} />}
-        {!make && <div className="game-tip">打造和重铸要到张记铁铺找张大锤；已有的兵器在这里就能换上。</div>}
-        <button className="game-close" onClick={onClose}>
-          离开 (Esc)
-        </button>
+          )}
+          {tab === 'mats' && (
+            <>
+              <div className="atlas-tools">
+                <input type="search" aria-label="搜索材料或来源" placeholder="搜索材料或来源" value={matQuery} onChange={(e) => setMatQuery(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }} />
+                <label><input type="checkbox" checked={onlyOwned} onChange={(e) => setOnlyOwned(e.target.checked)} /> 只看已持有</label>
+              </div>
+              <div className="atlas-materials">
+                {materialIds.map((id) => (
+                  <div className="atlas-mat" key={id}>
+                    <Seal id={id} size={32} />
+                    <div><strong>{matName(id)}</strong><small>{MATS[id] ? `${GRADE_NAME[MATS[id].grade]}料 · ` : ''}{MATS[id]?.from ?? BASE_MATS[id]?.from}</small></div>
+                    <span>×{B[id] ?? 0}</span>
+                  </div>
+                ))}
+              </div>
+              {!materialIds.length && <p className="atlas-empty">没有符合条件的材料。</p>}
+            </>
+          )}
+          {(tab === 'armor' || tab === 'old') && (
+            <>
+              {make && <div className="atlas-tools"><label><input type="checkbox" checked={onlyReady} onChange={(e) => setOnlyReady(e.target.checked)} /> 只看可打造</label></div>}
+              <GearList sim={sim} make={make} which={tab} onlyReady={onlyReady} onChange={bump} onForge={confirm} />
+            </>
+          )}
+        </div>
+        <footer className="atlas-footer">
+          <span role="status">{notice || (make ? '张大锤在此打造、重铸与换装' : '图谱查阅 · 已拥有武器可随时换装')}</span>
+          <button type="button" className="atlas-plain" onClick={onClose}>离开 · Esc</button>
+        </footer>
       </div>
     </div>
   );
 }
 
-function Detail({ sim, make, el, n, flash, onForge, onWear }: { sim: Sim; make: boolean; el: El; n: number; flash: string; onForge: (msg: string) => void; onWear: () => void }) {
+function Detail({ sim, make, el, n, onForge, onWear }: { sim: Sim; make: boolean; el: El; n: number; onForge: (msg: string) => void; onWear: () => void }) {
   const P = sim.progress, B = bag(P), E = EL[el], st = STAGES[n - 1];
   const house = houseOf(P), form = LINE_FORM[el], res = AFFINITY[house ?? ''] === el;
   const have = ownedStage(P, el), mine = have >= n, id = fwId(el, n);
@@ -285,10 +286,9 @@ function Detail({ sim, make, el, n, flash, onForge, onWear }: { sim: Sim; make: 
   const on = equipped(P).weapon === fwId(el, have);
   const extra = el === 'wind' ? '跑得快，出手快' : el === 'earth' ? '少受伤' : el === 'wood' ? '吸血' : el === 'water' ? '回气快' : el === 'metal' ? '暴击' : '';
   return (
-    <div className={'atlas-detail' + (flash ? ' forged' : '')} style={{ borderColor: E.color }}>
+    <section className="atlas-detail" aria-label={fwName(el, n, house)}>
       <div className="ad-pic" style={{ background: `radial-gradient(circle at 50% 45%, ${E.deep} 0%, #120d09 72%)` }}>
-        <WeaponPic el={el} n={n} size={128} />
-        {flash && <div className="ad-flash" style={{ color: E.color }}>{flash}</div>}
+        <WeaponPic el={el} n={n} size={146} />
       </div>
       <div className="ad-name" style={{ color: E.color }}>
         {fwName(el, n, house)}
@@ -302,17 +302,7 @@ function Detail({ sim, make, el, n, flash, onForge, onWear }: { sim: Sim; make: 
       <div className="ad-stats">
         伤害 +{Math.round(st.dmg * 100)}%{extra && ` · ${extra}`} · 特效强度 {Math.round(st.k * (res ? RESONANCE : 1) * 100)}%
       </div>
-      <ul className="ad-fx">
-        <li>
-          <b style={{ color: E.color }}>{E.effect}</b>　{E.desc}
-        </li>
-        <li className={n >= 3 ? '' : 'off'}>
-          <b style={{ color: E.color }}>三阶 · {E.sub[0]}</b>　{E.sub[1]}
-        </li>
-        <li className={n >= 5 ? '' : 'off'}>
-          <b style={{ color: E.color }}>五阶异象 · {E.ult[0]}</b>　{E.ult[1]}
-        </li>
-      </ul>
+      <p className="ad-effect"><b style={{ color: E.color }}>{E.effect}</b>　{E.desc}</p>
       {mine ? (
         <div className="ad-own">
           {have === n ? '已铸成' : `已铸到${STAGES[have - 1].name}`}
@@ -329,6 +319,7 @@ function Detail({ sim, make, el, n, flash, onForge, onWear }: { sim: Sim; make: 
         </div>
       ) : (
         <>
+          <h3 className="atlas-recipe-title">锻造配方</h3>
           <div className="ad-recipe">
             {n > 1 && (
               <div className={'ar-line' + (have >= n - 1 ? '' : ' short')}>
@@ -347,64 +338,71 @@ function Detail({ sim, make, el, n, flash, onForge, onWear }: { sim: Sim; make: 
                     <small>{MATS[m]?.from ?? BASE_MATS[m]?.from}</small>
                   </span>
                   <span className="ar-n">
-                    {h} / {k}
+                    {h} / {k}{h < k && <small>缺 {k - h}</small>}
                   </span>
                 </div>
               );
             })}
-            <div className="ar-line coins">
-              <span>铜钱 {st.coins} 文 · {st.lvl} 级{st.pro ? ' · 转职后' : ''}</span>
+            <div className={'ar-line coins' + (purse(P) < st.coins ? ' short' : '')}>
+              <span>铜钱</span><strong className="ar-n">{purse(P)} / {st.coins} 文</strong>
+            </div>
+            <div className={'ar-line coins' + (P.level < st.lvl || (st.pro && !P.hero) ? ' short' : '')}>
+              <span>锻造门槛</span><strong className="ar-n">{st.lvl} 级{st.pro ? ' · 转职后' : ''}</strong>
             </div>
           </div>
           <button
             className="ad-forge"
             disabled={!!why}
             onClick={() => {
-              if (fwForge(sim, el, n)) onForge(n === 1 ? '铸成！' : '重铸成功！');
+              if (fwForge(sim, el, n)) onForge(`${fwName(el, n, house)} · ${n === 1 ? '打造完成' : '重铸完成'}`);
             }}
           >
-            {why ?? (n === 1 ? '打造' : `重铸到${st.name}`)}
+            {n === 1 ? '打造兵器' : `重铸至${st.name}`}
           </button>
+          {why && <p className="atlas-block">{why}</p>}
         </>
       )}
-    </div>
+      <details className="ad-more">
+        <summary>三阶与五阶特效</summary>
+        <ul className="ad-fx">
+          <li className={n >= 3 ? '' : 'off'}><b style={{ color: E.color }}>三阶 · {E.sub[0]}</b>　{E.sub[1]}</li>
+          <li className={n >= 5 ? '' : 'off'}><b style={{ color: E.color }}>五阶异象 · {E.ult[0]}</b>　{E.ult[1]}</li>
+        </ul>
+      </details>
+    </section>
   );
 }
 
-function GearList({ sim, make, which, onChange }: { sim: Sim; make: boolean; which: 'armor' | 'old'; onChange: () => void }) {
-  const P = sim.progress, E = equipped(P), mine = owned(P);
-  const list = GEAR.filter((g) => (which === 'armor' ? g.slot !== 'weapon' : g.slot === 'weapon')).filter((g) => make || mine.includes(g.id) || g.prize);
+function GearList({ sim, make, which, onlyReady, onChange, onForge }: {
+  sim: Sim; make: boolean; which: 'armor' | 'old'; onlyReady: boolean; onChange: () => void; onForge: (message: string) => void;
+}) {
+  const P = sim.progress, equippedGear = equipped(P), mine = owned(P), B = bag(P);
+  const list = GEAR.filter((g) => (which === 'armor' ? g.slot !== 'weapon' : g.slot === 'weapon'))
+    .filter((g) => make || mine.includes(g.id) || g.prize)
+    .filter((g) => !make || !onlyReady || (!g.prize && !mine.includes(g.id) && !forgeBlock(sim, g)));
+  if (!list.length) return <p className="atlas-empty">暂无符合条件的装备。</p>;
   return (
-    <div className="bag-list">
-      {which === 'old' && <p className="bag-desc">没有元素的老式兵器，和打擂、挑战巨人、试炼塔赢来的彩头。</p>}
+    <div className="atlas-gear">
       {list.map((g) => {
-        const has = mine.includes(g.id), on = E[g.slot as Slot] === g.id;
-        const why = !has ? forgeBlock(sim, g) : null;
-        const cost = [g.coins ? `${g.coins} 文` : '', ...Object.entries(g.mats).map(([m, n]) => `${matName(m)}×${n}`)].filter(Boolean).join(' ');
+        const has = mine.includes(g.id), on = equippedGear[g.slot as Slot] === g.id;
+        const why = !has && !g.prize ? (make ? forgeBlock(sim, g) : '到张记铁铺打造') : null;
         return (
-          <div key={g.id} className={'bag-item' + (on ? ' worn' : '')}>
-            <div>
-              <b>
-                {g.name}
-                <span className="bi-where"> · {SLOT_NAME[g.slot]}</span>
-              </b>
-              <div className="bag-desc">
-                {g.desc}
-                {!has && !g.prize && ` · 要 ${cost}${g.lvl > 1 ? ` · ${g.lvl} 级` : ''}`}
+          <article key={g.id} className="atlas-gear-card">
+            <div className="atlas-gear-heading"><strong>{g.name}</strong><span>{on ? '已装备' : has ? '已拥有' : SLOT_NAME[g.slot]}</span></div>
+            <p>{g.desc}</p>
+            {g.prize && !has && <p className="atlas-prize">获取方式 · {g.prize === 'arena' ? '擂台魁首' : g.prize === 'tower' ? '试炼塔' : '巨人挑战 · 噩梦'}</p>}
+            {!has && !g.prize && (
+              <div className="atlas-costs">
+                {g.lvl > 1 && <span className={P.level < g.lvl ? 'short' : ''}>需 {g.lvl} 级</span>}
+                {g.coins > 0 && <span className={purse(P) < g.coins ? 'short' : ''}>铜钱 {purse(P)} / {g.coins}</span>}
+                {Object.entries(g.mats).map(([id, n]) => (
+                  <span key={id} className={(B[id] ?? 0) < n ? 'short' : ''}>{matName(id)} {B[id] ?? 0} / {n}</span>
+                ))}
               </div>
-            </div>
-            {has ? (
-              <button onClick={() => (wear(sim, g.id), onChange())}>{on ? '卸下' : '穿上'}</button>
-            ) : g.prize ? (
-              <span className="ward-where">{g.prize === 'arena' ? '擂台魁首' : g.prize === 'tower' ? '试炼塔' : '巨人挑战 · 噩梦'}</span>
-            ) : make ? (
-              <button disabled={!!why} onClick={() => (forge(sim, g), onChange())}>
-                {why ?? '打造'}
-              </button>
-            ) : (
-              <span className="ward-where">张记铁铺</span>
             )}
-          </div>
+            {has && <button type="button" className="ad-forge" onClick={() => (wear(sim, g.id), onChange())}>{on ? '卸下' : g.slot === 'weapon' ? '装备兵器' : '穿戴装备'}</button>}
+            {!has && !g.prize && <><button type="button" className="ad-forge" disabled={!!why} onClick={() => { if (forge(sim, g)) onForge(`${g.name} · 打造完成`); }}>打造</button>{why && <p className="atlas-block">{why}</p>}</>}
+          </article>
         );
       })}
     </div>
