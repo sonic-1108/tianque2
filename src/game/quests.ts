@@ -528,6 +528,69 @@ export const QUESTS: Quest[] = (() => {
     goal: { type: 'talk', npc: 'elder' },
     xp: 900,
   });
+  q.push({
+    title: '空船回渡',
+    giver: 'elder',
+    auto: true,
+    v6: true,
+    chapter: {
+      name: '续章 · 夜渡无名',
+      text: '复航后的第三夜，一条空船顺水漂回青石村。船上没有血，只有半截烧焦的灯芯。\n石伯翻开账簿。末班船载了七个人，渡簿上却只记了六个名字。',
+    },
+    intro: '昨晚是更夫值夜。去问问他，船回来以前，河上到底亮了几盏灯。',
+    done: '更夫把梆子翻过来，背面记着两道刻痕：“正渡口亮了一盏，下游也亮了一盏。船头原是朝着正渡口的，瞧见第二盏，才转了舵。”',
+    goal: { type: 'folk', name: '更夫' },
+    xp: 550,
+  });
+  q.push({
+    title: '灯钩上的旧号',
+    giver: 'elder',
+    direct: true,
+    auto: true,
+    v6: true,
+    intro: '更夫在假灯下捡到一截铁钩。去张记铁铺，让张大锤看看钩上的旧号。',
+    done: '张大锤把灯钩按在砧上：“这是伪朝水卡的号。开船的人看见这盏灯，就得靠岸交税。水卡拆了，拿灯收钱的那拨人可没散。”',
+    goal: { type: 'folk', name: '铁匠 · 张大锤' },
+    xp: 600,
+  });
+  q.push({
+    title: '第七个名字',
+    giver: 'elder',
+    direct: true,
+    auto: true,
+    v6: true,
+    intro: '杏娘替末班船的人备过干粮。去酒肆找她，打听渡簿上漏了谁。',
+    done: '杏娘从围裙里掏出一张欠条：“船工周渡没买票，自然没人记他的名字。他把客人领下了船，又趁乱把证词带回来了。人就躲在寨门外，等你送他去驿站。”',
+    goal: { type: 'folk', name: '酒肆掌柜 · 杏娘' },
+    xp: 700,
+  });
+  q.push({
+    title: '护送船工',
+    giver: 'elder',
+    direct: true,
+    auto: true,
+    v6: true,
+    intro: `到寨门外接周渡，把他和证词护送到${dirName(...roadPoint(5, 300))}的驿站。认得这条路的人也认得他的脸，别让他落单。`,
+    escort: {
+      name: '船工 · 周渡', model: 'npc-farmer.glb',
+      path: roadPath(5, 40, innR(5) - 6, undefined, innAt(5)),
+      hello: '他们认得我的船灯，这一路我都不敢点火。证词在怀里，劳你走慢半步。',
+    },
+    done: '驿站收下了证词，请周渡在册上画押。他握着笔想了一会儿，一笔一画写了自己的名字：“船上那六个，我也记得。”',
+    goal: { type: 'escort' },
+    xp: 2200,
+  });
+  q.push({
+    title: '渡册补名',
+    giver: 'elder',
+    direct: true,
+    auto: true,
+    v6: true,
+    intro: '回青石村找石伯。渡口还缺一条规矩，也缺一个名字。',
+    done: '石伯补写了周渡的名字，又在渡册首页添了一行：乘客、船工、小孩，一人一名。更夫往后巡河，正灯每晚都由两个人一起验。\n杏娘提着两碗热酒来，放在你和周渡面前：“这回人齐了。”',
+    goal: { type: 'talk', npc: 'elder' },
+    xp: 1200,
+  });
   // fewer dens to clear, so each story step pays more
   for (const x of q) x.xp = Math.round(x.xp * 1.6);
   return q;

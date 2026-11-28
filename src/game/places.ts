@@ -199,6 +199,15 @@ const RING_TALK = [
   '再往外是七家的旧地，那些人的招式邪门得很。',
   '最外头靠着雪线，听说连官兵都不敢去。',
 ];
+const ROAD_TRAVELLERS = [
+  ['我给县里的茶铺送两篓春茶。背篓能淋雨，茶可不能。', '树皮用刀削掉一截的地方，是我记下的避雨处。'],
+  ['这几匹布是给我姐姐送的。她嫁得远，三年才托人捎来这张尺寸。', '下坡别急，我原先那双布鞋就是在坡上磨穿的。'],
+  ['我来替弟弟取一封家信，驿站说信早到了，邮差倒还没回来。', '写信的人怕信走丢，把同一句话写在了信纸两面。'],
+  ['等前面赶骡子的过去我再走。它闻见我的盐袋，就要追我半里路。', '这袋盐若再受一次潮，就能拿来腌鱼了。'],
+  ['手里的竹箱装着两只新碗。我宁可晚些回家，也得走一条平路。', '窑工说缺一只他也能补。我怕的是再走一趟。'],
+  ['我去学堂接孩子。先生放学晚，我正好多走几步，把腿歇软了再回去。', '孩子给我画了张路图，路一个弯没画，倒是每间茶棚都在。'],
+  ['木匣里是年前赊出去的木尺。人家拿它量了两年布，终于肯还我了。', '驿站伙计让我先把缺口刻下来，他说丢过东西的人才认得记号。'],
+];
 /** the old fisherman's spot: the second nearest bank to the village (the nearest has the watermill), dry ground just
  *  short of the water, with the bearing toward it; world.ts beaches his boat beside him */
 export const FISH_SPOT: [number, number, number] | null = (() => {
@@ -255,7 +264,7 @@ export const FOLK: Folk[] = (() => {
     const k = p.road!;
     out.push({ name: `${p.name}伙计`, model: k % 2 ? 'npc-noodle.glb' : 'npc-peddler.glb', x, z, heal: '歇歇脚（回满生命和内力）', lines: [`这里是${p.name}，往村里走还有好一段路，歇歇再走吧。`, RING_TALK[k % 3], '茶水管够，就是没有好菜。'] });
     const [x2, z2] = placeAt(p, 2.5, 10);
-    out.push({ name: '赶路人', model: ['npc-novice.glb', 'npc-scholar.glb', 'npc-peddler.glb', 'npc-farmer.glb'][k % 4], x: x2, z: z2, walk: 5, life: 'stroll', lines: ['我从外头来，路上的贼一伙比一伙凶。', '你也是要去天阙？那条古道上的灯，听说是自己亮的。', '歇够了，我得在天黑前赶到下一处驿站。'] });
+    out.push({ name: '赶路人', model: ['npc-novice.glb', 'npc-scholar.glb', 'npc-peddler.glb', 'npc-farmer.glb'][k % 4], x: x2, z: z2, walk: 5, life: 'stroll', lines: ROAD_TRAVELLERS[k % ROAD_TRAVELLERS.length] });
   }
   // 青石集: a keeper beside every stall, calling out, and townsfolk strolling the street
   const KEEPERS: Record<string, Omit<Folk, 'x' | 'z'>> = {

@@ -4,9 +4,8 @@ import type { Sim } from '../game/sim';
 import { NPCS, QUESTS, TELLER_LINES } from '../game/quests';
 import { save } from '../game/progress';
 import { ALL_FOLK } from '../game/interiors';
-import { worldRemark } from '../game/life';
 import { BUYERS, ITEMS, SHOPS, bag, buy, done, give, nextCase, priceOf, purse, sell, startSpar, wantOf } from '../game/play';
-import { WARD_SHOPS, outfitTalk } from '../game/wardrobe';
+import { WARD_SHOPS } from '../game/wardrobe';
 import type { Sim as SimT } from '../game/sim';
 import { addFriend, chat, invite, world } from '../net/world';
 import { GIFTS, PARTY_MAX, RIVALS, arenaState, callComp, comps, giftTo, party, setMode, startArena, type Comp } from '../game/jianghu';
@@ -32,16 +31,33 @@ function useNumberKeys() {
   return box;
 }
 
-/** what a villager has heard: where your errand lies, the giants on the land, someone who wishes for something */
-function rumour(sim: SimT, k: number) {
-  const q = sim.quest();
-  const out: string[] = [];
-  if (q) out.push(`听说你在办「${q.title}」？${q.goal.type === 'boss' ? '那东西可不是人能单打独斗的，看清地上的红圈再躲，等它露出破绽再下狠手。' : '打开大地图（M）看看金星标的地方，往那儿去准没错。'}`);
-  const giants = sim.fighters.filter((f) => (f as any).giant && f.hp > 0 && !(f as any).benched);
-  for (const g of giants) out.push(`赶路的人说，${g.name}那边夜里地都在抖。打它别逞强，进它的地界自会有江湖朋友来帮你。`);
-  out.push('最近驿道上不太平，伪朝的兵三个一伙地巡，见了带刀的就拦。', '雪岭上有人看见一朵会发光的雪莲，夜里才瞧得见。', '渔翁说，下游那片深水里住着一条河蛟，掀翻过三条船，身边还跟着一伙水寇。', '城里绸缎庄新到了料子，做身新衣裳去吧，人靠衣装。', '老槐树下天天有人下棋，输了的请一碗面。');
-  return out[k % out.length];
-}
+const VILLAGE_NEWS: Record<string, string> = {
+  '铁匠 · 张大锤': '码头要换系船环。我先打了一个，让他们用最重的船试。撑得住，我再打一排。',
+  '酒肆掌柜 · 杏娘': '从前船工来喝酒，湿衣裳就搭在门槛上。现在我添了根竹竿，省得每个客人都踩他们的袖子。',
+  '酒客': '我替杏娘试过新造的长凳，睡一宿也没塌。她还是收了我一夜的酒钱。',
+  '庙祝 · 慧觉': '渡口的人来还愿，带了两枚铜钱。我让他们留一枚，过河还得回来。',
+  '货郎': '东岸最缺的不是胭脂，是补渔网的粗针。我下趟把货箱重排。',
+  '樵夫 · 老周': '东岸有两棵倒树，木芯还干。我在树身刻了记号，明早去拖回来修船板。',
+  '村妇 · 秀兰': '我在船上认出孩子他爹用过的扁担，顺着问了两户。有人说见过他，这回我想亲自过去。',
+  '更夫': '水面太宽，一声梆子传不了多远。以后我敲两下，西岸的人回一下，我才走。',
+  '灯笼匠 · 胡老爹': '我给正渡口换了灯罩，左边镂一个缺口。隔着雾瞧见那道缺，船工就认得回家的岸。',
+  '窑工 · 陶三': '给渡口烧的灯座，我特意做得厚。风把灯吹歪可以扶，底座翻了就没得扶。',
+  '小丫头 · 糖糖': '我在渡簿上写了自己的名。第一笔歪了，可石伯说谁都认得是我写的。',
+  '放牛娃 · 二牛': '老黄牛看见船就不走了。我绕了半里路，后来才发现它只是想喝水。',
+  '农妇 · 刘嫂': '渡船回来，我就能去对岸换豆种了。去年借的那一捧，我还记得是谁家的。',
+  '教书先生 · 孟夫子': '今天我没让孩子背书。先教他们写名字，出门过渡的时候自己写得上。',
+  '学童 · 小满': '我替不识字的老汉写了名字。他看了半晌，说他这辈子头一回坐船有名有姓。',
+  '学童 · 虎子': '我会写「虎」了。下回谁要我在渡簿上画圈，我就写给他瞧。',
+  '晒太阳的老秦头': '旧渡口开船时，先喊一遍人名。喊名不费多少工夫，倒是省了岸上许多人等。',
+  '挑水的阿四': '正灯修好以后，夜里照到井边。我挑最后一担水时，总算看得清台阶了。',
+  '渔翁 · 老钓': '现在船走正道，我就把钓位往下挪。船工省一脚舵，我省一副钩。',
+};
+const FERRY_STORY_END = QUESTS.findIndex((quest) => quest.title === '渡册补名');
+const VILLAGE_LEADERS = {
+  elder: ['你要是听见寨门哪块木板响，记得告诉我。年轻人耳朵灵，我老了。', '我给每家都留了一页账。借出去的粮好算，受过的恩情难算。'],
+  doctor: ['药柜最上面那格是给小孩留的，都是能泡成甜水的药。', '雨后别急着进林子。露水干一半再去，药草认得最清楚。'],
+  teller: TELLER_LINES,
+};
 
 /** what you can do with a folk besides talk: buy, sell, give what they wished for, play their game */
 function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () => void) {
@@ -175,21 +191,29 @@ export function Dialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
   const f = sim.fighters[sim.dialog];
   if (f && (f as any).ghost) return <PlayerDialog sim={sim} onClose={onClose} />;
   if (f && (f as any).comp) return <CompDialog sim={sim} onClose={onClose} onChange={onChange} />;
+  return <VillageDialog key={sim.dialog} sim={sim} onClose={onClose} onChange={onChange} />;
+}
+
+function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => void; onChange: () => void }) {
+  const f = sim.fighters[sim.dialog];
   const role = (f as any)?.role as 'elder' | 'doctor' | 'teller' | undefined;
   const npc = NPCS.find((n) => n.role === role);
   const [line] = useState(() => TELLER_LINES[Math.floor(Math.random() * TELLER_LINES.length)]);
   const folk = f && (f as any).folk !== undefined ? ALL_FOLK[(f as any).folk] : null;
-  const [pick] = useState(() => Math.random());
   const [say, setSay] = useState<string | null>(null);
   const [turn, setTurn] = useState(0);
   const box = useNumberKeys();
+  const Q = sim.progress.quest;
+  const q = QUESTS[Q.idx];
   if (f && folk) {
-    // now and then they talk about the world: the weather, the season, the festival, what you've been up to
-    // (and how you're dressed)
-    const deeds = [...sim.chronicle.filter((e) => e.talk).map((e) => e.talk!), ...outfitTalk(sim.progress)];
-    const remark = pick < 0.45 ? worldRemark(sim.clock, sim.weather, deeds, pick / 0.45) : null;
     const want = wantOf(sim, folk.name);
-    const said = say ?? (want ? want.ask : remark ?? folk.lines[Math.floor(pick * folk.lines.length)]);
+    const said = say ?? want?.ask ?? folk.lines[0];
+    const news = Q.idx > FERRY_STORY_END ? VILLAGE_NEWS[folk.name] : undefined;
+    const nextLine = () => {
+      const next = want && !say ? 0 : (turn + 1) % folk.lines.length;
+      setTurn(next);
+      setSay(folk.lines[next]);
+    };
     const acts = actionsFor(sim, folk.name, () => onChange(), () => {
       sim.dialog = -1;
       onChange();
@@ -203,22 +227,10 @@ export function Dialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
         </div>
         <div className="dialog-body" key={said}>{said}</div>
         <div className="dialog-btns numbered">
-          <button
-            onClick={() => {
-              setTurn(turn + 1);
-              setSay(folk.lines[(Math.floor(pick * folk.lines.length) + turn + 1) % folk.lines.length]);
-            }}
-          >
+          <button onClick={nextLine}>
             闲聊
           </button>
-          <button
-            onClick={() => {
-              setTurn(turn + 1);
-              setSay(rumour(sim, Math.floor(pick * 7) + turn));
-            }}
-          >
-            打听消息
-          </button>
+          {news && <button onClick={() => setSay(news)}>打听渡口</button>}
           {folk.heal && (
             <button
               onClick={() => {
@@ -241,8 +253,6 @@ export function Dialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
     );
   }
   if (!f || !npc) return null;
-  const Q = sim.progress.quest;
-  const q = QUESTS[Q.idx];
   const mine = q && q.giver === role;
   let body = npc.greet;
   const buttons: { label: string; go: () => void }[] = [];
@@ -267,6 +277,15 @@ export function Dialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
       q?.goal.type === 'talk' && q.goal.npc === 'teller'
         ? '石伯让你来听天阙的事？好，听着。\n\n' + TELLER_LINES.slice(0, 3).join('\n\n') + '\n\n雷彪那封信上的印？那是天阙的金印。可盖印的人，不该还活着。'
         : line;
+  const storyTalk = q?.goal.type === 'talk' && q.goal.npc === role;
+  if (!mine && !storyTalk) {
+    const lines = VILLAGE_LEADERS[npc.role];
+    body = say ?? body;
+    buttons.push({ label: '闲聊', go: () => {
+      setSay(lines[turn % lines.length]);
+      setTurn(turn + 1);
+    } });
+  }
   return (
     <div className="dialog talk-in" ref={box}>
       <div className="dialog-name">{npc.name}</div>
