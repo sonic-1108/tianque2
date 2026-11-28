@@ -150,6 +150,7 @@ export function Seal({ id, size = 30 }: { id: string; size?: number }) {
 
 export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose: () => void }) {
   const [, setN] = useState(0);
+  const detailId = useId();
   const bump = () => setN((k) => k + 1);
   const P = sim.progress, B = bag(P);
   const house = houseOf(P), aff = AFFINITY[house ?? ''];
@@ -238,9 +239,12 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
                     );
                   })}
                 </div>
+                <button type="button" className="atlas-jump atlas-plain" onClick={() => document.getElementById(detailId)?.scrollIntoView({ block: 'start' })}>
+                  查看所选兵器 ↓
+                </button>
                 <p className="atlas-tip">{make ? '重铸会消耗上一阶兵器。已装备的同系兵器会随之升级。' : '可查看配方或切换已拥有的装备。打造和重铸需找张大锤。'}</p>
               </div>
-              <Detail sim={sim} make={make} el={sel.el} n={sel.n} onForge={confirm} onWear={bump} />
+              <Detail sectionId={detailId} sim={sim} make={make} el={sel.el} n={sel.n} onForge={confirm} onWear={bump} />
             </div>
           )}
           {tab === 'mats' && (
@@ -277,7 +281,7 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
   );
 }
 
-function Detail({ sim, make, el, n, onForge, onWear }: { sim: Sim; make: boolean; el: El; n: number; onForge: (msg: string) => void; onWear: () => void }) {
+function Detail({ sectionId, sim, make, el, n, onForge, onWear }: { sectionId: string; sim: Sim; make: boolean; el: El; n: number; onForge: (msg: string) => void; onWear: () => void }) {
   const P = sim.progress, B = bag(P), E = EL[el], st = STAGES[n - 1];
   const house = houseOf(P), form = LINE_FORM[el], res = AFFINITY[house ?? ''] === el;
   const have = ownedStage(P, el), mine = have >= n, id = fwId(el, n);
@@ -286,7 +290,7 @@ function Detail({ sim, make, el, n, onForge, onWear }: { sim: Sim; make: boolean
   const on = equipped(P).weapon === fwId(el, have);
   const extra = el === 'wind' ? '跑得快，出手快' : el === 'earth' ? '少受伤' : el === 'wood' ? '吸血' : el === 'water' ? '回气快' : el === 'metal' ? '暴击' : '';
   return (
-    <section className="atlas-detail" aria-label={fwName(el, n, house)}>
+    <section id={sectionId} className="atlas-detail" aria-label={fwName(el, n, house)}>
       <div className="ad-pic" style={{ background: `radial-gradient(circle at 50% 45%, ${E.deep} 0%, #120d09 72%)` }}>
         <WeaponPic el={el} n={n} size={146} />
       </div>
