@@ -1,0 +1,12 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {Atlas} from '../src/ui/Atlas';
+import {Sim} from '../src/game/sim';
+import {fresh} from '../src/game/progress';
+import {MATS,BASE_MATS} from '../src/game/mats';
+import '../src/styles.css';
+const p={...fresh(),level:30,coins:12345,bag:Object.fromEntries([...Object.keys(MATS),...Object.keys(BASE_MATS)].map(id=>[id,25]))};
+const sim=new Sim(p);
+(globalThis as any).fixture=sim;
+const root=createRoot(document.getElementById('root')!);
+root.render(<Atlas sim={sim} make={!location.search.includes('browse')} onClose={()=>root.unmount()}/>);

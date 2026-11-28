@@ -1,0 +1,46 @@
+const {chromium}=require(process.env.PW);
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+(async()=>{
+ const browser=await chromium.launch();
+ try {
+  fs.mkdirSync(process.env.FRAMES,{recursive:true});
+  const page=await browser.newPage({viewport:{width:1280,height:920}});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const url='http://127.0.0.1:4173/tianque2/smithy-preview.html';
+  const capture=(name)=>page.screenshot({path:process.env.FRAMES+'/'+name+'.png'});
+  await page.goto(url);
+  await page.getByRole('button',{name:'打造兵器',exact:true}).waitFor();
+  assert.equal(await page.locator('.atlas-element').count(),9);
+  await capture('smithy-desktop');
+  await page.getByRole('button',{name:'打造兵器',exact:true}).click();
+  await page.getByRole('status').filter({hasText:'打造完成'}).waitFor();
+  await page.locator('.atlas-stage').nth(1).click();
+  await page.getByRole('button',{name:/重铸至/}).click();
+  await page.getByRole('status').filter({hasText:'重铸完成'}).waitFor();
+  assert.equal(await page.evaluate(()=>globalThis.fixture.progress.gear.length),1);
+  await page.getByRole('button',{name:'卸下',exact:true}).click();
+  await page.getByRole('button',{name:'拿在手里',exact:true}).click();
+  await page.getByRole('button',{name:'材料与来源',exact:true}).click();
+  const count=await page.locator('.atlas-mat').count();assert.ok(count>20);
+  await page.getByRole('searchbox').fill('玄铁');assert.ok((await page.locator('.atlas-mat').count())<count);
+  await capture('smithy-material');
+  await page.getByRole('button',{name:'护甲佩饰',exact:true}).click();
+  await page.getByLabel('只看可打造').check();
+  assert.ok(await page.locator('.atlas-gear-card').count());
+  await capture('smithy-armor');
+  await page.getByRole('button',{name:'旧兵与奖赏',exact:true}).click();
+  await page.getByLabel('只看可打造').uncheck();
+  await page.getByText(/获取方式/).first().waitFor();
+  await page.setViewportSize({width:390,height:740});
+  await page.getByRole('button',{name:'兵器 · 重铸',exact:true}).click();
+  assert.equal(await page.locator('.atlas-content').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+  await capture('smithy-mobile');
+  await page.goto(url+'?browse');
+  assert.ok(await page.getByRole('button',{name:'打造兵器',exact:true}).isDisabled());
+  await page.getByRole('button',{name:'关闭兵器图谱'}).click();
+  await page.getByRole('dialog').waitFor({state:'detached'});
+  assert.deepEqual(errors,[]);
+  console.log('Desktop, mobile, forging, reforging, equipping, filters and outside-shop read-only passed.');
+ } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
