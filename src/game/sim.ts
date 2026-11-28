@@ -35,7 +35,7 @@ function boxedIn(x: number, z: number, g: number) {
   }
   return true;
 }
-import { BAR_KEYS, BAR_R, Progress, STORY_V, gainXp, load, playerMaxHp, playerPower, save, skillPower, xpFor } from './progress';
+import { BAR_KEYS, BAR_R, Progress, STORY_V, gainXp, load, playerMaxHp, pointsAtLevel, playerPower, save, skillPower, xpFor } from './progress';
 import { WANDERER, heroOf } from './heroes';
 import { SKILLS } from './skills';
 import './moves2';
@@ -856,7 +856,7 @@ export class Sim {
         const p = this.player;
         p.level = P.level;
         p.maxHp = fullHp(P); // a bigger pool, but no free refill
-        this.toast(`升级！${P.level} 级 · 技能点 +${ups * 2}，按 K 加点`);
+        this.toast(`升级！${P.level} 级 · 技能点 +${pointsAtLevel(P.level) - pointsAtLevel(P.level - ups)}，按 K 加点`);
         this.emit({ k: 'level', x: p.pos[0], y: p.pos[1], z: p.pos[2], id: PLAYER });
         if (P.level % 5 === 0) this.chron(`你的功夫练到了 ${P.level} 级。`);
         if (P.level === 30) this.toast(P.hero ? '30 级：大招解锁了，按 K 学' : '30 级：可以转职了，按 K 打开技能树');
@@ -994,7 +994,7 @@ export class Sim {
       p.level = P.level;
       p.maxHp = fullHp(P);
       p.hp = p.maxHp;
-      this.toast(`升级！${P.level} 级 · 技能点 +${ups * 2}，按 K 加点`);
+      this.toast(`升级！${P.level} 级 · 技能点 +${pointsAtLevel(P.level) - pointsAtLevel(P.level - ups)}，按 K 加点`);
     }
     this.emit({ k: 'level', x: this.player.pos[0], y: this.player.pos[1], z: this.player.pos[2], id: PLAYER });
     if (q.auto && q.quiet) this.toast(`${q.title} · ${q.done}`);

@@ -58,7 +58,7 @@ export function StartScreen({ onPick }: { onPick: (hero: HeroId | null) => void 
         <button className="pick wanderer" onClick={() => onPick(null)}>
           <img src={IMG + WANDERER.portrait} alt="" />
           <b>散人</b>
-          <small>十八家的基础招都能学（每招最高 5 级），没有大招。30 级可以转职。</small>
+          <small>十八家的基础招都能学（每招最高 10 级），没有大招。30 级可以转职。</small>
         </button>
         {HEROES.map((h) => (
           <button key={h.id} className="pick" style={{ borderColor: h.color }} onClick={() => onPick(h.id)}>
@@ -142,7 +142,7 @@ export function SkillTree({ sim, onClose, onHero }: { sim: Sim; onClose: () => v
           <div>
             <h2>技能树 · {h ? `${h.title} ${h.name}` : '散人'}</h2>
             <div className="sp">
-              Lv {P.level} · 技能点 <b>{spFree(P)}</b> / 共 {spTotal(P)}（每升一级 +2；1 到 5 级每级 1 点，6 到 10 级每级 2 点）
+              Lv {P.level} · 技能点 <b>{spFree(P)}</b> / 共 {spTotal(P)}（升级 +1，逢 5 级再 +1；技能升到 6 级起每级花 2 点）
             </div>
           </div>
           <div className="hdr-btns">

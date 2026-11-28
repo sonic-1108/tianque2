@@ -289,7 +289,9 @@ export const GIANTS: Record<string, GiantDef> = {
       { id: 'whirl', name: '漩涡', shape: 'ring', at: 'self', r: 15, r2: 4, wind: 1.6, dmg: 0.22, knock: 12, pull: 3.2, phase: 1, weight: 2, anim: 'skill_slash', fx: 'roar' },
       { id: 'dive', name: '潜渊突袭', shape: 'circle', at: 'target', r: 6, wind: 1.4, dmg: 0.34, launch: 8, rush: true, open: 3, phase: 2, weight: 3, anim: 'attack_1', fx: 'water' },
       { id: 'rain', name: '暴雨', shape: 'circle', at: 'target', r: 2.8, n: 8, spread: 11, wind: 1.4, dmg: 0.2, knock: 5, adds: 2, phase: 2, weight: 2, anim: 'skill_spell', fx: 'water' },
+      { id: 'jcross', name: '双流封道', shape: 'line', at: 'self', r: 22, r2: 1.8, n: 2, spread: 0.84, wind: 1.6, dmg: 0.25, knock: 8, open: 2.5, phase: 2, weight: 3, anim: 'skill_spell', fx: 'water' },
       { id: 'tide', name: '怒潮三叠', shape: 'line', at: 'self', r: 28, r2: 2.2, n: 3, spread: 0.6, wind: 1.5, dmg: 0.32, knock: 14, open: 3.2, phase: 3, weight: 3, anim: 'skill_slash', fx: 'water' },
+      { id: 'jundertow', name: '回潮断岸', shape: 'ring', at: 'self', r: 17, r2: 7, wind: 1.8, dmg: 0.29, knock: 12, open: 3.3, phase: 3, weight: 3, anim: 'skill_slash', fx: 'water' },
     ],
   },
 };

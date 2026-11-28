@@ -204,6 +204,18 @@ export function buildSerpent(scene: THREE.Object3D): SerpentBody {
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   geo.computeBoundingSphere();
   const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+  mat.metalness = 0.15;
+  mat.roughness = 0.72;
+  mat.normalScale.multiplyScalar(0.55);
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float scaleRim = pow(1.0 - clamp(dot(nonPerturbedNormal, normalize(vViewPosition)), 0.0, 1.0), 2.5);
+      float scaleTop = smoothstep(-0.15, 0.75, nonPerturbedNormal.y);
+      outgoingLight += diffuseColor.rgb * vec3(0.18, 0.35, 0.31);
+      outgoingLight += vec3(0.055, 0.28, 0.22) * scaleRim * (0.45 + 0.55 * scaleTop);
+      #include <opaque_fragment>
+    `);
+  };
   const skinned = new THREE.SkinnedMesh(geo, mat);
   skinned.castShadow = true;
   skinned.frustumCulled = false;
@@ -390,6 +402,14 @@ export function poseSerpent(body: SerpentBody, L: SerpentLive, I: SerpentIn) {
         push -= on * 0.045;
         break;
       }
+      case 'jcross':
+        rear(0.7 * pre);
+        Y[NECK] += -0.55 * pre + 0.9 * hit;
+        Y[HEAD] += -0.3 * pre + 0.55 * hit;
+        X[JAW] = 0.65 * Math.max(pre * 0.6, hit);
+        roll += -0.13 * pre + 0.24 * hit;
+        push -= hit * 0.05;
+        break;
       case 'whirl': {
         // curls into a ring and turns, the legs drawn in
         const c = pre * (1 - smooth(0.14, 0.5, strike));
@@ -405,6 +425,13 @@ export function poseSerpent(body: SerpentBody, L: SerpentLive, I: SerpentIn) {
         roll -= 0.19 * c;
         break;
       }
+      case 'jundertow':
+        rear(0.85 * pre * (1 - hit));
+        claws(pre * 0.55, hit);
+        X[NECK] += 0.54 * hit;
+        X[JAW] = 0.5 * pre * (1 - hit);
+        lift += 0.08 * pre - 0.17 * hit;
+        break;
       case 'dive': {
         // under, then up out of the water onto you, claws first
         const up = smooth(W - 0.48, W - 0.08, t);
@@ -655,6 +682,7 @@ function Serpent({ sim, f }: { sim: Sim; f: Fighter }) {
   }, [def]);
   const live = useMemo(() => ({ ...serpentLive(), last: [f.pos[0], f.pos[2]] as [number, number], lastYaw: f.yaw, turnR: 0, speed: 0, deadT: 0, lastHit: -1, flash: 0, h: new Float32Array(10).fill(NaN), sprayT: new Float32Array(10), bowT: 0 }), [f]);
   const V = useMemo(() => new THREE.Vector3(), []);
+  const glow = useMemo(() => ({ pulse: new THREE.Color('#35b9a2'), open: new THREE.Color('#ffd384'), color: new THREE.Color(), accent: new THREE.Color() }), []);
   const path = useMemo(() => ({ P: pathLive(), yaw: new Float32Array(10) }), [f]);
   useFrame((_, dt) => {
     const g = group.current;
@@ -671,7 +699,8 @@ function Serpent({ sim, f }: { sim: Sim; f: Fighter }) {
     g.position.set(lay.x, f.pos[1], lay.z);
     g.rotation.y = lay.heading;
     const sp = Math.hypot(f.pos[0] - live.last[0], f.pos[2] - live.last[1]) / Math.max(dt, 1e-3);
-    live.last = [f.pos[0], f.pos[2]];
+    live.last[0] = f.pos[0];
+    live.last[1] = f.pos[2];
     live.speed += (Math.min(sp, 30) - live.speed) * Math.min(1, dt * 5);
     const dyaw = ((f.yaw - live.lastYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     live.lastYaw = f.yaw;
@@ -690,13 +719,19 @@ function Serpent({ sim, f }: { sim: Sim; f: Fighter }) {
     // where it cuts the water: white water round it (the river shader), spray where it breaks the surface fast
     g.updateMatrixWorld(true);
     let on = 0;
+    const bounds = WATER_BODY.uBodyBounds.value;
+    bounds.set(Infinity, Infinity, -Infinity, -Infinity);
     live.bowT -= dt;
     for (let i = 0; i < BODY_N; i++) {
-      body.bones[i].getWorldPosition(V);
+      V.setFromMatrixPosition(body.bones[i].matrixWorld);
       const R = GIRTH[i] * S, h = V.y - WATER_Y, u = WATER_BODY.uBody.value[i];
       const wet = Math.abs(h) < R && swim > 0.2;
       u.set(V.x, V.z, wet ? Math.sqrt(R * R - h * h) : 0, wet ? (0.55 + 0.45 * Math.min(1, live.speed / 4)) * swim : 0);
-      if (wet) on = 1;
+      if (wet) {
+        on = 1;
+        const reach = u.z + 10;
+        bounds.set(Math.min(bounds.x, V.x - reach), Math.min(bounds.y, V.z - reach), Math.max(bounds.z, V.x + reach), Math.max(bounds.w, V.z + reach));
+      }
       const was = live.h[i];
       live.h[i] = h;
       live.sprayT[i] -= dt;
@@ -713,6 +748,7 @@ function Serpent({ sim, f }: { sim: Sim; f: Fighter }) {
       }
     }
     WATER_BODY.uBodyOn.value = on;
+    if (!on) bounds.set(0, 0, 0, 0);
     // its skin: the giant's colour faint under the scales, gold while it stands open, white when struck
     const ha = (f as any).hitAt;
     if (ha !== undefined && ha !== live.lastHit) {
@@ -720,9 +756,9 @@ function Serpent({ sim, f }: { sim: Sim; f: Fighter }) {
       live.lastHit = ha;
     }
     live.flash *= Math.exp(-dt * 14);
-    const t = performance.now() / 1000, ph = giantPhase(f);
-    const c = new THREE.Color(def.color).multiplyScalar((0.05 + ph * 0.02 + Math.sin(t * (ph * 2 + 2)) * 0.03) * 0.5);
-    if (giantOpen(f) > 0) c.add(new THREE.Color('#ffc23a').multiplyScalar(0.02 + Math.sin(t * 9) * 0.012)); // open: a faint gold pulse (it used to gild the whole body flat)
+    const t = live.t, ph = giantPhase(f);
+    const c = glow.color.copy(glow.pulse).multiplyScalar(0.26 + ph * 0.028 + Math.sin(t * (ph * 2 + 2)) * 0.028);
+    if (giantOpen(f) > 0) c.add(glow.accent.copy(glow.open).multiplyScalar(0.16 + Math.sin(t * 9) * 0.038));
     const fl = live.flash * live.flash * 0.7;
     for (const m of body.mats) m.emissive.setRGB(c.r + fl, c.g + fl, c.b + fl);
   });

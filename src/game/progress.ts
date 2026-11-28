@@ -24,6 +24,8 @@ export interface Progress {
   level: number;
   xp: number;
   skills: Record<string, number>;
+  /** Points needed to preserve learned ranks when an older save first loads. */
+  skillPointBonus?: number;
   bar: string[]; // 1 to 9, 0, then R ('' = empty): BAR_N slots, the last is R
   /** the main story: which quest, how far into it, and whether it's been taken / finished */
   quest: { idx: number; count: number; state: 'offered' | 'active' | 'ready' };
@@ -60,7 +62,8 @@ export const costTo = (l: number) => {
   for (let k = 1; k <= l; k++) c += stepCost(k);
   return c;
 };
-export const spTotal = (p: Progress) => 3 + 2 * (p.level - 1);
+export const pointsAtLevel = (level: number) => 2 + level + Math.floor(level / 5);
+export const spTotal = (p: Progress) => pointsAtLevel(p.level) + (p.skillPointBonus ?? 0);
 export const spUsed = (p: Progress) => Object.values(p.skills).reduce((a, l) => a + costTo(l), 0);
 export const spFree = (p: Progress) => spTotal(p) - spUsed(p);
 export const skillPower = (lvl: number) => (lvl <= 0 ? 0 : 0.85 + 0.04 * lvl);
@@ -73,6 +76,7 @@ export function load(): Progress {
     const p = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (p && typeof p.level === 'number') {
       const out: Progress = { ...fresh(), ...p, quest: p.quest ?? fresh().quest, bar: widenBar(p.bar || []) };
+      out.skillPointBonus ??= Math.max(0, spUsed(out) - pointsAtLevel(out.level));
       // story 2 saves keep their place (story 3 only added quests); anything older starts the story over
       if (out.storyV === 2) out.storyV = -2; // the sim maps the quest number (it knows the quest list)
       else if (out.storyV === 3) out.storyV = -3;
@@ -110,7 +114,7 @@ export function capOf(p: Progress, id: string): { cap: number; why: string } {
     return { cap: 10, why: '' };
   }
   if (!LOW_SKILLS.includes(id)) return { cap: 0, why: '散人学不了' };
-  return { cap: 5, why: '' };
+  return { cap: 10, why: '' };
 }
 
 export function learn(p: Progress, id: string): string | null {

@@ -1,5 +1,5 @@
 // Who you can be. Pick a hero at the start (that hero's tree only, ultimate from level 30), or stay a 散人:
-// every house's three basic moves, capped at level 5, no ultimate; at level 30 a 散人 may 转职 into a hero.
+// every house's three basic moves, capped at level 10, no ultimate; at level 30 a 散人 may 转职 into a hero.
 import type { SectId } from './types';
 
 export type HeroId =

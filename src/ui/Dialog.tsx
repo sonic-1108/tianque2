@@ -4,7 +4,7 @@ import type { Sim } from '../game/sim';
 import { NPCS, QUESTS, TELLER_LINES } from '../game/quests';
 import { save } from '../game/progress';
 import { ALL_FOLK } from '../game/interiors';
-import { BUYERS, ITEMS, SHOPS, bag, buy, done, give, nextCase, priceOf, purse, sell, startSpar, wantOf } from '../game/play';
+import { BUYERS, ITEMS, SHOPS, bag, buy, deliverVillageLetter, done, fillFishOrder, fishOrder, give, letterRecipient, nextCase, priceOf, purse, sell, startSpar, takeVillageLetter, wantOf } from '../game/play';
 import { WARD_SHOPS } from '../game/wardrobe';
 import type { Sim as SimT } from '../game/sim';
 import { addFriend, chat, invite, world } from '../net/world';
@@ -63,6 +63,16 @@ const VILLAGE_LEADERS = {
 function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () => void) {
   const out: { label: string; go: () => void; hot?: boolean; off?: boolean }[] = [];
   const P = sim.progress, B = bag(P), D = done(P), c = sim.clock;
+  if (letterRecipient(sim) === name) {
+    out.push({ label: '转交石伯的信 · 22文', hot: true, go: () => (deliverVillageLetter(sim, name), changed()) });
+  }
+  if (name === '面摊 · 胖大海' && D['fish-order-day'] !== c.day) {
+    const order = fishOrder(sim);
+    out.push({
+      label: `鱼鲜订单 · ${ITEMS[order.item].name} ${Math.min(B[order.item] ?? 0, order.count)}/${order.count} · ${order.pay}文`,
+      hot: true, off: (B[order.item] ?? 0) < order.count, go: () => (fillFishOrder(sim), changed()),
+    });
+  }
   for (const id of SHOPS[name] ?? []) {
     const it = ITEMS[id];
     out.push({ label: `买${it.name} · ${priceOf(sim, id)}文`, go: () => (buy(sim, id), changed()), off: it.kind === 'tool' && (B[id] ?? 0) > 0 });
@@ -285,6 +295,13 @@ function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
       setSay(lines[turn % lines.length]);
       setTurn(turn + 1);
     } });
+  }
+  if (role === 'elder') {
+    const recipient = letterRecipient(sim);
+    if (recipient) buttons.push({ label: '查看送信差事', go: () => sim.toast(`这封信要送给${recipient}。`) });
+    else if (sim.progress.done?.['village-letter-delivered'] !== sim.clock.day) {
+      buttons.push({ label: '接村里送信差事', go: () => takeVillageLetter(sim) });
+    }
   }
   return (
     <div className="dialog talk-in" ref={box}>

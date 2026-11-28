@@ -23,6 +23,52 @@ export const purse = (P: Progress) => (P.coins ??= 0);
 export const bag = (P: Progress) => (P.bag ??= {});
 export const done = (P: Progress) => (P.done ??= {});
 export const titles = (P: Progress) => (P.titles ??= []);
+
+const FISH_ORDERS = [
+  { item: 'crucian', count: 3, pay: 34 },
+  { item: 'carp', count: 2, pay: 44 },
+  { item: 'crucian', count: 2, pay: 25 },
+];
+const LETTER_RECIPIENTS = ['铁匠 · 张大锤', '酒肆掌柜 · 杏娘', '庙祝 · 慧觉'];
+
+export function fishOrder(s: Sim) {
+  return FISH_ORDERS[s.clock.day % FISH_ORDERS.length];
+}
+
+export function fillFishOrder(s: Sim) {
+  const P = s.progress, D = done(P), B = bag(P);
+  const order = fishOrder(s);
+  if (D['fish-order-day'] === s.clock.day || (B[order.item] ?? 0) < order.count) return;
+  B[order.item] -= order.count;
+  D['fish-order-day'] = s.clock.day;
+  D['fish-orders'] = (D['fish-orders'] ?? 0) + 1;
+  if (D['fish-orders'] === 5) addTitle(s, '河鲜常客');
+  earn(s, order.pay, '胖大海收下了今天的鱼鲜。');
+}
+
+export function letterRecipient(s: Sim) {
+  const sent = s.progress.done?.['village-letter-start'];
+  return sent === undefined ? undefined : LETTER_RECIPIENTS[sent % LETTER_RECIPIENTS.length];
+}
+
+export function takeVillageLetter(s: Sim) {
+  const D = done(s.progress);
+  if (letterRecipient(s) || D['village-letter-delivered'] === s.clock.day) return;
+  D['village-letter-start'] = s.clock.day;
+  s.toast(`石伯托你把信送给${letterRecipient(s)}。`);
+  save(s.progress);
+}
+
+export function deliverVillageLetter(s: Sim, folk: string) {
+  if (letterRecipient(s) !== folk) return;
+  const D = done(s.progress);
+  delete D['village-letter-start'];
+  D['village-letter-delivered'] = s.clock.day;
+  D['village-letters'] = (D['village-letters'] ?? 0) + 1;
+  if (D['village-letters'] === 5) addTitle(s, '青石信使');
+  earn(s, 22, `${folk}收到了石伯的信。`);
+}
+
 export function earn(s: Sim, n: number, why?: string) {
   const P = s.progress;
   P.coins = purse(P) + n;
