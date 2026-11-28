@@ -1,0 +1,35 @@
+name: River dragon visual check
+on:
+  push:
+    branches: [codex/river-visual-check, codex/river-visual-check-2]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm run build
+      - name: Install isolated browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/river-tools" playwright
+          "$RUNNER_TEMP/river-tools/node_modules/.bin/playwright" install chromium
+      - name: Render encounter
+        run: |
+          npm run preview -- --host 127.0.0.1 > "$RUNNER_TEMP/vite.log" 2>&1 &
+          for i in {1..20}; do
+            if curl -fsS http://127.0.0.1:4173/tianque2/ > /dev/null; then break; fi
+            sleep 1
+          done
+          PW="$RUNNER_TEMP/river-tools/node_modules/playwright" FRAMES="$RUNNER_TEMP/river-frames" node scripts/river-visual.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: river-frames
+          path: ${{ runner.temp }}/river-frames/
