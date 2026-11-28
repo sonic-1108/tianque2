@@ -4,6 +4,7 @@ import type { Sim } from '../game/sim';
 import { NPCS, QUESTS, TELLER_LINES } from '../game/quests';
 import { save } from '../game/progress';
 import { ALL_FOLK } from '../game/interiors';
+import { snowRouteActions } from '../game/snowRoute';
 import { BUYERS, ITEMS, SHOPS, bag, buy, deliverVillageLetter, done, fillFishOrder, fishOrder, give, letterRecipient, nextCase, priceOf, purse, sell, startSpar, takeVillageLetter, wantOf } from '../game/play';
 import { WARD_SHOPS } from '../game/wardrobe';
 import type { Sim as SimT } from '../game/sim';
@@ -63,6 +64,9 @@ const VILLAGE_LEADERS = {
 function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () => void) {
   const out: { label: string; go: () => void; hot?: boolean; off?: boolean }[] = [];
   const P = sim.progress, B = bag(P), D = done(P), c = sim.clock;
+  for (const action of snowRouteActions(sim, name)) {
+    out.push({ label: action.label, hot: true, go: () => (action.act(), changed()) });
+  }
   if (letterRecipient(sim) === name) {
     out.push({ label: '转交石伯的信 · 22文', hot: true, go: () => (deliverVillageLetter(sim, name), changed()) });
   }

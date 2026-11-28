@@ -17,6 +17,7 @@ import { hasPerk } from './wardrobe';
 import { realmById, realmFloor, realmOpen } from './realms';
 import { ROOMS } from './interiors';
 import { makeGiant, rearmGiant } from './giants';
+import { stepSnowRoute } from './snowRoute';
 export { SNOW_CAMP };
 /** fires that warm you: the camp's, and two rock shelters up on the snow */
 export const SNOW_FIRES: [number, number][] = [
@@ -143,8 +144,10 @@ export function stepSnow(s: Sim, dt: number) {
   }
   // the monk: back the next day
   const m = s.fighters[W.monk] as any;
+  let monkBeatenHere = false;
   if (m) {
     if (m.hp <= 0 && !m.benched && D.monkDay !== s.clock.day) {
+      monkBeatenHere = s.indoor === caveRoom();
       D.monkDay = s.clock.day;
       m.benched = true;
       s.progress.coins = (s.progress.coins ?? 0) + 160;
@@ -162,6 +165,7 @@ export function stepSnow(s: Sim, dt: number) {
       m.pos = [MONK_AT[0], monkY(), MONK_AT[1]];
     }
   }
+  stepSnowRoute(s, monkBeatenHere);
   // the wolves feel your blows: a basic swing in its striking moment, or a move just let go, in front within reach
   const swinging = (p.act === 'attack' && p.actT > 0.08 && p.actT < 0.4) || (!!p.run && (p.run.t ?? 0) < 0.7);
   if (swinging) {

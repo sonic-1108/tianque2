@@ -15,6 +15,7 @@ import { forgedColor, weaponMotes } from './forgedLook';
 import { wielded } from '../game/forge';
 import type { Fx, Projectile } from '../game/types';
 import { questTarget } from '../game/quests';
+import { snowRouteStatus } from '../game/snowRoute';
 import { groundHeight } from '../game/world';
 import { animateShot, disposeShot, shotMesh } from './shotLook';
 import { KitAuras } from './KitAuras';
@@ -200,11 +201,14 @@ export function Juice({ sim }: { sim: Sim }) {
         sfx('step');
       }
     }
-    const qt = questTarget(sim);
-    beacon.visible = !!qt && Math.hypot(qt[0] - p.pos[0], qt[1] - p.pos[2]) > 8;
+    const snow = snowRouteStatus(sim);
+    const qt = snow?.stop.at ?? questTarget(sim);
+    beacon.visible = !!qt && (!snow || sim.indoor < 0) && Math.hypot(qt[0] - p.pos[0], qt[1] - p.pos[2]) > (snow ? 4 : 8);
     if (qt) {
       beacon.position.set(qt[0], groundHeight(qt[0], qt[1]), qt[1]);
-      (beacon.material as THREE.MeshBasicMaterial).opacity = 0.16 + Math.sin(state.clock.elapsedTime * 2) * 0.06;
+      const material = beacon.material as THREE.MeshBasicMaterial;
+      material.color.setHex(snow ? 0x73d9fa : 0xffd36a);
+      material.opacity = 0.16 + Math.sin(state.clock.elapsedTime * 2) * 0.06;
     }
     // effects run on the sim's clock, so they stay in step with the blows they show (and freeze with hit-stop)
     const sdt = Math.max(0, Math.min(0.1, sim.time - lastT.current));

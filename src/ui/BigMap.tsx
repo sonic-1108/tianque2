@@ -16,6 +16,7 @@ import { DENS, FOE_KINDS, bossNameOf, menNameOf } from '../game/foes';
 import { ROADS, WORLD_R } from '../game/layout';
 import { PLACES } from '../game/places';
 import { QUESTS, questTarget } from '../game/quests';
+import { snowRouteStatus } from '../game/snowRoute';
 import { cam } from '../render/Scene';
 
 const mapImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'terrain_color.jpg' }) : null;
@@ -233,6 +234,19 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         g.fill();
         g.stroke();
         if (q) label(q.title, x, y + 26 * u, 14, '#ffd36a');
+      }
+      const snow = snowRouteStatus(sim);
+      if (snow) {
+        const x = X(snow.stop.at[0]), y = Z(snow.stop.at[1]);
+        g.fillStyle = '#9fe8ff';
+        g.beginPath();
+        g.moveTo(x, y - 10 * u);
+        g.lineTo(x + 8 * u, y);
+        g.lineTo(x, y + 10 * u);
+        g.lineTo(x - 8 * u, y);
+        g.closePath();
+        g.fill();
+        label(snow.stop.name, x, y - 16 * u, 13, '#9fe8ff');
       }
       // you: an arrow the way the camera looks
       const p = sim.player.pos;

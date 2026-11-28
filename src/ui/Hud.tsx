@@ -18,6 +18,7 @@ import { ROADS } from '../game/layout';
 import { PLACES } from '../game/places';
 import { ROOMS } from '../game/interiors';
 import { NPCS, QUESTS, questTarget } from '../game/quests';
+import { snowRouteStatus } from '../game/snowRoute';
 import { heroOf } from '../game/heroes';
 import { BAR_KEYS, spFree } from '../game/progress';
 import { cam } from '../render/Scene';
@@ -109,7 +110,8 @@ function Minimap({ sim }: { sim: Sim }) {
       g.fillRect(X(CT_POS[0]) - 6, Z(CT_POS[1]) - 6, 12, 12);
       g.fillStyle = '#ffe9a8';
       g.fillText('朝', X(CT_POS[0]) - 4.5, Z(CT_POS[1]) + 3.5);
-      const qt = questTarget(sim);
+      const snow = snowRouteStatus(sim);
+      const qt = snow?.stop.at ?? questTarget(sim);
       if (qt) {
         // the quest target: a gold star (pinned to the edge when it's off this window)
         let qx = X(qt[0]) - S / 2, qz = Z(qt[1]) - S / 2;
@@ -118,7 +120,7 @@ function Minimap({ sim }: { sim: Sim }) {
           qx *= (S / 2 - 8) / ql;
           qz *= (S / 2 - 8) / ql;
         }
-        g.fillStyle = '#ffd36a';
+        g.fillStyle = snow ? '#9fe8ff' : '#ffd36a';
         g.strokeStyle = '#3a2400';
         g.beginPath();
         for (let k = 0; k < 10; k++) {
@@ -195,6 +197,19 @@ function Minimap({ sim }: { sim: Sim }) {
 }
 
 function QuestTracker({ sim }: { sim: Sim }) {
+  const snow = snowRouteStatus(sim);
+  if (snow) {
+    const [x, z] = snow.stop.at;
+    const p = sim.player.pos;
+    const dist = Math.round(Math.hypot(x - p[0], z - p[2]));
+    return (
+      <div className="quest">
+        <div className="quest-title" style={{ color: '#9fe8ff' }}>{snow.title}</div>
+        <div className="quest-what">{snow.stop.name} · {snow.detail}</div>
+        <div className="quest-dist">{dist} 米 · 青色光柱</div>
+      </div>
+    );
+  }
   const Q = sim.progress.quest;
   const q = QUESTS[Q.idx];
   if (!q) return null;
