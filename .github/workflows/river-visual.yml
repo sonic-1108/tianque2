@@ -22,7 +22,7 @@ jobs:
           "$RUNNER_TEMP/river-tools/node_modules/.bin/playwright" install chromium
       - name: Render encounter
         run: |
-          npm run preview -- --host 127.0.0.1 > "$RUNNER_TEMP/vite.log" 2>&1 &
+          npm run dev -- --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/vite.log" 2>&1 &
           for i in {1..20}; do
             if curl -fsS http://127.0.0.1:4173/tianque2/ > /dev/null; then break; fi
             sleep 1
