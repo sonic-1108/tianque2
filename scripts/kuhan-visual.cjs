@@ -4,12 +4,12 @@ const fs=require('node:fs');
  const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try {
   fs.mkdirSync(process.env.FRAMES,{recursive:true});
-  const p=await browser.newPage({viewport:{width:840,height:560}});
+  const p=await browser.newPage({viewport:{width:680,height:445}});
   const errors=[];
   p.on('pageerror',e=>{console.log(e.message);errors.push(e.message);});
   p.on('console',m=>{if(m.type()==='error'&&/WebGLProgram|Shader Error/.test(m.text())){console.log(m.text());errors.push(m.text());}});
   await p.goto('http://127.0.0.1:4173/tianque2/kuhan-preview.html',{waitUntil:'domcontentloaded'});
-  await p.waitForFunction(()=>globalThis.monkReady?.()&&globalThis.__T2_REALM_LOADED?.('icecave'),null,{timeout:75000});
+  await p.waitForFunction(()=>globalThis.monkReady?.(),null,{timeout:75000});
   await p.waitForTimeout(800);
   await p.screenshot({path:process.env.FRAMES+'/ice.png'});
   await p.evaluate(()=>globalThis.heat(6));

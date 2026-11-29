@@ -2,7 +2,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {Canvas,useFrame} from '@react-three/fiber';
 import {KuhanLava} from '../src/render/KuhanLava';
-import {RealmScene} from '../src/render/Realm';
+
 import {Rig} from '../src/render/Rig';
 import {Sim} from '../src/game/sim';
 import {fresh} from '../src/game/progress';
@@ -25,7 +25,11 @@ createRoot(document.getElementById('root')!).render(
  <Canvas dpr={1} camera={{position:[r.ox-2.5,3,r.oz-17.6],fov:55,near:0.1,far:70}}>
   <color attach="background" args={['#181d26']}/>
   <Camera/>
-  <RealmScene room={room} sim={s}/>
+  <ambientLight intensity={0.68}/>
+  <directionalLight position={[r.ox-4,8,r.oz-20]} color="#d6eaff" intensity={1.6}/>
+  <mesh position={[r.ox,-0.48,r.oz-16]} rotation={[-Math.PI/2,0,0]}>
+    <planeGeometry args={[65,62]}/><meshStandardMaterial color="#304c65"/>
+  </mesh>
   <Rig sim={s} id={monk.id}/>
   <KuhanLava sim={s}/>
  </Canvas>
