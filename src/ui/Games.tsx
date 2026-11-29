@@ -13,7 +13,7 @@ import {
 } from '../game/play';
 import { RIVALS, SLOT_NAME, equipped, gearById, gearName, gearOf, owned, wear, type Slot } from '../game/jianghu';
 import { MATS } from '../game/mats';
-import { GARMENTS, PERK_TEXT, SLOTS as WSLOTS, WARD_SHOPS, buyGarment, garment, hidden, owns, ward, wear as dress, type Slot as WSlot } from '../game/wardrobe';
+import { GARMENTS, PERK_TEXT, SLOTS as WSLOTS, SNOW_CLOTHIER, buyGarment, clothingStock, snowClothingStock, garment, hidden, owns, ward, wear as dress, type Slot as WSlot } from '../game/wardrobe';
 import { save } from '../game/progress';
 import { roadPoint } from '../game/layout';
 /** which way out of the village a road runs (north is -z, as on the map) */
@@ -563,14 +563,17 @@ function Touhu({ sim, onClose }: { sim: Sim; onClose: () => void }) {
 // and prize gear: weapon, armour, charm). At a seller the clothes page also lists what they sell, to buy and put on.
 function Wardrobe({ sim, shop, onClose }: { sim: Sim; shop?: string; onClose: () => void }) {
   const [, setN] = useState(0);
-  const P = sim.progress, W = ward(P), sells = shop ? WARD_SHOPS[shop] ?? [] : null;
+  const P = sim.progress, W = ward(P), sells = shop ? clothingStock(shop, sim.clock.day) : null;
   const slotsHere = WSLOTS.filter((sl) => !sells || GARMENTS.some((g) => g.slot === sl.id && sells.includes(g.id)));
   const [page, setPage] = useState<string>(slotsHere[0]?.id ?? 'robe');
   const bump = () => setN((k) => k + 1);
   const E = equipped(P), mine = owned(P);
   const who = (g: { sellers: string[] }) => g.sellers.map((n) => n.split(' · ')[1] ?? n).join('、');
   const put = (slot: WSlot, id: string | undefined) => (dress(P, slot, id), save(P), bump());
-  const buy = (id: string) => (buyGarment(P, id) && save(P), bump());
+  const buy = (id: string) => {
+    if (shop && clothingStock(shop, sim.clock.day).includes(id) && buyGarment(P, id)) save(P);
+    bump();
+  };
   const action = (g: (typeof GARMENTS)[number]) => {
     const has = owns(P, g.id), on = (W.worn[g.slot] ?? (g.start ? g.id : undefined)) === g.id;
     if (has) return <button disabled={on} onClick={() => put(g.slot, g.id)}>{on ? '穿着' : '穿上'}</button>;
@@ -581,6 +584,7 @@ function Wardrobe({ sim, shop, onClose }: { sim: Sim; shop?: string; onClose: ()
   return (
     <Frame title={shop ? `${shop} · 看衣裳` : '衣装'} onClose={onClose}>
       <div className="bag-coins">铜钱 {purse(P)} 文</div>
+      {shop === SNOW_CLOTHIER && <p className="bag-desc ward-lead">营地新货 · 距下批换货还有 {snowClothingStock(sim.clock.day).days} 个游戏日</p>}
       <div className="ward-tabs">
         {slotsHere.map((sl) => (
           <button key={sl.id} className={page === sl.id ? 'on' : ''} onClick={() => setPage(sl.id)}>
@@ -657,7 +661,7 @@ function Wardrobe({ sim, shop, onClose }: { sim: Sim; shop?: string; onClose: ()
                   <div key={g.id} className={'bag-item' + (W.worn[g.slot] === g.id ? ' worn' : '')}>
                     <div className="ward-item">
                       <span className="ward-swatch" style={{ background: `linear-gradient(135deg, ${g.a} 55%, ${g.b} 55%)` }}>
-                        <img src={import.meta.env.BASE_URL + 'portraits/ward-' + g.id + '.png'} alt="" onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')} />
+                        {!g.sellers.includes(SNOW_CLOTHIER) && <img src={import.meta.env.BASE_URL + 'portraits/ward-' + g.id + '.png'} alt="" onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')} />}
                       </span>
                       <div>
                         <b>{g.name}</b>

@@ -504,12 +504,13 @@ export const QUESTS: Quest[] = (() => {
     direct: true,
     auto: true,
     intro: '去大地图上标着「蛟」的水潭，打倒覆舟河蛟。已经除掉它的话，船工就可以直接下水。',
-    done: '船工从水下捞起了镇石。慧明擦去淤泥，认出背面刻的是试炼塔第十层的旧印。',
+    done: '船工从水下捞起了镇石。慧明擦去淤泥，认出背面刻的是东河老渡口的印记，便请大家把镇石送回旧址。隔天，渡船就重新开航了。',
     goal: { type: 'jiao' },
     xp: 2600,
   });
   q.push({
     title: '塔上寻印',
+    skip: true,
     giver: 'doctor',
     direct: true,
     auto: true,

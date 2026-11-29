@@ -19,6 +19,7 @@ export const SLOTS: { id: Slot; name: string }[] = [
 export type HatShape = 'douli' | 'crown' | 'scarf' | 'felt' | 'veil';
 export type HangShape = 'purse' | 'jade' | 'token' | 'gourd' | 'sachet';
 export type Perk = 'warm' | 'dark';
+export const SNOW_CLOTHIER = '雪岭 · 老参客';
 export interface Garment {
   id: string;
   name: string;
@@ -74,6 +75,12 @@ export const GARMENTS: Garment[] = [
   { id: 'cloak-hei', name: '黑绒大氅', slot: 'cloak', price: 130, a: '#1d1d22', b: '#7a1f1f', shape: 'cloak', sellers: [SU], note: '黑面红里，走起来里子一翻，侠客出场都穿这个。' },
   { id: 'cloak-hong', name: '猩红斗篷', slot: 'cloak', price: 160, a: '#9c1f22', b: '#e2c27a', shape: 'cloak', sellers: [SU], note: '红得扎眼，金线锁边，雪地里老远就看得见。' },
   { id: 'cloak-hu', name: '白狐裘', slot: 'cloak', price: 300, a: '#f1ede4', b: '#cfc6b4', shape: 'fur', perk: 'warm', sellers: [HAN], note: '整张白狐皮缝的大裘，毛领围着脖子。雪地里披着不冷。' },
+  { id: 'cloak-snowpine', name: '松烟雪氅', slot: 'cloak', price: 230, a: '#293c36', b: '#adbfab', shape: 'fur', perk: 'warm', sellers: [SNOW_CLOTHIER], note: '松烟染的深绿呢面，内侧缝了羊毛。老参客说雪里落了灰，也看不太出来。' },
+  { id: 'cloak-snowdawn', name: '雪照赤氅', slot: 'cloak', price: 270, a: '#932e2b', b: '#e7ba73', shape: 'fur', perk: 'warm', sellers: [SNOW_CLOTHIER], note: '赤色呢面镶金茶色毛边，赶大风雪时也容易让同伴认出来。' },
+  { id: 'cloak-snowgray', name: '雾灰风氅', slot: 'cloak', price: 245, a: '#667789', b: '#d8e4eb', shape: 'fur', perk: 'warm', sellers: [SNOW_CLOTHIER], note: '山雾色长氅，领子底下藏了一道防风扣。' },
+  { id: 'hat-snowblue', name: '霜蓝毡帽', slot: 'hat', price: 88, a: '#405d76', b: '#d0e4f1', shape: 'felt', perk: 'warm', sellers: [SNOW_CLOTHIER], note: '蓝毡压得厚实，帽檐刚好遮住迎面吹来的雪。' },
+  { id: 'hat-snowwine', name: '枣红围额', slot: 'hat', price: 85, a: '#773a3c', b: '#d9bf96', shape: 'scarf', perk: 'warm', sellers: [SNOW_CLOTHIER], note: '枣红羊毛织成的围额，扎紧后还能盖住耳朵。' },
+  { id: 'hat-snowgreen', name: '冻松毡帽', slot: 'hat', price: 96, a: '#42645c', b: '#b7b897', shape: 'felt', perk: 'warm', sellers: [SNOW_CLOTHIER], note: '帽面像阴坡上挂霜的松针，里头衬了一层绒。' },
   // ---- 佩挂 (at the right hip)
   { id: 'belt-bu', name: '布钱袋', slot: 'belt', price: 10, a: '#6b5432', b: '#c0392b', shape: 'purse', sellers: [QIAN2], note: '粗布缝的钱袋，红绳扎口，铜钱叮当响。' },
   { id: 'belt-xiang', name: '绣香囊', slot: 'belt', price: 30, a: '#2f6f5e', b: '#e2c27a', shape: 'sachet', sellers: [XIU], note: '阿秀绣的香囊，装着艾草和丁香，驱蚊。' },
@@ -89,6 +96,26 @@ export const WARD_SHOPS: Record<string, string[]> = (() => {
   for (const g of GARMENTS) for (const s of g.sellers) (out[s] ??= []).push(g.id);
   return out;
 })();
+
+const SNOW_STOCK = [
+  ['cloak-snowpine', 'hat-snowblue'],
+  ['cloak-snowdawn', 'hat-snowwine'],
+  ['cloak-snowgray', 'hat-snowgreen'],
+];
+const SNOW_DELIVERIES = [
+  { until: 1, batch: 0 }, { until: 4, batch: 1 }, { until: 6, batch: 2 },
+  { until: 9, batch: 1 }, { until: 10, batch: 0 }, { until: 12, batch: 2 },
+];
+
+export function snowClothingStock(day: number) {
+  const offset = ((day % 12) + 12) % 12;
+  const delivery = SNOW_DELIVERIES.find((entry) => entry.until > offset)!;
+  return { ids: SNOW_STOCK[delivery.batch], days: delivery.until - offset };
+}
+
+export function clothingStock(shop: string, day: number) {
+  return shop === SNOW_CLOTHIER ? snowClothingStock(day).ids : WARD_SHOPS[shop] ?? [];
+}
 
 export interface Ward {
   owned: string[];

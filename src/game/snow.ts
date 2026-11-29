@@ -63,7 +63,7 @@ export { SNOW_TRAIL } from './snowmap';
 const CAVE = realmById('icecave');
 /** the room the cave's inside is (looked up when wanted: interiors.ts is made after this module) */
 const caveRoom = () => ROOMS.find((r) => r.realm === 'icecave')?.id;
-export const MONK_AT: [number, number] = CAVE ? realmOpen(CAVE, -3, -26) : [-822, -843];
+export const MONK_AT: [number, number] = CAVE ? realmOpen(CAVE, -1, -18) : [-822, -843];
 const monkY = () => (CAVE ? realmFloor(CAVE, MONK_AT[0], MONK_AT[1]) : groundHeight(MONK_AT[0], MONK_AT[1]));
 /** the snowfield's bounds, for the wolves and the map */
 export const inSnowfield = (x: number, z: number) => x < -380 && x > -920 && z < -560 && z > -920;

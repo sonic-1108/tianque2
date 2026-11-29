@@ -4,7 +4,7 @@ import type { Sim } from './sim';
 
 export const KUHAN_FIRE = '#ff853a';
 export const LAVA_TILE = 1.1;
-const SAFE_STONES = [[-4, -25, 2.5], [3, -17, 2.3], [-4, -10, 2.3]];
+const SAFE_STONES = [[-4, -25, 2.5], [-1, -18, 2.9], [3, -9, 2.3]];
 const cave = () => realmById('icecave');
 const key = (x: number, z: number) => `${x},${z}`;
 

@@ -242,12 +242,25 @@ function QuestTracker({ sim }: { sim: Sim }) {
     <div className="quest">
       <div className="quest-title">主线 · {q.title}</div>
       <div className="quest-what">{what}</div>
-      {tgt && dist > 6 && <div className="quest-dist">距离 {dist} 米 · 跟着金色光柱走</div>}
+      {tgt && dist > 6 && ROOMS[sim.indoor]?.realm !== 'icecave' && <div className="quest-dist">距离 {dist} 米 · 跟着金色光柱走</div>}
     </div>
   );
 }
 
 const NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+
+function CaveMonkGuide({ sim }: { sim: Sim }) {
+  if (ROOMS[sim.indoor]?.realm !== 'icecave') return null;
+  const monk = sim.fighters[sim.snow.monk];
+  if (!monk || sim.giantFight === monk.id && monk.hp > 0) return null;
+  if (monk.hp <= 0 || (monk as any).benched) {
+    return <div className="cave-monk-guide">苦寒今日已败 · 游戏内过夜后回来</div>;
+  }
+  const dx = monk.pos[0] - sim.player.pos[0], dz = monk.pos[2] - sim.player.pos[2];
+  const angle = Math.atan2(-dx, -dz) - cam.yaw;
+  const direction = Math.cos(angle) < -0.45 ? '后方' : Math.abs(Math.sin(angle)) < 0.36 ? '前方' : Math.sin(angle) < 0 ? '右侧' : '左侧';
+  return <div className="cave-monk-guide">苦寒在{direction} · {Math.round(Math.hypot(dx, dz))} 米</div>;
+}
 const cnNum = (n: number) => (n <= 10 ? NUM[n] : n < 20 ? '十' + NUM[n - 10] : NUM[Math.floor(n / 10)] + '十' + (n % 10 ? NUM[n % 10] : ''));
 const dreadColor = (d: number) => (d >= 80 ? '#ff4a3a' : d >= 60 ? '#ff8a3a' : d >= 40 ? '#ffc04a' : d >= 20 ? '#e8d9a0' : '#9fd3a0');
 /** the date, the watch and the weather, over the minimap */
@@ -415,6 +428,7 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
       {sim.jh.arena && <div className="room-name">擂台 · 第 {sim.jh.arena.round} 阵</div>}
       {sim.near < 0 && sim.dialog < 0 && sim.door === -2 && <div className="talk-hint">{sim.indoor >= 0 && ROOMS[sim.indoor].theme === 'realm' ? 'F 离开秘境' : 'F 出门'}</div>}
       {sim.indoor >= 0 && <div className="room-name">{ROOMS[sim.indoor].name}</div>}
+      <CaveMonkGuide sim={sim} />
       <div className="door-fade" style={{ opacity: Math.max(0, Math.min(1, sim.fadeT / 0.3)) }} />
       <div className="help">WASD 移动 · 鼠标转视角 · 左键攻击 · Shift/右键 闪避 · 空格 跳 · 1-0 技能 · 按住 R 大招 · K 技能树 · M 地图 · C 衣装 · G 兵器谱 · P 同伴 · O 江湖（账号 好友 组队）· Enter 聊天 · J 江湖志 · 滚轮 远近 · V 端详</div>
       {sim.snow.cold > 1 && (
