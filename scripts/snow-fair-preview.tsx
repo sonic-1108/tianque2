@@ -1,0 +1,10 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {Games} from '../src/ui/Games';
+import {Sim} from '../src/game/sim';
+import {fresh} from '../src/game/progress';
+import '../src/styles.css';
+const sim=new Sim({...fresh(),bag:{lotus:1}});
+sim.game={kind:'snow-fair'};
+(globalThis as any).testSim=sim;
+createRoot(document.getElementById('root')!).render(<Games sim={sim} onClose={()=>{}}/>);
