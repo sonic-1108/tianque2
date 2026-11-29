@@ -114,6 +114,7 @@ function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () 
     const morning = c.hour >= 6 && c.hour < 12;
     out.push({ label: D.debate === c.day ? '朝议（今日已议）' : morning ? '参与朝议' : '朝议（早朝在卯时到午时）', hot: morning && D.debate !== c.day, off: !morning || D.debate === c.day, go: play('debate') });
   }
+  if (name === '雪岭 · 守山人') out.push({ label: '打开雪岭百戏', hot: true, go: play('snow-fair') });
   if (name === '铁匠 · 张大锤') out.push({ label: '打造兵器 · 兵器图谱', hot: true, go: play('forge') });
   if (WARD_SHOPS[name]) out.push({ label: name === SNOW_CLOTHIER ? '看营地新货' : '看衣裳', hot: true, go: play('ward', { shop: name }) });
   if (name === SNOW_CLOTHIER) out.push({ label: teaReady(sim) ? '试试火塘煎茶' : '火塘煎茶 · 今日已领茶', off: !teaReady(sim), go: play('snow-tea') });

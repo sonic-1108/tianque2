@@ -528,3 +528,26 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .snow-tea button:hover { background: #965137; }
 .snow-tea button small { margin-left: 6px; color: #ffdda8; white-space: nowrap; }
 .snow-tea-result { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+/* 雪岭百戏 */
+.snow-fair { color: #253b48; font-size: 14px; }
+.snow-fair-pane { margin-top: 8px; padding: 12px; border: 1px solid #a1b4b3; border-radius: 8px; background: #f6f7ec; }
+.snow-fair-pane p { margin: 6px 0 10px; line-height: 1.5; }
+.snow-fair-pane > small { color: #3d635c; font-weight: 700; }
+.snow-fair-buttons { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.snow-fair-buttons button { color: #28414e; background: #e5eee7; border: 1px solid #829b97; padding: 5px 9px; border-radius: 5px; cursor: pointer; font: inherit; }
+.snow-fair-buttons button:hover:not(:disabled), .snow-fair-buttons button[aria-pressed="true"] { background: #244e59; color: #f4f9e9; }
+.snow-fair-buttons button:disabled { opacity: .5; cursor: default; }
+.snow-fair-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; width: min(245px, 100%); margin: 8px auto; }
+.snow-fair-grid span { aspect-ratio: 1; background: #d5eef0; border: 1px solid #a0c1c3; border-radius: 4px; display: grid; place-items: center; color: #23495c; }
+.snow-fair-grid .wall { background: #53606a; color: white; }
+.snow-fair-grid .crack { background: #8cbacd; color: #213744; }
+.snow-fair-grid .goal { background: #d2e6b2; color: #254c39; }
+.snow-fair-target { position: relative; height: 35px; margin: 8px 0 14px; border: 1px solid #77959e; border-radius: 5px; background: linear-gradient(90deg,#d8e3de 25%,#bbd0c4 25% 42%,#e1b185 42% 47%,#bb5e46 47% 53%,#e1b185 53% 58%,#bbd0c4 58% 75%,#d8e3de 75%); }
+.snow-fair-target span, .snow-fair-target b { position: absolute; transform: translateX(-50%); }
+.snow-fair-target span { background: #2c515c; width: 2px; height: 100%; }
+.snow-fair-target b { color: #fff; line-height: 33px; text-shadow: 0 1px 3px #1a333c; }
+.snow-fair-packing { display: grid; gap: 4px; }
+.snow-fair-packing label { display: flex; gap: 5px; align-items: center; padding: 4px; background: #e7eee4; border-radius: 4px; flex-wrap: wrap; }
+.snow-fair-packing small { color: #42616a; }
+.snow-fair-balance { margin: 8px 0; font-weight: 700; }
