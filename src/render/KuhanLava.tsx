@@ -7,7 +7,6 @@ import { realmById, realmFloor } from '../game/realms';
 
 export function KuhanLava({ sim }: { sim: Sim }) {
   const mesh = useRef<THREE.Mesh>(null);
-  const heat = useRef<THREE.PointLight>(null);
   const { geometry, material } = useMemo(() => {
     const tiles = lavaTiles();
     const geo = new THREE.InstancedBufferGeometry();
@@ -70,14 +69,6 @@ export function KuhanLava({ sim }: { sim: Sim }) {
     const t = lavaTime(sim);
     if (mesh.current) mesh.current.visible = t >= 0;
     material.uniforms.elapsed.value = t;
-    if (heat.current) {
-      heat.current.visible = t >= 0;
-      heat.current.intensity = t < 0 ? 0 : Math.min(90, t * 10) * (0.9 + Math.sin(t * 4) * 0.1);
-    }
   });
-  const cave = realmById('icecave');
-  return <>
-    <mesh ref={mesh} geometry={geometry} material={material} frustumCulled={false} visible={false} />
-    {cave && <pointLight ref={heat} position={[cave.ox - 4, 3, cave.oz - 20]} color="#ff702c" distance={29} intensity={0} visible={false} />}
-  </>;
+  return <mesh ref={mesh} geometry={geometry} material={material} frustumCulled={false} visible={false} />;
 }
