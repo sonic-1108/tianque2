@@ -1,0 +1,10 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {Games} from '../src/ui/Games';
+import {Sim} from '../src/game/sim';
+import {fresh} from '../src/game/progress';
+import '../src/styles.css';
+const sim=new Sim(fresh());
+sim.game={kind:'village-play',village:new URLSearchParams(location.search).get('game')??'market'};
+(globalThis as any).testSim=sim;
+createRoot(document.getElementById('root')!).render(<Games sim={sim} onClose={()=>{}}/>);
