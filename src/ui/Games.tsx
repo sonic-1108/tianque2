@@ -16,6 +16,7 @@ import { MATS } from '../game/mats';
 import { GARMENTS, PERK_TEXT, SLOTS as WSLOTS, SNOW_CLOTHIER, buyGarment, clothingStock, snowClothingStock, garment, hidden, owns, ward, wear as dress, type Slot as WSlot } from '../game/wardrobe';
 import { save } from '../game/progress';
 import { roadPoint } from '../game/layout';
+import { FIRE_CHOICES, finishTea, heatTea, teaRecipe } from '../game/snowTea';
 /** which way out of the village a road runs (north is -z, as on the map) */
 const roadDir = (k: number) => {
   const [x, z] = roadPoint(k, 250);
@@ -104,6 +105,8 @@ export function Games({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       return <Wardrobe sim={sim} shop={g.shop} onClose={close} />;
     case 'fish':
       return <Fishing sim={sim} onClose={close} />;
+    case 'snow-tea':
+      return <SnowTea sim={sim} onClose={close} />;
     case 'riddle':
       return <QuizGame sim={sim} title="猜灯谜" pool={RIDDLES} n={5} onDone={(r) => riddleDone(sim, r)} result={(r) => `猜中 ${r} / 5 个`} onClose={close} />;
     case 'exam':
@@ -126,6 +129,47 @@ export function Games({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       return <Party sim={sim} onClose={close} />;
   }
   return null;
+}
+
+function SnowTea({ sim, onClose }: { sim: Sim; onClose: () => void }) {
+  const [day] = useState(() => sim.clock.day);
+  const recipe = teaRecipe(day);
+  const [run, setRun] = useState({ temp: recipe.start, results: [] as boolean[], cups: 0 });
+  const step = recipe.steps[run.results.length];
+  const score = run.results.filter(Boolean).length;
+  const choose = (heat: number) => {
+    if (!step) return;
+    const { temp, good } = heatTea(run.temp, heat, step);
+    const results = [...run.results, good];
+    const cups = results.length === recipe.steps.length ? finishTea(sim, day, score + Number(good)) : 0;
+    setRun({ temp, results, cups });
+  };
+  return (
+    <Frame title={`火塘煎茶 · ${recipe.name}`} onClose={onClose}>
+      <p className="game-note">每段选一次火候，把壶温调进茶方的范围。三段全准得三碗姜汤；调准两段得一碗。</p>
+      <div className="snow-tea">
+        <div className="snow-tea-heat"><span>现在的壶温</span><strong>{run.temp}°</strong><meter min={0} max={100} value={run.temp} aria-label="壶温" /></div>
+        <ol className="snow-tea-steps">
+          {recipe.steps.map(({ name, min, max }, i) => (
+            <li key={name} className={i === run.results.length ? 'current' : ''}>
+              <span>{name}</span><b>{min}–{max}°</b>
+              {i < run.results.length && <small>{run.results[i] ? '火候正好' : '火候偏了'}</small>}
+            </li>
+          ))}
+        </ol>
+        {step ? (
+          <div className="snow-tea-controls">{FIRE_CHOICES.map(({ label, heat }) => (
+            <button type="button" key={label} onClick={() => choose(heat)}>{label}<small>{heat > 0 ? '+' : '−'}{Math.abs(heat)}°</small></button>
+          ))}</div>
+        ) : (
+          <div className="snow-tea-result" role="status">
+            <strong>{run.cups ? `姜汤 ×${run.cups} 已放进包袱` : score < 2 ? '这壶的火候偏了，可以再试。' : '这一批没能领茶，明天再来。'}</strong>
+            {!run.cups && score < 2 && <button type="button" onClick={() => setRun({ temp: recipe.start, results: [], cups: 0 })}>重新煎一壶</button>}
+          </div>
+        )}
+      </div>
+    </Frame>
+  );
 }
 
 // ---------------------------------------------------------------- 传送阵

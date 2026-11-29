@@ -513,3 +513,18 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .start-acct { position: absolute; top: 14px; right: 18px; display: flex; align-items: center; gap: 8px; color: #f1e6cb; font-family: serif; z-index: 5; }
 .start-acct button { padding: 5px 14px; font-family: serif; font-size: 14px; background: #e6d6b0; color: #5a3a1e; border: 1px solid #a8864e; border-radius: 4px; cursor: pointer; }
 .start-acct button.hot { background: #8a3a12; color: #ffe9a8; border-color: #5a2a10; }
+
+/* 雪岭火塘煎茶 */
+.snow-tea { padding: 13px; color: #4c3525; background: #fff8e7; border: 1px solid #d6bc88; border-radius: 9px; }
+.snow-tea-heat { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+.snow-tea-heat strong { font-size: 22px; color: #853c22; }
+.snow-tea-heat meter { flex: 1; min-width: 60px; height: 16px; accent-color: #b85c37; }
+.snow-tea-steps { list-style: none; display: grid; gap: 5px; margin: 0 0 12px; padding: 0; }
+.snow-tea-steps li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border: 1px solid #ded0b4; border-radius: 5px; }
+.snow-tea-steps li.current { border-color: #a85d39; background: #f6dfb8; }
+.snow-tea-steps small { margin-left: auto; color: #705240; }
+.snow-tea-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.snow-tea button { padding: 6px 8px; border: 1px solid #975a36; border-radius: 5px; background: #743a26; color: #fff5df; font: inherit; cursor: pointer; }
+.snow-tea button:hover { background: #965137; }
+.snow-tea button small { margin-left: 6px; color: #ffdda8; white-space: nowrap; }
+.snow-tea-result { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
