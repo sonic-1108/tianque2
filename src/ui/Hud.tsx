@@ -232,7 +232,15 @@ function QuestTracker({ sim }: { sim: Sim }) {
   else if (g.type === 'hunt') what = '面朝猎物（26 米内）按 F 拉弓';
   else if (g.type === 'patrol') what = '在驿道上打散一队伪朝巡逻（大地图上的红点）';
   else if (g.type === 'post') what = '拔掉一处伪朝关卡（大地图上的“关卡”）';
-  else if (g.type === 'escort') what = sim.jh.escort?.waiting ? `去接${sim.jh.escort.name}` : `护送${sim.jh.escort?.name ?? ''}，别让他倒下`;
+  else if (g.type === 'escort') {
+    const escort = sim.jh.escort, fighter = sim.fighters[sim.jh.escortId];
+    const name = escort?.name ?? q.escort?.name ?? '护送对象';
+    const distance = fighter ? sim.dist(sim.player, fighter) : 0;
+    what = escort?.failT || (escort && fighter?.hp <= 0) ? `${name}倒下了，回接人处等他`
+      : !escort || escort.waiting ? `沿金色光柱去接${name}`
+      : distance > 14 ? `${name}在原地等你，沿金色光柱回去接他`
+      : `跟着${name}走，护他到驿站`;
+  }
   else if (g.type === 'gear') what = `去张记铁铺打造装备 ${(sim.progress.gear ?? []).length} / ${g.n}`;
   else if (g.type === 'jiao') what = '打倒覆舟河蛟（大地图上的「蛟」）';
   else if (g.type === 'tower') what = `打通天阙试炼塔第 ${g.floor} 层（大地图上的「塔」）`;

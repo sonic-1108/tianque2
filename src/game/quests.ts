@@ -680,9 +680,11 @@ export function questTarget(sim: { progress: { quest: { idx: number; state: stri
     }
     return best;
   }
-  if (q.goal.type === 'escort' && sim.jh?.escort && sim.fighters) {
-    const E = sim.jh.escort, f = sim.fighters[sim.jh.escortId];
-    return E.waiting ? [f.pos[0], f.pos[2]] : E.path[E.path.length - 1];
+  if (q.goal.type === 'escort') {
+    const escort = sim.jh?.escort;
+    const fighter = escort ? sim.fighters?.[sim.jh.escortId] : undefined;
+    if (escort?.failT > 0 || !fighter || fighter.hp <= 0) return q.escort?.path[0] ?? null;
+    return [fighter.pos[0], fighter.pos[2]];
   }
   return goalPos(q.goal);
 }
