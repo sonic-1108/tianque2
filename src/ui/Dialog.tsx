@@ -7,6 +7,7 @@ import { ALL_FOLK } from '../game/interiors';
 import { snowRouteActions } from '../game/snowRoute';
 import { BUYERS, ITEMS, SHOPS, bag, buy, deliverVillageLetter, done, fillFishOrder, fishOrder, give, letterRecipient, nextCase, priceOf, purse, sell, startSpar, takeVillageLetter, wantOf } from '../game/play';
 import { SNOW_CLOTHIER, WARD_SHOPS } from '../game/wardrobe';
+import { VILLAGE_GAMES } from '../game/villagePlay';
 import { teaReady } from '../game/snowTea';
 import type { Sim as SimT } from '../game/sim';
 import { addFriend, chat, invite, world } from '../net/world';
@@ -113,6 +114,9 @@ function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () 
   if (name === '丞相 · 魏如晦') {
     const morning = c.hour >= 6 && c.hour < 12;
     out.push({ label: D.debate === c.day ? '朝议（今日已议）' : morning ? '参与朝议' : '朝议（早朝在卯时到午时）', hot: morning && D.debate !== c.day, off: !morning || D.debate === c.day, go: play('debate') });
+  }
+  for (const [id, game] of Object.entries(VILLAGE_GAMES)) {
+    if (game.keeper === name) out.push({ label: game.name, go: play('village-play', { village: id }) });
   }
   if (name === '雪岭 · 守山人') out.push({ label: '打开雪岭百戏', hot: true, go: play('snow-fair') });
   if (name === '铁匠 · 张大锤') out.push({ label: '打造兵器 · 兵器图谱', hot: true, go: play('forge') });
@@ -288,6 +292,10 @@ function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
           ? '你看这本旧医书，这一页画的就是它：天阙守阙人的信物。\n守阙人一家，二十年前那一夜全死了，只有一个婴儿下落不明。\n……石伯捡到你，也是那年冬天。'
           : '石伯让你来的？这些伤药你带着。\n你这块玉佩……我好像在哪本旧医书里见过。等我翻翻。\n以后受了伤就来，我给你治。';
     buttons.push({ label: '请慧明治伤（回满生命和内力）', go: () => sim.healFull() });
+    buttons.push({ label: VILLAGE_GAMES.herbs.name, go: () => {
+      sim.dialog = -1;
+      sim.game = { kind: 'village-play', village: 'herbs' };
+    } });
   }
   if (role === 'teller')
     body =

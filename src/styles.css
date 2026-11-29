@@ -551,3 +551,22 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .snow-fair-packing label { display: flex; gap: 5px; align-items: center; padding: 4px; background: #e7eee4; border-radius: 4px; flex-wrap: wrap; }
 .snow-fair-packing small { color: #42616a; }
 .snow-fair-balance { margin: 8px 0; font-weight: 700; }
+
+/* 青石村百艺 */
+.village-play { padding: 12px; border: 1px solid #c1a878; background: #fff8e7; border-radius: 8px; color: #4d3626; font-size: 14px; }
+.village-play > small { color: #526345; font-weight: 700; }
+.village-play p { margin: 8px 0; line-height: 1.5; }
+.village-play-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.village-play button { cursor: pointer; font: inherit; color: #4d3626; padding: 5px 9px; background: #eadcbc; border: 1px solid #a58a62; border-radius: 5px; }
+.village-play button:hover:not(:disabled) { background: #d9c69c; }
+.village-play button:disabled { opacity: .55; cursor: default; }
+.village-play-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+.village-play-options label { border-radius: 4px; padding: 5px; background: #f0e5ce; }
+.village-play-options small { display: block; color: #685848; }
+.village-play-timing { height: 27px; position: relative; border: 1px solid #9a8867; border-radius: 4px; margin: 8px 0; background: #e7d7b1; }
+.village-play-timing span { position: absolute; inset-block: 0; background: #417765; }
+.village-play-timing i { position: absolute; inset-block: 0; width: 3px; background: #633822; }
+.village-play-water { margin: 8px auto; width: min(245px,100%); display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; }
+.village-play .village-play-water button { aspect-ratio: 1; padding: 0; display: grid; place-content: center; color: #1f5962; background: #deebe3; font-size: 24px; }
+.village-play-water button small { font-size: 10px; }
+.village-play-retry { margin-top: 6px; }
