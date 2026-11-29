@@ -158,7 +158,11 @@ export function VillagePlay({ sim, game }: { sim: Sim; game: VillageGame }) {
   const [attempt, setAttempt] = useState(0);
   const [won, setWon] = useState(false);
   const [pay, setPay] = useState(0);
-  const finish = () => { setPay(rewardVillageGame(sim, game, day)); setWon(true); };
+  const finish = () => {
+    setPay(rewardVillageGame(sim, game, day));
+    setWon(true);
+    if (sim.villageGameWon(game)) sim.game = null;
+  };
   const opts = { day, finish };
   return <div className="village-play">
     <small>{villageClaimed(sim, game) ? '今日奖励已领，可再练习' : `今日达标奖励 ${VILLAGE_GAMES[game].reward} 文`}</small>

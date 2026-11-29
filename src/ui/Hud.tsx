@@ -18,6 +18,7 @@ import { ROADS } from '../game/layout';
 import { PLACES } from '../game/places';
 import { ROOMS } from '../game/interiors';
 import { NPCS, QUESTS, questTarget } from '../game/quests';
+import { VILLAGE_GAMES } from '../game/villagePlay';
 import { snowRouteStatus } from '../game/snowRoute';
 import { heroOf } from '../game/heroes';
 import { BAR_KEYS, spFree } from '../game/progress';
@@ -220,6 +221,7 @@ function QuestTracker({ sim }: { sim: Sim }) {
   if (Q.state === 'offered') what = `回村找${giver.name}领任务`;
   else if (Q.state === 'ready') what = q.auto ? '' : `回村找${giver.name}交付`;
   else if (g.type === 'visit') what = `去${g.place}`;
+  else if (g.type === 'villageGame') what = `找${VILLAGE_GAMES[g.game].keeper}完成「${VILLAGE_GAMES[g.game].name}」`;
   else if (g.type === 'folk') what = `去找${g.name}`;
   else if (g.type === 'learn') what = '按 K 学一招';
   else if (g.type === 'talk') what = `去找${NPCS.find((n) => n.role === g.npc)!.name}`;

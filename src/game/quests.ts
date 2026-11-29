@@ -5,9 +5,11 @@ import { FOLK, PLACES, placeOf } from './places';
 import { GD_PAV, roadPoint } from './layout';
 import { HOME } from './village';
 import { RIVALS, roadPath, type EscortSpec } from './jianghu';
+import { VILLAGE_GAMES, type VillageGame } from './villagePlay';
 import { ABYSS, JIAO_POOL, TOWER } from './endLayout';
 
 export type Goal =
+  | { type: 'villageGame'; game: VillageGame }
   | { type: 'learn' } // learn a first move (K)
   | { type: 'talk'; npc: NpcRole } // go and talk to someone
   | { type: 'kill'; den: number; count: number } // beat this many at a den
@@ -66,6 +68,7 @@ export interface Quest {
   skip?: boolean;
   /** who to bring where (goal 'escort') */
   escort?: EscortSpec;
+  titleReward?: string;
 }
 
 export const NPCS: { role: NpcRole; name: string; model: string; x: number; z: number; greet: string }[] = [
@@ -592,6 +595,51 @@ export const QUESTS: Quest[] = (() => {
     goal: { type: 'talk', npc: 'elder' },
     xp: 1200,
   });
+  const villageStep = (title: string, intro: string, done: string, goal: Goal, extra: Partial<Quest> = {}): Quest =>
+    ({ title, intro, done, goal, giver: 'elder', direct: true, auto: true, v6: true, xp: 750, ...extra });
+  const folk = (name: string): Goal => ({ type: 'folk', name });
+  const elder: Goal = { type: 'talk', npc: 'elder' };
+  const game = (id: VillageGame): Goal => ({ type: 'villageGame', game: id });
+  const shrine = placeOf('shrine');
+  const northGate = roadPoint(2, 36);
+
+  q.push(
+    villageStep('井绳上的白霜', '回青石村，找石伯看看谁家先发现井水发浑。', '石伯把一根新井绳递给你。绳子才下过一回井，晾干就结了白壳。他让你找每天打第一桶水的人。', elder, {
+      direct: false,
+      chapter: { name: '续章 · 青石断水', text: '渡册补齐的第二天，青石村的早饭没人能煮。井水一打上来就是白的，连平日最早开门的磨坊也关了门。' },
+    }),
+    villageStep('第一桶水', '到井边找挑水的阿四。', '阿四说井坏前，田渠倒灌过一次。昨晚他把闸门关了，泥水退下去才露出几块摆反的渠板。', folk('挑水的阿四')),
+    villageStep('让清水过田', '和阿四对话，玩一局「水渠引流」，让水从入口通到田口。', '最后一道渠板转正，积水顺着田埂流开。阿四在闸窝里摸出一截涂红的楔子，削得很齐，不像田里用的木头。', game('water')),
+    villageStep('磨盘底下', '去磨坊请大石辨认红楔。', '大石往磨盘底下指了指：“那是给戏台搭棚用的红木楔。送木料的人拿着村里的铁牌，我就把堆料的地方借给了他。”', folk('磨工 · 大石')),
+    villageStep('净井的方子', '找慧明玩「药台配料」，试出能压住井中异味的配方。', '慧明把配好的药草交给阿四，叮嘱这几桶水先用来洗井壁。井边终于有人肯排队了，可谁借走了村里的铁牌？', game('herbs')),
+    villageStep('收据上的两笔钱', '回村找石伯，他翻出了铁牌的旧簿。', '铁牌只该借给送粮人。旧簿上却在同一个时辰，记了两笔一模一样的车钱。', elder, {
+      direct: false,
+      chapter: { name: '续章 · 一车两账', text: '井水清了，村口的粮车却断了。石伯从箱底翻出一本收据，里面夹着半张从来没人认领的粮票。' },
+    }),
+    villageStep('老刘清账', '找菜农老刘完成「市集算账」，替他核一遍散客的找零。', '老刘把零散的账一笔笔对上，缺的只剩整车的运费。两份收据里，一份盖的是村印，另一份只描了村印的外框。', game('market')),
+    villageStep('秀兰留的票', '去问秀兰，半张粮票从哪来的。', '秀兰留下的是去年赈粮的票。她把另外半张交给了庙祝作证，免得赈粮再被卖回给领粮的人。', folk('村妇 · 秀兰')),
+    villageStep('土地庙的粮堆', '沿光柱去土地庙查看存粮的地方。', '庙外屋檐下全是麻袋压过的印子，堆得整整齐齐。泥里有一道窄车辙，旁边还有一行鞋印在反复丈量距离。', { type: 'visit', at: [shrine.x, shrine.z], r: 10, place: '土地庙外' }),
+    villageStep('铁牌返炉', '找张大锤完成「铁砧打坯」，补做一批带新印记的铁牌。', '新铁牌敲上了三道短记，每道由一个看粮的人亲手打下。张大锤收起假收据：“谁还拿旧牌来领粮，先让他留下姓名。”', game('smith')),
+    villageStep('更梆少一响', '回去问石伯，今晚村口为什么少了一班人。', '石伯说更夫拿了旧铁牌去做记号，想知道谁来收走它。他答应二更回来，到现在寨门还开着。', elder, {
+      direct: false,
+      chapter: { name: '续章 · 青石守夜', text: '新铁牌还没凉透，杏花酒肆收到一张订席的纸条。上头写着：二更留门，给收旧牌的人热一壶酒。' },
+    }),
+    villageStep('二更的暗号', '找孟夫子完成「祠堂排谱」，把五声暗号记下来。', '孟夫子请学童挨家挨户教会这段调子：“听见前两声就关窗，听全了五声再出来。今晚先让孩子们待在祠堂。”', game('music')),
+    villageStep('寨门布防', '去找武师赵铁臂商量怎么守住寨门。', '赵铁臂把街心让出来，让挑水的人把桶都移到屋檐下：“他们要烧粮。路上打，屋前救火，别追进山里。”', folk('武师 · 赵铁臂')),
+    villageStep('三波试门', '今晚留在青石村，守住寨门，打退三波来袭的山贼。', '最后一伙人退走时落下一袋旧铁牌。每块背面都刻着一个赈粮点，青石村只是其中一处。', { type: 'raid' }, { start: 'raid', xp: 2000 }),
+    villageStep('燕七带话', '去戏台找在寨墙上望风的燕七。', '燕七说更夫还活着，在杏娘的酒肆里养伤。他记住了领头人的口音，还认出给那人开门的粮车夫。', folk('武生 · 燕七')),
+    villageStep('车夫的供词', '回村找石伯，领下送证词的差事。', '车夫愿意出面，说出谁教他拿假牌。他只求有人陪他走这一程，让他在驿站当面把话说完。', elder, {
+      direct: false,
+      chapter: { name: '续章 · 还粮于民', text: '天亮后，戏台下摆了两张长凳。一张给被欠粮的人坐，一张空着，留给肯说实话的人。' },
+    }),
+    villageStep('酒肆最后一桌', '去酒肆找杏娘拿账本，问清楚接车夫的地方。', '杏娘把欠粮的户数记在账本末页，系好布套：“他在村外官道等你。别让这本账先到，人却没到。”', folk('酒肆掌柜 · 杏娘')),
+    villageStep('押账出村', '沿金色光柱接粮车夫，护送他和账本到驿站。', '车夫按下手印，驿卒一页页念给他听。他改正了一处日期，才把自己记得的藏粮地也写进册里。', { type: 'escort' }, {
+      xp: 2400,
+      escort: { name: '粮车夫 · 何顺', model: 'npc-farmer.glb', path: roadPath(2, 48, innR(2) - 6, undefined, innAt(2)), hello: '欠粮的账都在这儿。我走得动，你在旁边就好。' },
+    }),
+    villageStep('第一辆归村粮车', '回到光柱标记的村口官道，迎接驿站送回的第一批粮。', '粮袋在寨门口逐一过秤。秀兰认出自家的袋口针脚，先分给了没带票就来的那几个孩子。', { type: 'visit', at: northGate, r: 9, place: '村口官道' }),
+    villageStep('青石开仓', '回青石村找石伯，把账本交还给村里。', '石伯把新册挂在祠堂门内，谁来领、领多少，都能自己对上一遍。晚上戏台开锣，头一排空着三个位置，给打更的、挑水的和赶车的。', elder, { xp: 2000, titleReward: '青石护粮人' }),
+  );
   // fewer dens to clear, so each story step pays more
   for (const x of q) x.xp = Math.round(x.xp * 1.6);
   return q;
@@ -619,14 +667,17 @@ export function goalPos(g: Goal): [number, number] | null {
     return [n.x, n.z];
   }
   if (g.type === 'visit') return g.at;
-  if (g.type === 'folk') {
-    const f = FOLK.find((x) => x.name === g.name);
+  if (g.type === 'villageGame' && g.game === 'herbs') return goalPos({ type: 'talk', npc: 'doctor' });
+  if (g.type === 'folk' || g.type === 'villageGame') {
+    const name = g.type === 'folk' ? g.name : VILLAGE_GAMES[g.game].keeper;
+    const f = FOLK.find((x) => x.name === name);
     return f ? [f.x, f.z] : null;
   }
   if (g.type === 'rival') {
     const r = RIVALS.find((x) => x.id === g.id)!;
     return roadPoint(r.road, (r.r0 + r.r1) / 2);
   }
+  if (g.type === 'raid') return [0, 0];
   if (g.type === 'home') return HOME.door;
   if (g.type === 'post') return roadPoint(2, 330);
   if (g.type === 'escort') return null; // questTarget follows the escortee

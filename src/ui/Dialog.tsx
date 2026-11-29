@@ -279,12 +279,15 @@ function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
   const buttons: { label: string; go: () => void }[] = [];
   if (mine && Q.state === 'offered') {
     body = q.intro;
-    buttons.push({ label: `接受任务：${q.title}`, go: () => sim.acceptQuest() });
+    buttons.push({ label: `接受任务：${q.title}`, go: () => {
+      sim.acceptQuest();
+      if (q.auto && q.goal.type === 'talk' && q.goal.npc === role) sim.talk(role);
+    } });
   } else if (mine && Q.state === 'active') body = `${q.intro}\n\n（任务进行中）`;
   else if (mine && Q.state === 'ready') {
     body = q.done;
     buttons.push({ label: `交付任务（经验 +${q.xp}）`, go: () => sim.turnInQuest() });
-  } else if (!q && role === 'elder') body = '青石村的山贼都清干净了。江湖还大，往后的路你自己走。';
+  } else if (!q && role === 'elder') body = '粮都入仓了，领粮的册子就挂在祠堂。今晚戏台开锣，记得给更夫和阿四留个位子。';
   if (role === 'doctor') {
     if (Q.state === 'ready' && q?.goal.type === 'talk' && q.goal.npc === 'doctor')
       body =

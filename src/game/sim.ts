@@ -6,7 +6,8 @@ import { ROAD_N, roadPoint } from './layout';
 import { makeAnimals, stepAnimals, type Animal } from './animals';
 import { CT_POS } from './court';
 import { makePools, newWar, raidOn, marketShut, shiftDread, stepWar, type War } from './conflict';
-import { bag, doTouch, earn, makeHerbs, policyNow, stepSpar, touchable, type Herb, type Touch } from './play';
+import type { VillageGame } from './villagePlay';
+import { addTitle, bag, doTouch, earn, makeHerbs, policyNow, stepSpar, touchable, type Herb, type Touch } from './play';
 import { clockOf, newWeather, stepWeather, SEASONS, type ClockInfo, type Weather } from './clock';
 import { dateOf, hauntsFor, planFor, type Entry, type Plan } from './life';
 import type { Folk } from './places';
@@ -391,7 +392,10 @@ export class Sim {
     makeGhosts(this); // the others online, walking here (net/world.ts)
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
-    if (q0?.escort && this.progress.quest.state === 'active') startEscort(this, q0.escort);
+    if (q0 && this.progress.quest.state === 'active') {
+      if (q0.escort) startEscort(this, q0.escort);
+      if (q0.start === 'raid' && this.progress.quest.count === 0) this.scheduleQuestRaid();
+    }
   }
   /** calls one of the sparring guards onto the floor */
   sparrer(k: number, _kind: unknown, name: string, level: number, x: number, z: number) {
@@ -954,6 +958,13 @@ export class Sim {
     if (this.note) this.noteQ.push(n);
     else this.note = n;
   }
+  villageGameWon(game: VillageGame) {
+    const goal = this.quest()?.goal;
+    if (this.progress.quest.state !== 'active' || goal?.type !== 'villageGame' || goal.game !== game) return false;
+    this.progress.quest.state = 'ready';
+    this.turnInQuest();
+    return true;
+  }
   /** something a quest waits for happened (a raid held) */
   questEvent(kind: 'raid' | 'patrol' | 'post' | 'escort') {
     const Q = this.progress.quest, q = this.quest();
@@ -965,11 +976,12 @@ export class Sim {
     if (q.start === 'home' && !P.home) P.home = true;
     if (q.start === 'bow') bag(P).bow = Math.max(1, bag(P).bow ?? 0);
     if (q.escort) startEscort(this, q.escort);
-    if (q.start === 'raid') {
-      const c = this.clock;
-      this.war.force = c.hour < 17.5 ? c.day : c.day + 1;
-    }
+    if (q.start === 'raid') this.scheduleQuestRaid();
     if (q.v4 && q.direct && q.intro) this.pushNote({ title: `新任务 · ${q.title}`, text: q.intro });
+  }
+  private scheduleQuestRaid() {
+    const { day, hour } = this.clock;
+    this.war.force = hour < 21 && this.war.raidDay !== day ? day : day + 1;
   }
   acceptQuest() {
     const Q = this.progress.quest;
@@ -1016,6 +1028,7 @@ export class Sim {
       this.toast(`新任务：${next.title}${next.quiet || !next.v4 ? ' · ' + next.intro : ''}`);
       this.questStart(next);
     }
+    if (q.titleReward) addTitle(this, q.titleReward);
     save(P);
     if (next?.direct) this.questCheck();
   }
