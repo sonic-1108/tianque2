@@ -18,6 +18,7 @@ import { realmById, realmFloor, realmOpen } from './realms';
 import { ROOMS } from './interiors';
 import { makeGiant, rearmGiant } from './giants';
 import { stepSnowRoute } from './snowRoute';
+import { atRepairedShelter } from './snowActivities';
 import { stepKuhanLava } from './kuhanLava';
 export { SNOW_CAMP };
 /** fires that warm you: the camp's, and two rock shelters up on the snow */
@@ -128,7 +129,7 @@ export function stepSnow(s: Sim, dt: number) {
       W.told = true;
       s.toast('寒风刺骨。雪线上越待越冷：烤火、喝姜汤，或者下山去暖和暖和。');
     }
-  } else W.cold = Math.max(0, W.cold - (warm ? 14 : 5) * dt);
+  } else W.cold = Math.max(0, W.cold - (warm ? (atRepairedShelter(s) ? 22 : 14) : 5) * dt);
   if (W.cold >= 100 && outdoors) {
     // frostbite: a little life at a time, never the last of it
     p.hp = Math.max(1, p.hp - p.maxHp * 0.012 * dt);

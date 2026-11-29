@@ -3,6 +3,7 @@ import { CAMP_FIRE, CAMP_WARDEN, CAVE, LAKE, NICHE, STUPAS, SUMMIT_PATH, SUMMIT_
 import { groundHeight } from './world';
 import { save } from './progress';
 import { addTitle, earn } from './play';
+import { snowActivityActions, snowActivityActive, snowActivityStatus, stepSnowActivity } from './snowActivities';
 
 type Point = [number, number];
 type Stop = { at: Point; name: string; r: number; line: string };
@@ -24,10 +25,11 @@ const RETURN: Stop = { at: CAMP_WARDEN, name: '回营找守山人', r: 6, line: 
 const STAGE = 'snow-route-step', TRIAL = 'snow-route-trial-step', START = 'snow-route-trial-start', BEST = 'snow-route-trial-best';
 
 export function snowRouteStatus(s: Sim) {
+  const activity = snowActivityStatus(s);
+  if (activity) return activity;
   const d = s.progress.done;
   const stage = d?.[STAGE] ?? 0;
   const trial = d?.[TRIAL] ?? 0;
-  const best = d?.[BEST] ?? 0;
   if (trial > 0) {
     const stop = CLIMB[trial - 1];
     if (stop) return { title: '雪岭计时巡山', stop, detail: `路标 ${trial}/${CLIMB.length} · ${Math.floor(s.worldT - d![START])} 秒` };
@@ -45,6 +47,12 @@ export function snowRouteStatus(s: Sim) {
 
 export function snowRouteActions(s: Sim, folk: string): { label: string; act: () => void }[] {
   if (folk !== '雪岭 · 守山人') return [];
+  if (snowActivityActive(s)) return snowActivityActions(s);
+  const route = patrolActions(s);
+  return s.progress.done?.[TRIAL] ? route : [...route, ...snowActivityActions(s)];
+}
+
+function patrolActions(s: Sim): { label: string; act: () => void }[] {
   const d = s.progress.done;
   const stage = d?.[STAGE] ?? 0;
   if (!stage) return [{ label: '接雪岭支线 · 寒灯巡记', act: () => {
@@ -91,6 +99,10 @@ function reached(s: Sim, stop: Stop) {
 }
 
 export function stepSnowRoute(s: Sim, monkBeatenHere: boolean) {
+  if (snowActivityActive(s)) {
+    stepSnowActivity(s);
+    return;
+  }
   const d = s.progress.done;
   if (!d || s.player.hp <= 0) return;
   const stage = d[STAGE] ?? 0;
