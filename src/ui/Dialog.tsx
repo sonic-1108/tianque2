@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Sim } from '../game/sim';
 import { NPCS, QUESTS, TELLER_LINES } from '../game/quests';
 import { save } from '../game/progress';
+import { lhBest, startLunhui } from '../game/lunhui';
 import { ALL_FOLK } from '../game/interiors';
 import { snowRouteActions } from '../game/snowRoute';
 import { BUYERS, ITEMS, SHOPS, bag, buy, deliverVillageLetter, done, fillFishOrder, fishOrder, give, letterRecipient, nextCase, priceOf, purse, sell, startSpar, takeVillageLetter, wantOf } from '../game/play';
@@ -63,6 +64,7 @@ const VILLAGE_LEADERS = {
 };
 
 /** what you can do with a folk besides talk: buy, sell, give what they wished for, play their game */
+// (轮回秘境: lunhui.ts)
 function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () => void) {
   const out: { label: string; go: () => void; hot?: boolean; off?: boolean }[] = [];
   const P = sim.progress, B = bag(P), D = done(P), c = sim.clock;
@@ -125,6 +127,10 @@ function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () 
   if (name === '擂台官 · 包金刚') {
     const st = arenaState(sim);
     out.push({ label: sim.jh.arena ? '打擂中……' : st === 'open' ? '上台打擂（五阵）' : st === 'done' ? '打擂（本季打过了）' : '打擂（每季第二天辰时到戌时）', hot: st === 'open', off: st !== 'open' || !!sim.jh.arena || !!sim.spar, go: () => (startArena(sim), startGame()) });
+  }
+  if (name === '算命的 · 刘半仙') {
+    const best = lhBest(P);
+    out.push({ label: sim.lh.run ? '轮回秘境（正在里面）' : `测一卦 · 入轮回秘境${best ? `（最深第 ${best} 层）` : ''}`, hot: !sim.lh.run, off: !!sim.lh.run || !!sim.war.raid || !!sim.jh.escort, go: () => (startLunhui(sim), changed()) });
   }
   if (name === '镇国大将军 · 霍铮') out.push({ label: sim.spar ? '演武中……' : '请将军指点（演武）', off: !!sim.spar, go: () => (startSpar(sim), startGame()) });
   return out;

@@ -1,6 +1,7 @@
 // The little games and panels of 玩法 (game/play.ts): the notice board, the bag, fishing, lantern riddles, the
 // imperial exam, the cases at the drum, the morning court, dice and pot throwing. Space or F plays; Esc leaves.
 import { Online } from './Online';
+import { LunhuiPick } from './Lunhui';
 import { VillagePlay } from './VillagePlay';
 import { VILLAGE_GAMES, type VillageGame } from '../game/villagePlay';
 import { SnowFair } from './SnowFair';
@@ -95,6 +96,8 @@ export function Games({ sim, onClose }: { sim: Sim; onClose: () => void }) {
     onClose();
   };
   switch (g.kind) {
+    case 'lunhui':
+      return <LunhuiPick sim={sim} onClose={close} />;
     case 'board':
       return <Board sim={sim} court={g.court} onClose={close} />;
     case 'bag':

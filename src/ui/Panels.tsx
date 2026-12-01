@@ -7,7 +7,9 @@ import type { Sim } from '../game/sim';
 import { SKILLS } from '../game/skills';
 import { HEROES, HeroId, LOW_SKILLS, TRANSFER_LEVEL, WANDERER, heroOf } from '../game/heroes';
 import { HOUSES } from '../game/sects';
-import { BAR_KEYS, capOf, chooseHero, learn, resetSkills, spFree, spTotal, stepCost } from '../game/progress';
+import { BAR_KEYS, capOf, chooseHero, learn, resetSkills, save, spFree, spTotal, stepCost } from '../game/progress';
+import { XW_STATS, putXw, realmName, resetXw, xw, xwFor, xwFree, xwOpen } from '../game/xiuwei';
+import { fullHp } from '../game/jianghu';
 
 const IMG = import.meta.env.BASE_URL + 'portraits/';
 const KEYS = BAR_KEYS;
@@ -128,6 +130,63 @@ function SkillCard({ sim, id, onChange }: { sim: Sim; id: string; onChange: () =
   );
 }
 
+/** 修为 past level 30 (xiuwei.ts): the realm, the bar to the next point, five 心法 to put points in */
+function XiuweiBox({ sim, onChange }: { sim: Sim; onChange: () => void }) {
+  const P = sim.progress;
+  const [armed, setArmed] = useState(false);
+  if (!xwOpen(P)) return <div className="xw-box locked">修为：30 级之后，经验不再浪费，会化成修为点，可以一直练下去。</div>;
+  const X = xw(P), free = xwFree(P);
+  return (
+    <div className="xw-box">
+      <div className="xw-head">
+        <b>修为 · {realmName(X.pts)}</b>
+        <span>
+          共 {X.pts} 点 · 可用 <em>{free}</em> · 下一点 {X.xp} / {xwFor(X.pts)}
+        </span>
+        <button
+          onClick={() => {
+            if (!armed) return setArmed(true);
+            resetXw(P);
+            save(P);
+            setArmed(false);
+            sim.player.maxHp = fullHp(P);
+            sim.player.hp = Math.min(sim.player.hp, sim.player.maxHp);
+            onChange();
+          }}
+          onBlur={() => setArmed(false)}
+        >
+          {armed ? '再点一次确认' : '散功重修'}
+        </button>
+      </div>
+      <div className="xw-stats">
+        {XW_STATS.map((st) => {
+          const n = X.put[st.id] ?? 0;
+          return (
+            <div key={st.id} className="xw-stat">
+              <span className="xw-ic">{st.icon}</span>
+              <span className="xw-nm">
+                {st.name} <i>{n}</i>
+              </span>
+              <span className="xw-ds">{n ? st.desc(n) : '每点：' + st.desc(1)}</span>
+              <button
+                disabled={free <= 0}
+                onClick={() => {
+                  if (!putXw(P, st.id)) return;
+                  save(P);
+                  sim.player.maxHp = fullHp(P);
+                  onChange();
+                }}
+              >
+                +
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function SkillTree({ sim, onClose, onHero }: { sim: Sim; onClose: () => void; onHero: () => void }) {
   const [, force] = useState(0);
   const P = sim.progress;
@@ -160,6 +219,7 @@ export function SkillTree({ sim, onClose, onHero }: { sim: Sim; onClose: () => v
             <button onClick={onClose}>关闭 (K)</button>
           </div>
         </header>
+        <XiuweiBox sim={sim} onChange={refresh} />
         {h ? (
           <div className="grid hero-grid">
             {[...h.tree, ...h.more].map((id) => (

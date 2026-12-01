@@ -352,3 +352,26 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   (`canCoop`) is open from the start. `__T2_NET` for tests. Local test: `wrangler dev` in relay/ (port 8787) and the
   game with `?relay=ws://127.0.0.1:8787`; scratch wr/hubtest.mjs (API and socket, 32 checks) and wr/nettest.cjs (the
   game page plus a socket player: sign up, meet, chat, F, friends, invites both ways, cloud save on a fresh page).
+
+- 玩不到头 (owner: the game felt played out; optimise it and add play). Four endless things:
+  修为 (`src/game/xiuwei.ts`): past Lv 30 `gainXp` sends experience into `P.xw` (points at `xwFor`, toast from the sim via
+  `takeXwUps`), five 心法 (刚劲 伤害, 体魄 气血, 身法 移速 cap 24%, 内息 内力 and 减伤 cap 18%, 机缘 铜钱 and 奇遇赏赐) put in
+  the skill tree (K, `XiuweiBox` in ui/Panels.tsx), 境界 names every ten; `xwOf` is read where gear is (sim power, damage
+  taken, speed, mp, jianghu `fullHp`, play `earn`). HUD: 修为 tag by the level, the xp bar turns purple.
+  江湖奇遇 (`src/game/events.ts`, drawn by `render/Events.tsx`): every 2.5 to 4.5 min out on the land and quiet, one of
+  商队遇劫 (bandits loading a cart, v-cart.glb), 江湖约战 (a named elite waiting: bodies must fit the names, DUELISTS),
+  天降陨铁 (a falling star, glowing iron, three seekers, stand in the crater to dig), 藏宝残图 (a 22 m circle on the
+  map, warmer / colder on the HUD, sometimes an ambush), 高人试招 (an old man, `still` mode: three purple marks round you,
+  step out). 110 to 240 m away on flat open ground (`okSpot`), a purple pillar, 奇 on both maps, a box under the quest;
+  waits while you're at it, else runs out in 5.5 min. Bodies benched last in the sim (`makeEvents`, after the ghosts).
+  轮回秘境 (`src/game/lunhui.ts`, panel ui/Lunhui.tsx): 算命的 · 刘半仙 (market stroller) sends you into a hall (room theme
+  `lunhui`, no door of its own: the way out is where you stood). Stages of 幻影 scaled to your level, a 幻影 ring boss
+  every fifth, from the third a 35% chance of a twist (狂暴 铁壁 人潮 速决, more pay); after each stage pick one of three
+  机缘 (`BLESS`, applied through `lhMods` in the sim). Fall or walk out ends it; best depth in `done['lh:best']`.
+  排行榜: hub `/api/rank/get` (anyone) and `/rank/put` (bests only go up, sent with every cloud save), O → 排行
+  (轮回秘境 / 试炼塔 / 修为 / 奇遇). Test hooks `__T2_PLAY` (startEvent, finishEvent, startLunhui, pickBless); scratch
+  play2/game.cjs walks every event, five stages and a fall.
+- Speed: rocks in 160 m cells, `Builder.build()` merges per material per 160 m cell (centred on the village), Rig skips
+  bodies out of view beyond 12 m and only bodies within 36 m cast shadows (giants always). Headless village view went
+  from 2.7M to about 1.5M triangles a frame. Den fires are live flames (`render/Fire.tsx`, instanced), festival lanterns
+  hang from ropes and posts (Festive.tsx), the key help and the quest box stack in `.hud-tr`.

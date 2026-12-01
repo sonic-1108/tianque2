@@ -132,6 +132,23 @@ const snapshot = () => {
   return p ? JSON.stringify({ v: 1, p, w }) : '';
 };
 /** the save up to the cloud (when it changed, or `force`) */
+/** this device's bests for the leaderboards (轮回秘境 depth, the trial tower, 修为, 奇遇 done) */
+function bestsHere() {
+  try {
+    const p = JSON.parse(localStorage.getItem('tq2_progress_v2') || 'null');
+    const d = p?.done ?? {};
+    return { level: p?.level ?? 1, lunhui: d['lh:best'] ?? 0, tower: d['tower:best'] ?? 0, xw: p?.xw?.pts ?? 0, ev: d['ev:n'] ?? 0 };
+  } catch {
+    return { level: 1, lunhui: 0, tower: 0, xw: 0, ev: 0 };
+  }
+}
+export type RankKey = 'lunhui' | 'tower' | 'xw' | 'ev';
+/** one leaderboard: the top thirty, and where you stand */
+export async function ranks(k: RankKey): Promise<{ top: { name: string; level: number; v: number; me: boolean }[]; mine: { v: number; n: number } | null; error?: string }> {
+  const r = await call('/rank/get', { k, token: account.auth?.token });
+  if (r.error) return { top: [], mine: null, error: r.error };
+  return { top: r.top ?? [], mine: r.mine ?? null };
+}
 export async function upload(force = false) {
   const a = account.auth;
   if (!a || account.choose) return;
@@ -139,6 +156,7 @@ export async function upload(force = false) {
   if (!data || (!force && data === account.lastSent)) return;
   const r = await call('/save/put', { token: a.token, data, level: levelHere() || 1 });
   if (!r.error) {
+    void call('/rank/put', { token: a.token, ...bestsHere() }); // 排行榜: the bests in this save
     account.lastSent = data;
     account.lastUp = Date.now();
     account.cloud = { level: levelHere() || 1, saved: r.saved };

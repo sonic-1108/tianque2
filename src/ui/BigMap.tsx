@@ -16,6 +16,7 @@ import { DENS, FOE_KINDS, bossNameOf, menNameOf } from '../game/foes';
 import { ROADS, WORLD_R } from '../game/layout';
 import { PLACES } from '../game/places';
 import { QUESTS, questTarget } from '../game/quests';
+import { EV_NAME } from '../game/events';
 import { snowRouteStatus } from '../game/snowRoute';
 import { cam } from '../render/Scene';
 
@@ -216,6 +217,29 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         g.strokeRect(x - 11 * u, y - 11 * u, 22 * u, 22 * u);
         label('朝', x, y + 6 * u, 15, '#ffe9a8');
         label('永安城 · 朝廷', x, y + 27 * u, 13, '#ffd36a');
+      }
+      // 江湖奇遇 (events.ts): a purple 奇 where it's happening (the treasure's circle drawn round it)
+      const ev = sim.ev.cur;
+      if (ev && ev.state !== 'won' && ev.state !== 'lost') {
+        const x = X(ev.x), y = Z(ev.z);
+        if (ev.kind === 'treasure') {
+          g.strokeStyle = 'rgba(216, 180, 254, 0.8)';
+          g.setLineDash([4 * u, 3 * u]);
+          g.lineWidth = 1.5 * u;
+          g.beginPath();
+          g.arc(x, y, Math.max(8 * u, X(ev.x + 22) - x), 0, Math.PI * 2);
+          g.stroke();
+          g.setLineDash([]);
+        }
+        g.fillStyle = '#6d28d9';
+        g.strokeStyle = '#e9d5ff';
+        g.lineWidth = 1.5 * u;
+        g.beginPath();
+        g.arc(x, y, 8 * u, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        label('奇', x, y + 5 * u, 12, '#f5f3ff');
+        label(`奇遇 · ${EV_NAME[ev.kind]}`, x, y - 12 * u, 12, '#e9d5ff');
       }
       // the quest's goal
       const qt = questTarget(sim);

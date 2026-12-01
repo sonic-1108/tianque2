@@ -176,22 +176,32 @@ export class Builder {
         (this.parts[m] ||= []).push(c);
       }
   }
-  build() {
+  /** merged per material, and (speed) per 160 m cell (the village whole in the middle one), so the camera and the sun's
+   *  shadow can skip what's out of view: a whole map's dens or roads in one mesh were always drawn whole, twice a frame */
+  build(cell = 160) {
     const out: { m: Mat; g: THREE.BufferGeometry }[] = [];
     for (const [m, gs] of Object.entries(this.parts)) {
-      // shapes from different makers disagree (indexed or not, a uv or not): bring them all to the same form first
-      const same = gs.map((g0) => {
+      const buckets = new Map<string, THREE.BufferGeometry[]>();
+      for (const g0 of gs) {
+        // shapes from different makers disagree (indexed or not, a uv or not): bring them all to the same form first
         let g = g0.index ? g0.toNonIndexed() : g0;
         for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
         if (!g.attributes.normal) g.computeVertexNormals();
         if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
         g.morphAttributes = {};
-        return g;
-      });
-      const g = mergeBufferGeometries(same, false);
-      if (!g) continue;
-      g.computeBoundingSphere();
-      out.push({ m: m as Mat, g });
+        g.computeBoundingBox();
+        const bb = g.boundingBox!;
+        const key = Math.floor(((bb.min.x + bb.max.x) / 2 + cell / 2) / cell) + ',' + Math.floor(((bb.min.z + bb.max.z) / 2 + cell / 2) / cell);
+        let list = buckets.get(key);
+        if (!list) buckets.set(key, (list = []));
+        list.push(g);
+      }
+      for (const list of buckets.values()) {
+        const g = mergeBufferGeometries(list, false);
+        if (!g) continue;
+        g.computeBoundingSphere();
+        out.push({ m: m as Mat, g });
+      }
     }
     return out;
   }
@@ -225,8 +235,8 @@ export function Built({ parts, shadows = true }: { parts: { m: Mat; g: THREE.Buf
   const list = useMemo(() => parts, [parts]);
   return (
     <>
-      {list.map(({ m, g }) => (
-        <mesh key={m} geometry={g} material={matOf(m)} castShadow={shadows && m !== 'flame'} receiveShadow />
+      {list.map(({ m, g }, i) => (
+        <mesh key={m + i} geometry={g} material={matOf(m)} castShadow={shadows && m !== 'flame'} receiveShadow />
       ))}
     </>
   );

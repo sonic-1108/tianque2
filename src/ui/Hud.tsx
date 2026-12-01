@@ -22,6 +22,9 @@ import { VILLAGE_GAMES } from '../game/villagePlay';
 import { snowRouteStatus } from '../game/snowRoute';
 import { heroOf } from '../game/heroes';
 import { BAR_KEYS, spFree } from '../game/progress';
+import { eventLine } from '../game/events';
+import { BLESS, inLunhui } from '../game/lunhui';
+import { realmName, xw, xwFor, xwFree, xwOpen } from '../game/xiuwei';
 import { cam } from '../render/Scene';
 
 const KEYS = BAR_KEYS;
@@ -111,6 +114,23 @@ function Minimap({ sim }: { sim: Sim }) {
       g.fillRect(X(CT_POS[0]) - 6, Z(CT_POS[1]) - 6, 12, 12);
       g.fillStyle = '#ffe9a8';
       g.fillText('朝', X(CT_POS[0]) - 4.5, Z(CT_POS[1]) + 3.5);
+      // 江湖奇遇: a purple dot (pinned to the edge when it's off this window)
+      const ev = sim.ev.cur;
+      if (ev && ev.state !== 'won' && ev.state !== 'lost') {
+        let ex = X(ev.x) - S / 2, ez = Z(ev.z) - S / 2;
+        const el = Math.hypot(ex, ez);
+        if (el > S / 2 - 8) {
+          ex *= (S / 2 - 8) / el;
+          ez *= (S / 2 - 8) / el;
+        }
+        g.fillStyle = '#a855f7';
+        g.strokeStyle = '#f5f3ff';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(S / 2 + ex, S / 2 + ez, 5, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
       const snow = snowRouteStatus(sim);
       const qt = snow?.stop.at ?? questTarget(sim);
       if (qt) {
@@ -257,6 +277,53 @@ function QuestTracker({ sim }: { sim: Sim }) {
   );
 }
 
+/** 江湖奇遇 (events.ts): what's happening, how far, how long it waits */
+function EventTracker({ sim }: { sim: Sim }) {
+  const L = eventLine(sim);
+  if (!L) return null;
+  return (
+    <div className={'quest ev-box' + (L.state === 'won' ? ' won' : L.state === 'lost' ? ' lost' : '')}>
+      <div className="quest-title">{L.title}</div>
+      <div className="quest-what">{L.what}</div>
+      {(L.dist > 0 || L.clock) && (
+        <div className="quest-dist">
+          {L.dist > 0 ? `${L.dist} 米 · 紫色光柱` : ''}
+          {L.dist > 0 && L.clock ? ' · ' : ''}
+          {L.clock ? `还剩 ${L.clock}` : ''}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 轮回秘境 (lunhui.ts): the stage, the twist, the blessings carried */
+function LunhuiLine({ sim }: { sim: Sim }) {
+  const run = sim.lh.run;
+  if (!run || !inLunhui(sim)) return null;
+  const live = run.ids.filter((id) => sim.fighters[id].hp > 0).length;
+  const got = BLESS.filter((b) => run.bless[b.id]);
+  return (
+    <div className="quest ev-box lh-box">
+      <div className="quest-title">轮回秘境 · 第 {Math.max(1, run.depth)} 层</div>
+      <div className="quest-what">
+        {run.state === 'fight' ? `幻影还剩 ${live} 个` : run.state === 'pick' ? '挑一样机缘' : '下一层就要来了……'}
+        {run.mod ? ` · 「${run.mod.name}」${run.mod.fast && run.state === 'fight' ? ` ${Math.max(0, Math.ceil(run.mod.fast - run.stageT))} 秒` : ''}` : ''}
+      </div>
+      {got.length > 0 && (
+        <div className="lh-bless">
+          {got.map((b) => (
+            <span key={b.id} title={`${b.name}：${b.desc}`}>
+              {b.icon}
+              {run.bless[b.id] > 1 ? <i>{run.bless[b.id]}</i> : null}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="quest-dist">本轮铜钱 {run.coins} · 走出殿门结束</div>
+    </div>
+  );
+}
+
 const NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 
 function CaveMonkGuide({ sim }: { sim: Sim }) {
@@ -360,6 +427,7 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
       <div className="me">
         <div className="me-name">
           {p.name} <span className="lvl">Lv {P.level}</span> <span className="cls">{h ? `${h.title}` : '散人'}</span>
+          {xwOpen(P) && <span className="xw-tag" title={realmName(xw(P).pts)}>修为 {xw(P).pts}</span>}
         </div>
         <div className="bar hp">
           <i style={{ width: `${(p.hp / p.maxHp) * 100}%` }} />
@@ -371,9 +439,10 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
           <i style={{ width: `${(p.mp / p.maxMp) * 100}%` }} />
         </div>
         <div className="bar xp">
-          <i style={{ width: `${P.level >= 30 ? 100 : (P.xp / sim.xpNeed()) * 100}%` }} />
+          <i className={P.level >= 30 ? 'xw' : ''} style={{ width: `${P.level >= 30 ? (xw(P).xp / xwFor(xw(P).pts)) * 100 : (P.xp / sim.xpNeed()) * 100}%` }} />
         </div>
         {free > 0 && <div className="sp-hint">有 {free} 个技能点 · 按 K 加点</div>}
+        {xwOpen(P) && xwFree(P) > 0 && <div className="sp-hint xw-hint">有 {xwFree(P)} 点修为 · 按 K 运功</div>}
         {sim.fighters
           .filter((f) => (f as any).comp && !(f as any).away && P.comps?.[RIVALS[(f as any).rival]?.id]?.mode === 'follow')
           .map((f) => (
@@ -428,7 +497,12 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
         ))}
       </div>
       {p.hp <= 0 && <div className="dead">你倒下了</div>}
-      <QuestTracker sim={sim} />
+      <div className="hud-tr">
+        <div className="help">WASD 移动 · 鼠标转视角 · 左键攻击 · Shift/右键 闪避 · 空格 跳 · 1-0 技能 · 按住 R 大招 · K 技能树 · M 地图 · C 衣装 · G 兵器谱 · P 同伴 · O 江湖（账号 好友 组队 排行）· Enter 聊天 · J 江湖志 · 滚轮 远近 · V 端详</div>
+        <QuestTracker sim={sim} />
+        <EventTracker sim={sim} />
+        <LunhuiLine sim={sim} />
+      </div>
       {sim.near >= 0 && sim.dialog < 0 && (
         <div className="talk-hint">
           F 与 {sim.fighters[sim.near].name} 对话{(sim.fighters[sim.near] as any).plan?.act ? ` · ${(sim.fighters[sim.near] as any).plan.act}` : ''}
@@ -440,7 +514,6 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
       {sim.indoor >= 0 && <div className="room-name">{ROOMS[sim.indoor].name}</div>}
       <CaveMonkGuide sim={sim} />
       <div className="door-fade" style={{ opacity: Math.max(0, Math.min(1, sim.fadeT / 0.3)) }} />
-      <div className="help">WASD 移动 · 鼠标转视角 · 左键攻击 · Shift/右键 闪避 · 空格 跳 · 1-0 技能 · 按住 R 大招 · K 技能树 · M 地图 · C 衣装 · G 兵器谱 · P 同伴 · O 江湖（账号 好友 组队）· Enter 聊天 · J 江湖志 · 滚轮 远近 · V 端详</div>
       {sim.snow.cold > 1 && (
         <>
           <div className="frost" style={{ opacity: Math.min(1, sim.snow.cold / 100) }} />

@@ -193,6 +193,19 @@ interface Loaded {
   scale: number;
   floor: number;
 }
+/** is a body (a sphere round its middle) in the camera's view; the frustum is worked out once a frame */
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sp = new THREE.Sphere();
+let _frT = -1;
+function inView(cam: THREE.Camera, pos: number[], r: number, t: number) {
+  if (_frT !== t) {
+    _frT = t;
+    _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    _fr.setFromProjectionMatrix(_pm);
+  }
+  _sp.center.set(pos[0], pos[1] + r * 0.5, pos[2]);
+  _sp.radius = r;
+  return _fr.intersectsSphere(_sp);
+}
 const cache = new Map<string, Promise<Loaded>>();
 function loadModel(file: string): Promise<Loaded> {
   let p = cache.get(file);
@@ -390,15 +403,36 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
   }, [model, glide]);
   const lastAct = useRef<{ act: string; anim: string; t: number }>({ act: '', anim: '', t: 0 });
   const pose = useRef<THREE.Group>(null);
-  const body = useMemo(() => ({ spin: 0, lean: 0, lev: 0, lastHit: -1, jolt: 0, flash: 0, flashOn: false, openT: 0, gpId: null as object | null, yaw: 0, turn: 0, swimY: 0, swimRoll: 0, swimYaw: f.yaw }), []);
+  const body = useMemo(() => ({ spin: 0, lean: 0, lev: 0, lastHit: -1, jolt: 0, flash: 0, flashOn: false, openT: 0, gpId: null as object | null, yaw: 0, turn: 0, swimY: 0, swimRoll: 0, swimYaw: f.yaw, shadowKey: '' }), []);
 
-  useFrame((_, dt) => {
+  useFrame((state, dt) => {
     const g = group.current;
     if (!g) return;
     const p = sim.player;
-    const far = Math.hypot(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) > 95;
+    const d = Math.hypot(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]);
+    const far = d > 95;
     g.visible = !far && !(f as any).away && !(f as any).benched && !(f.team !== 'player' && f.hp <= 0 && f.actT > 3) && !(f.team === 'player' && f.run?.id === 'snipe'); // the fallen fade from the field until they come back; down your own scope your body would block it
     if (!g.visible) return;
+    // (speed) a body out of the camera's view is neither drawn nor animated, unless it's close enough that its shadow
+    // could fall in view; and only bodies near you cast shadows (the sun's shadow covers 30 m round you, but every
+    // body within 95 m used to be drawn into it, and drawn on screen even behind the camera)
+    if (f.id !== p.id) {
+      const gd0 = giantOf(f);
+      if (d > 12 && !inView(state.camera, f.pos, gd0 ? 4 + (gd0.scale ?? 3) * 2.2 : 3, state.clock.elapsedTime)) {
+        g.visible = false;
+        return;
+      }
+      const sh = d < 36 || !!gd0;
+      const key = (sh ? 'y' : 'n') + (model?.obj?.uuid ?? '');
+      if (body.shadowKey !== key) {
+        body.shadowKey = key;
+        g.traverse((o: any) => {
+          if (!o.isMesh) return;
+          if (o.userData.sh0 === undefined) o.userData.sh0 = o.castShadow;
+          o.castShadow = sh && o.userData.sh0;
+        });
+      }
+    }
     // in the saddle: sat up on the horse's back
     const saddle = f.id === 0 && sim.riding >= 0 ? 1.05 : 0;
     g.position.set(f.pos[0], f.pos[1] - (f.act === 'burrow' ? 1.3 : 0) + saddle, f.pos[2]);

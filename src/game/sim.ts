@@ -44,6 +44,9 @@ import { kitAfter, kitGuard, kitHidden, kitSpeed, kitStep, kitSwing } from './ki
 import { NPCS, QUESTS, fromStory, type NpcRole } from './quests';
 import { controlRemote, hostKill, makeCoopSlots } from '../net/coop';
 import { makeGhosts } from '../net/world';
+import { eventPlayerDown, makeEvents, newEvents, stepEvents } from './events';
+import { endLunhui, lhKill, lhMods, makeLunhui, newLunhui, stepLunhui } from './lunhui';
+import { realmName, takeXwUps, xw, xwOf } from './xiuwei';
 import { END_TOUCH, doEndTouch, endTouch, makeEndgame, newEnd, onEndKill, onPlayerDown, roomOpen, startTower, endTower, stepEndgame, towerBest } from './endgame';
 import { ALL_FOLK, ROOMS, ROOM_Y, roomAt, roomSpawn, roomExit, roomRealm } from './interiors';
 import { pushOutOfRealm, realmFloor, realmGap } from './realms';
@@ -190,6 +193,9 @@ export class Sim {
   game: any = null;
   /** after 伪帝: 巨人挑战, the trial tower (endgame.ts) */
   end = newEnd();
+  /** 江湖奇遇 (events.ts) and 轮回秘境 (lunhui.ts) */
+  ev = newEvents();
+  lh = newLunhui();
   /** 联机 as a guest: the world here is the host's, drawn from their snapshots; no blow lands here (net/coop.ts) */
   netGuest = false;
   policy: { id: string; until: number } | null = null;
@@ -390,6 +396,9 @@ export class Sim {
     // 联机: the bodies guests will walk (net/coop.ts), last of all
     makeCoopSlots(this);
     makeGhosts(this); // the others online, walking here (net/world.ts)
+    // 江湖奇遇's men and 轮回秘境's phantoms (events.ts, lunhui.ts): after everyone else, so no one's number moves
+    makeEvents(this);
+    makeLunhui(this);
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -512,7 +521,7 @@ export class Sim {
   }
   power(f: Fighter) {
     if ((f as any).remote) return (f as any).remotePower ?? 1; // a guest's body hits as hard as they do at home
-    if (f.team === 'player') return playerPower(f.level) * (this.progress.relics?.includes('sword') ? 1.1 : 1) * (1 + gearOf(this.progress).dmg);
+    if (f.team === 'player') return playerPower(f.level) * (this.progress.relics?.includes('sword') ? 1.1 : 1) * (1 + gearOf(this.progress).dmg) * (1 + xwOf(this.progress).dmg) * (f.id === PLAYER ? lhMods(this)?.dmg ?? 1 : 1);
     if (f.team === 'ally') return allyPower(this, f);
     return (0.25 + f.level * 0.04) * ((f as any).boss || (f as any).elite ? 1 : 0.82) * ((f as any).dmgMul ?? 1); // the men hit softer than their bosses (a few at once is the danger); the tower and 二周目 scale them
   }
@@ -678,7 +687,7 @@ export class Sim {
       if (cp.crit) crit = true;
     }
     if (def.st.shield > 0) dmg *= 0.35;
-    if (def.id === PLAYER && !o.noScale) dmg *= 1 - gearOf(this.progress).def;
+    if (def.id === PLAYER && !o.noScale) dmg *= (1 - gearOf(this.progress).def) * (1 - xwOf(this.progress).def) * (lhMods(this)?.taken ?? 1);
     if ((def as any).remote && !o.noScale) dmg *= 1 - ((def as any).remoteDef ?? 0);
     // 鹤羽护 soaks what it can
     if ((def.ward ?? 0) > 0 && def.st.wardT > 0) {
@@ -706,7 +715,7 @@ export class Sim {
     if (def.hp <= 0) kitAfter(this, def);
     if (att.st.rage > 0 && att.hp > 0) att.hp = Math.min(att.maxHp, att.hp + dmg * RAGE.lifesteal);
     if (att.id === PLAYER && att.hp > 0) {
-      const lee = gearOf(this.progress).leech;
+      const lee = gearOf(this.progress).leech + (lhMods(this)?.leech ?? 0);
       if (lee > 0) att.hp = Math.min(att.maxHp, att.hp + dmg * lee);
     }
     if (att.id === PLAYER) this.lastTarget = def.id;
@@ -817,6 +826,8 @@ export class Sim {
       def.respawn = 4;
       const inTower = !!this.end.tower;
       onPlayerDown(this);
+      if (this.lh.run) endLunhui(this, 'down');
+      eventPlayerDown(this);
       const at = inTower ? null : giantRespawn(this);
       (def as any).giantRes = at;
       this.toast(at ? `你被${att.name}打倒了 · 4 秒后在战场边上站起来，它的伤还在` : `你被${att.name}打倒了 · 4 秒后回到村子`);
@@ -846,6 +857,7 @@ export class Sim {
       }
       if ((def as any).rival !== undefined) rivalBeaten(this, def);
       onEndKill(this, def);
+      lhKill(this, def);
       wpnKill(this, att, def);
       if (!(def as any).spar && !(def as any).arena) dropFrom(this, def);
       for (const a of this.allyList) if ((a as any).comp) warm(this, a, 1);
@@ -1212,7 +1224,7 @@ export class Sim {
       for (const k of ['speed', 'dmg', 'regen'] as const) if (B[k] > 0) B[k] = Math.max(0, B[k] - dt);
       if (B.regen > 0 && pl.hp > 0) pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.012 * dt);
       const ride = this.riding >= 0 ? 2.3 * (policyNow(this)?.ride ?? 1) : 1;
-      (pl as any).spdMul = (B.speed > 0 ? 1.25 : 1) * ride * (1 + gearOf(this.progress).spd) * kitSpeed(pl) * (this.riding >= 0 ? 1 : snowSpeed(this, pl));
+      (pl as any).spdMul = (B.speed > 0 ? 1.25 : 1) * ride * (1 + gearOf(this.progress).spd) * (1 + xwOf(this.progress).spd) * (lhMods(this)?.spd ?? 1) * kitSpeed(pl) * (this.riding >= 0 ? 1 : snowSpeed(this, pl));
       if (this.riding >= 0) {
         const a = this.animals[this.riding];
         const sp = Math.hypot(pl.vel[0], pl.vel[2]);
@@ -1233,6 +1245,18 @@ export class Sim {
       stepRivals(this, dt);
       stepSeasons(this, dt);
       stepEndgame(this, dt);
+      stepEvents(this, dt);
+      stepLunhui(this, dt);
+      {
+        // 修为 past level 30 (xiuwei.ts): a point made
+        const xu = takeXwUps();
+        if (xu > 0) {
+          const P = this.progress, p = this.player;
+          this.toast(`修为 +${xu} · ${realmName(xw(P).pts)} · 按 K 运功`);
+          this.emit({ k: 'level', x: p.pos[0], y: p.pos[1], z: p.pos[2], id: PLAYER });
+          if (xw(P).pts % 10 === 0) this.chron(`你的修为到了「${realmName(xw(P).pts)}」。`);
+        }
+      }
       this.touch = (this.near < 0 || (this.fighters[this.near] as any).comp) && this.door === -1 && this.dialog < 0 ? (touchable(this) ?? jhTouch(this) ?? (endTouch(this) as any)) : null;
       for (const b of this.bubbles) b.t -= dt;
       if (this.bubbles.length) this.bubbles = this.bubbles.filter((b) => b.t > 0);
@@ -1338,7 +1362,7 @@ export class Sim {
     for (const k of Object.keys(s) as (keyof Status)[]) if (s[k] > 0) s[k] = Math.max(0, s[k] - dt);
     for (const k of Object.keys(f.cds)) f.cds[k] = Math.max(0, f.cds[k] - dt);
     if (s.wardT <= 0) f.ward = 0;
-    if (f.hp > 0) f.mp = Math.min(f.maxMp, f.mp + dt * (f.team === 'player' ? 7 * (1 + gearOf(this.progress).mp) : 5));
+    if (f.hp > 0) f.mp = Math.min(f.maxMp, f.mp + dt * (f.team === 'player' ? 7 * (1 + gearOf(this.progress).mp + xwOf(this.progress).mp) * (lhMods(this)?.mp ?? 1) : 5));
     // (no healing up out of a fight: owner, life comes back only from healers, things you use, moves, food and medicine)
     if (f.hp > 0 && f.act === 'dead') this.setAct(f, 'idle', 0, 'idle'); // never alive and lying dead
     if (f.respawn !== undefined && f.hp <= 0) {
@@ -1655,6 +1679,14 @@ export class Sim {
       if (folk?.life) return;
       // a stroller: walks to a spot near home, stands a while, picks another
       if (folk?.walk && f.home) this.stroll(f, f.home, folk.walk, dt);
+      return;
+    }
+    // 奇遇's old master (events.ts): stands, watches you, never fights and can't be hurt
+    if ((f as any).still) {
+      (f as any).wish = [0, 0];
+      f.aggro = false;
+      f.st.invuln = 1;
+      if (this.dist(f, p) < 14) this.faceTo(f, p.pos[0], p.pos[2]);
       return;
     }
     // (a body called up from a bench with no ground of its own keeps where it stands: this used to throw and stop the game)

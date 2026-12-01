@@ -9,6 +9,7 @@ import { roadPoint } from './layout';
 import { groundHeight, ICE, WATER_Y } from './world';
 import { DAY_S } from './clock';
 import { playerMaxHp, playerPower, save, type Progress } from './progress';
+import { xwOf } from './xiuwei';
 import { addTitle, bag, done, earn, giveXp, purse } from './play';
 import { HOME, HOME_YARD, WALL_R } from './village';
 import { ROOMS, inRoom, roomRealm } from './interiors';
@@ -138,7 +139,7 @@ export function gearOf(P: Progress) {
   }
   return out;
 }
-export const fullHp = (P: Progress) => Math.round(playerMaxHp(P.level) * (1 + gearOf(P).hp + 0.03 * Math.min(5, (P.done?.glowMax as number) ?? 0)));
+export const fullHp = (P: Progress) => Math.round(playerMaxHp(P.level) * (1 + gearOf(P).hp + xwOf(P).hp + 0.03 * Math.min(5, (P.done?.glowMax as number) ?? 0)));
 /** why 张大锤 won't make it now (null: he will) */
 export function forgeBlock(s: Sim, g: Gear): string | null {
   const P = s.progress, B = bag(P);
@@ -625,7 +626,7 @@ export function allyThink(s: Sim, f: Fighter, dt: number) {
 /** may a companion go for this one (a wanted man walking his road is yours to call out; a sleeping giant is left be) */
 function fair(o: Fighter) {
   const a = o as any;
-  if (o.team !== 'sect' || o.hp <= 0 || a.benched || a.away || a.spar || a.arena || a.frozen) return false;
+  if (o.team !== 'sect' || o.hp <= 0 || a.benched || a.away || a.spar || a.arena || a.frozen || a.still) return false;
   if (a.rival !== undefined && !o.aggro) return false;
   if (a.giant && !a.giant.awake) return false;
   return true;

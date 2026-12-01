@@ -4,10 +4,10 @@
 import { useEffect, useState } from 'react';
 import type { Sim } from '../game/sim';
 import { coop, hostRoom, joinRoom, leave } from '../net/coop';
-import { account, changePassword, login, logout, register, upload } from '../net/account';
+import { account, changePassword, login, logout, ranks, register, upload, type RankKey } from '../net/account';
 import { addFriend, answerFriend, dropFriend, invite, world } from '../net/world';
 
-type Tab = 'me' | 'friends' | 'all' | 'party';
+type Tab = 'me' | 'friends' | 'all' | 'party' | 'rank';
 const whisper = (name: string) => window.dispatchEvent(new CustomEvent('tq-whisper', { detail: name }));
 
 /** sign up or sign in (also on the start screen) */
@@ -251,6 +251,60 @@ function Party({ sim, redraw }: { sim: Sim; redraw: () => void }) {
   );
 }
 
+const BOARDS: [RankKey, string, (v: number) => string][] = [
+  ['lunhui', '轮回秘境', (v) => `第 ${v} 层`],
+  ['tower', '试炼塔', (v) => `第 ${v} 层`],
+  ['xw', '修为', (v) => `${v} 点`],
+  ['ev', '奇遇', (v) => `${v} 次`],
+];
+/** 排行榜: everyone's bests (sent with the cloud save), the top thirty and where you stand */
+function Ranks() {
+  const [k, setK] = useState<RankKey>('lunhui');
+  const [data, setData] = useState<Awaited<ReturnType<typeof ranks>> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setData(null);
+    // your own bests first, so the board you open has you on it
+    void (account.auth ? upload(true) : Promise.resolve()).then(() => ranks(k)).then((d) => alive && setData(d));
+    return () => {
+      alive = false;
+    };
+  }, [k]);
+  const fmt = BOARDS.find((b) => b[0] === k)![2];
+  return (
+    <div className="rank-box">
+      <div className="ward-tabs rank-tabs">
+        {BOARDS.map(([id, name]) => (
+          <button key={id} className={k === id ? 'on' : ''} onClick={() => setK(id)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      {!data ? (
+        <p className="game-note">正在取榜……</p>
+      ) : data.error ? (
+        <p className="game-note">{data.error}</p>
+      ) : !data.top.length ? (
+        <p className="game-note">榜上还没有人。第一个上榜的就是你。</p>
+      ) : (
+        <ol className="rank-list">
+          {data.top.map((r, i) => (
+            <li key={i} className={r.me ? 'me' : ''}>
+              <span className="rank-n">{i + 1}</span>
+              <span className="rank-name">{r.name}</span>
+              <span className="rank-lv">{r.level} 级</span>
+              <span className="rank-v">{fmt(r.v)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="game-tip">
+        {account.auth ? (data?.mine ? `你排第 ${data.mine.n}：${fmt(data.mine.v)}` : '你还没上这个榜。') : '登录后，你的成绩会跟着云存档上榜。'}
+      </p>
+    </div>
+  );
+}
+
 export function Online({ sim, onClose }: { sim: Sim; onClose: () => void }) {
   const [, setN] = useState(0);
   const [tab, setTab] = useState<Tab>(account.auth ? 'friends' : 'me');
@@ -271,6 +325,7 @@ export function Online({ sim, onClose }: { sim: Sim; onClose: () => void }) {
               ['friends', `好友${world.reqs.length ? ` (${world.reqs.length})` : ''}`],
               ['all', '在线'],
               ['party', '组队'],
+              ['rank', '排行'],
             ] as [Tab, string][]
           ).map(([k, label]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
@@ -282,6 +337,7 @@ export function Online({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         {tab === 'friends' && (signed ? <Friends sim={sim} /> : <p className="game-note">登录后才能加好友。</p>)}
         {tab === 'all' && (signed ? <All sim={sim} /> : <p className="game-note">登录后，在线的人都在同一个江湖里，路上就能遇见。</p>)}
         {tab === 'party' && <Party sim={sim} redraw={redraw} />}
+        {tab === 'rank' && <Ranks />}
         <button className="game-close" onClick={onClose}>
           离开 (Esc)
         </button>

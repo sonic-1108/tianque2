@@ -13,6 +13,7 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8' } });
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const RANK_KEYS = ['lunhui', 'tower', 'xw', 'ev'];
 const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 const rand = (n) => {
   const b = crypto.getRandomValues(new Uint8Array(n));
@@ -59,6 +60,8 @@ export class Hub {
       `CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (a, b))`,
       `CREATE TABLE IF NOT EXISTS requests (src TEXT NOT NULL, dst TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (src, dst))`,
       `CREATE TABLE IF NOT EXISTS mail (n INTEGER PRIMARY KEY AUTOINCREMENT, dst TEXT NOT NULL, src TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)`,
+      // 排行榜: each player's bests (the game sends them with its cloud save)
+      `CREATE TABLE IF NOT EXISTS ranks (id TEXT PRIMARY KEY, name TEXT NOT NULL, level INTEGER NOT NULL, lunhui INTEGER NOT NULL, tower INTEGER NOT NULL, xw INTEGER NOT NULL, ev INTEGER NOT NULL, at INTEGER NOT NULL)`,
     ])
       this.sql.exec(q);
     /** where each signed-in player is (lost when the object sleeps; the games send it again) */
@@ -162,8 +165,33 @@ export class Hub {
       this.sql.exec('UPDATE accounts SET last = ? WHERE id = ?', now, a.id);
       return json({ token: await this.newSession(a.id), id: a.id, name: a.name, email: a.email, save: this.saveMeta(a.id) });
     }
+    // 排行榜 (anyone may look): the top thirty on one board, and where you stand if you're signed in
+    if (path === '/rank/get') {
+      const k = RANK_KEYS.includes(b.k) ? b.k : 'lunhui';
+      const top = this.sql.exec(`SELECT id, name, level, ${k} AS v FROM ranks WHERE ${k} > 0 ORDER BY ${k} DESC, at ASC LIMIT 30`).toArray();
+      let mine = null;
+      const who = b.token ? await this.session(b.token) : null;
+      if (who) {
+        const r = this.one(`SELECT ${k} AS v, at FROM ranks WHERE id = ?`, who.id);
+        if (r && r.v > 0) mine = { v: r.v, n: 1 + this.one(`SELECT COUNT(*) AS c FROM ranks WHERE ${k} > ? OR (${k} = ? AND at < ?)`, r.v, r.v, r.at).c };
+      }
+      return json({ k, top: top.map((t) => ({ name: t.name, level: t.level, v: t.v, me: who ? t.id === who.id : false })), mine });
+    }
     const me = await this.session(b.token);
     if (!me) return json({ error: '登录过期了，请重新登录' }, 401);
+    if (path === '/rank/put') {
+      const n = (x, hi) => Math.max(0, Math.min(hi, Math.floor(Number(x) || 0)));
+      const v = { level: Math.max(1, n(b.level, 999)), lunhui: n(b.lunhui, 9999), tower: n(b.tower, 9999), xw: n(b.xw, 99999), ev: n(b.ev, 99999) };
+      const old = this.one('SELECT * FROM ranks WHERE id = ?', me.id);
+      // a best only goes up (a fresh device's empty save never wipes it); the time is when it last went up
+      const best = old ? { level: Math.max(old.level, v.level), lunhui: Math.max(old.lunhui, v.lunhui), tower: Math.max(old.tower, v.tower), xw: Math.max(old.xw, v.xw), ev: Math.max(old.ev, v.ev) } : v;
+      const up = !old || RANK_KEYS.some((k) => best[k] > old[k]);
+      this.sql.exec(
+        'INSERT INTO ranks (id, name, level, lunhui, tower, xw, ev, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, level = excluded.level, lunhui = excluded.lunhui, tower = excluded.tower, xw = excluded.xw, ev = excluded.ev, at = excluded.at',
+        me.id, me.name, best.level, best.lunhui, best.tower, best.xw, best.ev, up ? now : old.at,
+      );
+      return json({ ok: true });
+    }
     if (path === '/me') return json({ id: me.id, name: me.name, email: me.email, save: this.saveMeta(me.id) });
     if (path === '/logout') {
       this.sql.exec('DELETE FROM sessions WHERE th = ?', await sha(b.token));

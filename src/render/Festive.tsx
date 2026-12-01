@@ -1,4 +1,4 @@
-// Festival dressing: strings of red lanterns over the market street and round the village square for 春节, 元宵 and
+// Festival dressing: strings of red lanterns (on cords from ropes between posts) over the market street and round the village square for 春节, 元宵 and
 // 中秋 (glowing at night), and fireworks over the village on the nights of 春节 and 元宵.
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -14,18 +14,55 @@ const BURSTS = 7, PER = 90;
 
 export function Festive({ sim }: { sim: Sim }) {
   const lan = useMemo(() => {
+    // Every lantern hangs on a short cord from a sagging rope, and the ropes run between lacquered posts (they used to
+    // float in the air). Ropes, cords and posts are one unit cylinder, instanced and stretched between two points.
     const spots: [number, number, number][] = [];
-    // over the market street, both sides, every 4 m
-    for (let r = MARKET_FROM - 4; r <= MARKET_TO + 4; r += 4)
-      for (const s of [-1, 1]) {
-        const f = roadFrame(MARKET_ROAD, r);
-        const x = f.x + s * f.uz * 4.2, z = f.z - s * f.ux * 4.2;
-        spots.push([x, groundHeight(x, z) + 3.6 + Math.sin(r * 0.8) * 0.15, z]);
+    const segs: { a: THREE.Vector3; b: THREE.Vector3; r: number; post: boolean }[] = [];
+    const seg = (a: THREE.Vector3, b: THREE.Vector3, r: number, post = false) => segs.push({ a, b, r, post });
+    const POST_H = 4.7;
+    /** a run of lanterns along a path: pt(t) for t in [0, 1] gives x, z; lanterns at the given ts; posts at the ends */
+    const run = (pt: (t: number) => [number, number], ts: number[], top: number, sag: number, lanY: (t: number, g: number) => number) => {
+      const N = 10;
+      const ropeY = (t: number) => {
+        const [x, z] = pt(t);
+        return groundHeight(x, z) + top - sag * Math.sin(Math.PI * t);
+      };
+      for (let i = 0; i < N; i++) {
+        const [x0, z0] = pt(i / N), [x1, z1] = pt((i + 1) / N);
+        seg(new THREE.Vector3(x0, ropeY(i / N), z0), new THREE.Vector3(x1, ropeY((i + 1) / N), z1), 0.014);
       }
-    // round the village square
-    for (let k = 0; k < 36; k++) {
-      const a = (k / 36) * Math.PI * 2, x = Math.cos(a) * 12, z = Math.sin(a) * 12;
-      spots.push([x, groundHeight(x, z) + 3.4, z]);
+      for (const t of ts) {
+        const [x, z] = pt(t), g = groundHeight(x, z), y = lanY(t, g);
+        spots.push([x, y, z]);
+        seg(new THREE.Vector3(x, y + 0.24, z), new THREE.Vector3(x, ropeY(t), z), 0.008);
+      }
+    };
+    const postAt = (x: number, z: number) => {
+      const g = groundHeight(x, z);
+      seg(new THREE.Vector3(x, g - 0.2, z), new THREE.Vector3(x, g + POST_H, z), 0.075, true);
+    };
+    // over the market street, both sides: a lantern every 4 m, a post every 16 m
+    for (const s of [-1, 1]) {
+      const at = (r: number): [number, number] => {
+        const f = roadFrame(MARKET_ROAD, r);
+        return [f.x + s * f.uz * 4.2, f.z - s * f.ux * 4.2];
+      };
+      for (let r0 = MARKET_FROM - 6; r0 < MARKET_TO + 6; r0 += 16) {
+        const r1 = r0 + 16;
+        postAt(...at(r0));
+        if (r1 >= MARKET_TO + 6) postAt(...at(r1));
+        run((t) => at(r0 + t * 16), [2, 6, 10, 14].map((d) => d / 16), 4.5, 0.35, (t, g) => g + 3.6 + Math.sin((r0 + t * 16) * 0.8) * 0.15);
+      }
+    }
+    // round the village square: six posts on the ring, six lanterns between each pair
+    for (let j = 0; j < 6; j++) {
+      const a0 = (j / 6) * Math.PI * 2, a1 = ((j + 1) / 6) * Math.PI * 2;
+      postAt(Math.cos(a0) * 12, Math.sin(a0) * 12);
+      const pt = (t: number): [number, number] => {
+        const a = a0 + (a1 - a0) * t;
+        return [Math.cos(a) * 12, Math.sin(a) * 12];
+      };
+      run(pt, [0.5, 1.5, 2.5, 3.5, 4.5, 5.5].map((k) => k / 6), 4.35, 0.4, (_, g) => g + 3.4);
     }
     // a paper lantern: bellied, with flat gold-capped ends
     const prof = [[0.0, -0.24], [0.1, -0.24], [0.1, -0.21], [0.19, -0.15], [0.23, 0], [0.19, 0.15], [0.1, 0.21], [0.1, 0.24], [0, 0.24]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -36,7 +73,26 @@ export function Festive({ sim }: { sim: Sim }) {
     spots.forEach((p, i) => im.setMatrixAt(i, m.makeTranslation(p[0], p[1], p[2])));
     im.frustumCulled = false;
     im.visible = false;
-    return { im, mat };
+    // the rigging: ropes and cords dark hemp, posts red lacquer
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
+    const rig = new THREE.Group();
+    const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), d = new THREE.Vector3(), mid = new THREE.Vector3(), sc = new THREE.Vector3();
+    for (const post of [false, true]) {
+      const list = segs.filter((g) => g.post === post);
+      const mesh = new THREE.InstancedMesh(cyl, new THREE.MeshStandardMaterial({ color: post ? '#7a2116' : '#3b2a1c', roughness: post ? 0.55 : 0.95, side: THREE.DoubleSide }), list.length);
+      list.forEach((g, i) => {
+        d.subVectors(g.b, g.a);
+        const len = d.length();
+        q.setFromUnitVectors(up, d.normalize());
+        mid.addVectors(g.a, g.b).multiplyScalar(0.5);
+        mesh.setMatrixAt(i, m.compose(mid, q, sc.set(g.r, len, g.r)));
+      });
+      mesh.castShadow = post;
+      mesh.frustumCulled = false;
+      rig.add(mesh);
+    }
+    rig.visible = false;
+    return { im, mat, rig };
   }, []);
   const fw = useMemo(() => {
     const n = BURSTS * PER;
@@ -56,7 +112,7 @@ export function Festive({ sim }: { sim: Sim }) {
     const dt = Math.min(dt0, 0.05);
     const c = sim.clock, out = sim.indoor < 0;
     const fest = c.festival?.name ?? '';
-    lan.im.visible = out && LANTERN_FESTS.has(fest);
+    lan.im.visible = lan.rig.visible = out && LANTERN_FESTS.has(fest);
     lan.mat.emissiveIntensity = c.night ? 2.2 : 0.4;
     const p = sim.player.pos;
     const on = out && FIRE_FESTS.has(fest) && c.night && Math.hypot(p[0], p[2]) < 400;
@@ -93,6 +149,7 @@ export function Festive({ sim }: { sim: Sim }) {
   return (
     <>
       <primitive object={lan.im} />
+      <primitive object={lan.rig} />
       <primitive object={fw.pts} />
     </>
   );

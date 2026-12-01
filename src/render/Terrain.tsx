@@ -337,22 +337,36 @@ function Rocks() {
       spots.push({ x, z, s, y: h });
     }
     const geo = lumpy(1, 2, 0.3, 5).scale(1, 0.62, 1);
-    const im = new THREE.InstancedMesh(geo, withSnow(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 })), spots.length);
+    const mat = withSnow(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }));
+    // (speed) in 160 m cells, each its own instanced draw that the camera and the sun's shadow can skip: all 2600 used
+    // to be drawn twice a frame, once on screen and once into the 60 m shadow round you
+    const cells = new Map<string, typeof spots>();
+    for (const r of spots) {
+      const key = Math.floor(r.x / 160) + ',' + Math.floor(r.z / 160);
+      let c = cells.get(key);
+      if (!c) cells.set(key, (c = []));
+      c.push(r);
+    }
+    const group = new THREE.Group();
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
-    spots.forEach((r, i) => {
-      e.set((hash(r.x, 3) - 0.5) * 0.5, hash(r.z, 4) * 6.28, (hash(r.x, 5) - 0.5) * 0.5);
-      q.setFromEuler(e);
-      m.compose(new THREE.Vector3(r.x, r.y - r.s * 0.25, r.z), q, new THREE.Vector3(r.s * (0.8 + hash(r.x, 6) * 0.5), r.s, r.s * (0.8 + hash(r.z, 7) * 0.5)));
-      im.setMatrixAt(i, m);
-      const g = 0.36 + hash(r.x, r.z) * 0.16;
-      im.setColorAt(i, new THREE.Color(g, g * 0.97, g * 0.92));
-    });
-    im.castShadow = true;
-    im.receiveShadow = true;
-    im.frustumCulled = false;
-    return im;
+    for (const list of cells.values()) {
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((r, i) => {
+        e.set((hash(r.x, 3) - 0.5) * 0.5, hash(r.z, 4) * 6.28, (hash(r.x, 5) - 0.5) * 0.5);
+        q.setFromEuler(e);
+        m.compose(new THREE.Vector3(r.x, r.y - r.s * 0.25, r.z), q, new THREE.Vector3(r.s * (0.8 + hash(r.x, 6) * 0.5), r.s, r.s * (0.8 + hash(r.z, 7) * 0.5)));
+        im.setMatrixAt(i, m);
+        const g = 0.36 + hash(r.x, r.z) * 0.16;
+        im.setColorAt(i, new THREE.Color(g, g * 0.97, g * 0.92));
+      });
+      im.castShadow = true;
+      im.receiveShadow = true;
+      im.computeBoundingSphere();
+      group.add(im);
+    }
+    return group;
   }, []);
   return <primitive object={mesh} />;
 }

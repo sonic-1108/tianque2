@@ -28,6 +28,8 @@ import { Gates } from './Gates';
 import { Snow } from './Snow';
 import { NightMarket } from './NightMarket';
 import { Festive } from './Festive';
+import { Fires, type FireSpot } from './Fire';
+import { Events } from './Events';
 import { War } from './War';
 import { Stockade } from './Stockade';
 import { Home } from './Home';
@@ -269,7 +271,7 @@ function buildDens() {
         g.rotateZ(Math.PI / 2);
         b.add('log', g, x, y + 0.15, z, (k / 3) * Math.PI);
       }
-      b.add('flame', new THREE.ConeGeometry(0.34, 0.85, 8), x, y + 0.5, z);
+      // (the flame itself is live: Fires below)
     }
   });
   return b.build();
@@ -302,9 +304,11 @@ function DenFlags() {
 
 function Dens() {
   const parts = useMemo(buildDens, []);
+  const fires = useMemo<FireSpot[]>(() => DENS.filter((d) => !d.peak).map((d) => ({ x: d.x + 2.5, y: groundHeight(d.x + 2.5, d.z), z: d.z })), []);
   return (
     <>
       <Built parts={parts} />
+      <Fires spots={fires} />
       <DenFlags />
     </>
   );
@@ -335,6 +339,7 @@ export function World({ sim }: { sim: Sim }) {
         <Home sim={sim} />
         <Summons sim={sim} />
         <Festive sim={sim} />
+        <Events sim={sim} />
         <NightLights sim={sim} />
         <NightMarket sim={sim} />
         <Gates sim={sim} />

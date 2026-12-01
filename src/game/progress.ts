@@ -3,6 +3,7 @@
 //   skill points: 3, plus 2 a level
 //   a hero: its own five moves, levels 1-10 (6-10 cost 2 points each); the 4th from level 10, the ultimate from 30
 //   a 散人: every house's three basic moves, levels 1-5, never an ultimate; may 转职 at level 30
+import { addXw } from './xiuwei';
 import { MORE_LEVELS, HEROES, HIGH_LEVEL, HeroId, LOW_SKILLS, TRANSFER_LEVEL, ULT_LEVEL, heroOf } from './heroes';
 
 /** the skill bar: keys 1 to 9 and 0, then R for the ultimate */
@@ -50,6 +51,8 @@ export interface Progress {
   partyStance?: 'charge' | 'guard';
   /** you bought the empty house in the village */
   home?: boolean;
+  /** 修为 past level 30 (xiuwei.ts) */
+  xw?: import('./xiuwei').XwState;
 }
 export const STORY_V = 5;
 
@@ -166,7 +169,11 @@ export function gainXp(p: Progress, n: number) {
     p.level++;
     ups++;
   }
-  if (p.level >= MAX_LEVEL) p.xp = 0;
+  // past 30 nothing is wasted: it goes on into 修为 (xiuwei.ts)
+  if (p.level >= MAX_LEVEL) {
+    if (p.xp > 0) addXw(p, p.xp);
+    p.xp = 0;
+  }
   return ups;
 }
 

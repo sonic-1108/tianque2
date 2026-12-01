@@ -175,11 +175,13 @@ function Loop({ sim }: { sim: Sim }) {
       c.y += lift.current;
     } else lift.current = 0;
     const inGround = (x: number, y: number, z: number) => !room && y < groundHeight(x, z) + 0.25;
-    for (let k = 1; k <= 12; k++) {
-      const t = k / 12;
+    // (finer steps, and right up to the shoulder when a wall is just behind you: it used to stop at 15% of the boom,
+    // which with your back to a fence or a hut left the camera inside the planks)
+    for (let k = 1; k <= 24; k++) {
+      const t = k / 24;
       const x = tx + (c.x - tx) * t, y = ty + (c.y - ty) * t, z = tz + (c.z - tz) * t;
       if (inBuilding(x, y, z, 0.3) || inRealmWall(x, y, z) || inGround(x, y, z)) {
-        const back = Math.max(0.15, (k - 1) / 12);
+        const back = Math.max(0.04, (k - 1.5) / 24);
         c.set(tx + (c.x - tx) * back, ty + (c.y - ty) * back, tz + (c.z - tz) * back);
         break;
       }

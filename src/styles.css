@@ -99,7 +99,10 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .dialog-name { color: var(--gold); font-weight: 700; font-size: 17px; margin-bottom: 8px; }
 .dialog-body { white-space: pre-wrap; line-height: 1.7; font-size: 15px; }
 .dialog-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.help { top: 40px !important; }
+/* top right: the key help, then the quest box under it (they used to overlap) */
+.hud-tr { position: absolute; right: 12px; top: 26px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.hud-tr .help, .hud-tr .quest { position: static; }
+.hud-tr .quest { margin-right: 4px; }
 
 .chapter { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(10, 8, 6, 0.86), rgba(0, 0, 0, 0.96)); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; z-index: 30; padding: 24px; cursor: pointer; animation: chFade 0.8s ease both; }
 .chapter-name { color: var(--gold); font-size: clamp(26px, 5vw, 44px); letter-spacing: 0.3em; margin-bottom: 28px; font-family: 'Noto Serif SC', 'Songti SC', serif; animation: chFade 1s ease both; }
@@ -570,3 +573,57 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .village-play .village-play-water button { aspect-ratio: 1; padding: 0; display: grid; place-content: center; color: #1f5962; background: #deebe3; font-size: 24px; }
 .village-play-water button small { font-size: 10px; }
 .village-play-retry { margin-top: 6px; }
+
+/* 修为 (xiuwei.ts): the tag by your level, its bar, the box in the skill tree */
+.xw-tag { margin-left: 6px; font-size: 11px; color: #e9d5ff; background: rgba(124, 58, 237, 0.35); border: 1px solid rgba(196, 181, 253, 0.5); border-radius: 4px; padding: 0 5px; }
+.bar.xp i.xw { background: linear-gradient(90deg, #7c3aed, #c4b5fd); }
+.xw-hint { color: #d8b4fe; }
+.xw-box { margin: 0 0 14px; padding: 10px 12px; border: 1px solid rgba(196, 181, 253, 0.45); border-radius: 10px; background: rgba(76, 29, 149, 0.16); }
+.xw-box.locked { color: var(--dim); font-size: 13px; border-style: dashed; background: none; }
+.xw-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.xw-head b { color: #e9d5ff; font-size: 16px; }
+.xw-head span { color: var(--dim); font-size: 13px; }
+.xw-head em { font-style: normal; color: #ffe08a; font-size: 16px; font-weight: 700; }
+.xw-head button { margin-left: auto; }
+.xw-stats { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 8px; }
+.xw-stat { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 6px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+.xw-ic { grid-row: span 2; font-size: 20px; }
+.xw-nm { font-weight: 700; }
+.xw-nm i { font-style: normal; color: #ffe08a; margin-left: 4px; }
+.xw-ds { grid-column: 2; font-size: 11px; color: var(--dim); }
+.xw-stat button { grid-row: span 2; grid-column: 3; width: 30px; height: 30px; padding: 0; font-size: 18px; }
+@media (max-width: 900px) { .xw-stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* 江湖奇遇 (events.ts) and 轮回秘境 (lunhui.ts) under the quest box */
+.ev-box { border-color: rgba(192, 132, 252, 0.65); }
+.ev-box .quest-title { color: #d8b4fe; }
+.ev-box.won .quest-title { color: #86efac; }
+.ev-box.lost { opacity: 0.7; }
+.lh-bless { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; font-size: 16px; }
+.lh-bless span { position: relative; }
+.lh-bless i { position: absolute; right: -4px; bottom: -4px; font-style: normal; font-size: 9px; background: #7c3aed; color: #fff; border-radius: 6px; padding: 0 3px; }
+.lh-pick { width: min(720px, 94vw); }
+.lh-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0 8px; }
+.lh-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px 14px; border-radius: 12px; border: 1px solid rgba(196, 181, 253, 0.5); background: linear-gradient(180deg, rgba(76, 29, 149, 0.35), rgba(15, 12, 9, 0.6)); color: #f3ead6; cursor: pointer; text-align: center; }
+.lh-card:hover { border-color: #e9d5ff; transform: translateY(-2px); }
+.lh-card.rare { border-color: #fbbf24; background: linear-gradient(180deg, rgba(146, 64, 14, 0.4), rgba(15, 12, 9, 0.6)); }
+.lh-card b { font-size: 18px; color: #e9d5ff; }
+.lh-card.rare b { color: #fde68a; }
+.lh-icon { font-size: 32px; }
+.lh-desc { font-size: 13px; color: var(--dim); line-height: 1.5; }
+.lh-have { font-size: 11px; color: #c4b5fd; }
+.lh-rare { position: absolute; top: 6px; right: 8px; font-size: 10px; color: #fbbf24; }
+.lh-key { position: absolute; top: 6px; left: 8px; font-size: 11px; color: var(--dim); }
+@media (max-width: 640px) { .lh-cards { grid-template-columns: 1fr; } }
+
+/* 排行榜 (O → 排行) */
+.rank-tabs { margin-top: 4px; }
+.rank-list { list-style: none; margin: 10px 0; padding: 0; max-height: 46vh; overflow: auto; }
+.rank-list li { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 10px; align-items: center; padding: 5px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.rank-list li:nth-child(1) .rank-n { color: #ffd36a; }
+.rank-list li:nth-child(2) .rank-n { color: #e5e7eb; }
+.rank-list li:nth-child(3) .rank-n { color: #f0a868; }
+.rank-list li.me { background: rgba(231, 194, 122, 0.12); }
+.rank-n { font-weight: 700; text-align: center; }
+.rank-lv { color: var(--dim); font-size: 12px; }
+.rank-v { color: var(--gold); }

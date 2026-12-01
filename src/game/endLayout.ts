@@ -45,4 +45,4 @@ export const ABYSS = (() => {
 export const JIAO_POOL: [number, number] = [208, -187];
 
 /** the rooms these open into (interiors.ts places them on their own grid, far from the houses') */
-export const END_ROOMS_AT = { trial: [6200, 6200] as [number, number], abyss: [6300, 6200] as [number, number] };
+export const END_ROOMS_AT = { trial: [6200, 6200] as [number, number], abyss: [6300, 6200] as [number, number], lunhui: [6400, 6200] as [number, number] };

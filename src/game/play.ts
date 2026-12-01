@@ -8,6 +8,7 @@ import { DAY_S, weatherMix } from './clock';
 import { okSpot } from './animals';
 import { groundHeight } from './world';
 import { gainXp, playerMaxHp, save, type Progress } from './progress';
+import { xwOf } from './xiuwei';
 import { BOARDS, DRUM, ctWorld, CT_POS } from './court';
 import { FOE_KINDS } from './foes';
 import { POLICY_DREAD, shiftDread, warPrice } from './conflict';
@@ -71,6 +72,7 @@ export function deliverVillageLetter(s: Sim, folk: string) {
 
 export function earn(s: Sim, n: number, why?: string) {
   const P = s.progress;
+  if (n > 0) n = Math.round(n * (1 + xwOf(P).coin)); // 修为 · 机缘
   P.coins = purse(P) + n;
   if (n > 0) s.text(s.player, `铜钱 +${n}`, '#ffd36a');
   if (why) s.toast(why);
