@@ -604,16 +604,16 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .lh-bless i { position: absolute; right: -4px; bottom: -4px; font-style: normal; font-size: 9px; background: #7c3aed; color: #fff; border-radius: 6px; padding: 0 3px; }
 .lh-pick { width: min(720px, 94vw); }
 .lh-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0 8px; }
-.lh-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px 14px; border-radius: 12px; border: 1px solid rgba(196, 181, 253, 0.5); background: linear-gradient(180deg, rgba(76, 29, 149, 0.35), rgba(15, 12, 9, 0.6)); color: #f3ead6; cursor: pointer; text-align: center; }
-.lh-card:hover { border-color: #e9d5ff; transform: translateY(-2px); }
-.lh-card.rare { border-color: #fbbf24; background: linear-gradient(180deg, rgba(146, 64, 14, 0.4), rgba(15, 12, 9, 0.6)); }
-.lh-card b { font-size: 18px; color: #e9d5ff; }
-.lh-card.rare b { color: #fde68a; }
+.lh-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px 14px; border-radius: 12px; border: 1.5px solid #8b5cf6; background: linear-gradient(180deg, #fbf7ee, #ece0c4); color: #3a2a18; cursor: pointer; text-align: center; font-family: serif; box-shadow: 0 2px 8px rgba(60, 30, 0, 0.15); }
+.lh-card:hover { border-color: #5b21b6; transform: translateY(-2px); box-shadow: 0 6px 14px rgba(76, 29, 149, 0.25); }
+.lh-card.rare { border-color: #d97706; background: linear-gradient(180deg, #fff8e1, #f3dfb0); }
+.lh-card b { font-size: 19px; color: #4c1d95; }
+.lh-card.rare b { color: #92400e; }
 .lh-icon { font-size: 32px; }
-.lh-desc { font-size: 13px; color: var(--dim); line-height: 1.5; }
-.lh-have { font-size: 11px; color: #c4b5fd; }
-.lh-rare { position: absolute; top: 6px; right: 8px; font-size: 10px; color: #fbbf24; }
-.lh-key { position: absolute; top: 6px; left: 8px; font-size: 11px; color: var(--dim); }
+.lh-desc { font-size: 13px; color: #5a4630; line-height: 1.5; }
+.lh-have { font-size: 11px; color: #6d28d9; }
+.lh-rare { position: absolute; top: 6px; right: 8px; font-size: 11px; color: #b45309; }
+.lh-key { position: absolute; top: 6px; left: 8px; font-size: 11px; color: #8a7458; }
 @media (max-width: 640px) { .lh-cards { grid-template-columns: 1fr; } }
 
 /* 排行榜 (O → 排行) */

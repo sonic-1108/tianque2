@@ -39,7 +39,7 @@ export function Events({ sim }: { sim: Sim }) {
   const S = useMemo(() => {
     const uni = { uTime: { value: 0 }, uFade: { value: 0 } };
     const pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.1, 1.6, 90, 20, 1, true).translate(0, 45, 0),
+      new THREE.CylinderGeometry(1.6, 2.4, 110, 20, 1, true).translate(0, 55, 0),
       new THREE.ShaderMaterial({ uniforms: uni, vertexShader: PILLAR_V, fragmentShader: PILLAR_F, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     );
     pillar.frustumCulled = false;

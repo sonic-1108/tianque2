@@ -272,7 +272,7 @@ function QuestTracker({ sim }: { sim: Sim }) {
     <div className="quest">
       <div className="quest-title">主线 · {q.title}</div>
       <div className="quest-what">{what}</div>
-      {tgt && dist > 6 && ROOMS[sim.indoor]?.realm !== 'icecave' && <div className="quest-dist">距离 {dist} 米 · 跟着金色光柱走</div>}
+      {tgt && dist > 6 && dist < 2500 && ROOMS[sim.indoor]?.realm !== 'icecave' && <div className="quest-dist">距离 {dist} 米 · 跟着金色光柱走</div>}
     </div>
   );
 }
