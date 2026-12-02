@@ -124,7 +124,7 @@ export function fromVfx(n: string, a: any[]): Impact | null {
     case 'ring': {
       // only a ring laid on the ground, and big enough to be a shock (the small ones are marks round a body)
       if (!p || !nearGround(p, 0.5) || (+a[1] || 0) < 1.6) return null;
-      return { k: 'ring', x: p[0], y: p[1], z: p[2], r: +a[1], power: Math.min(0.9, 0.25 + (+a[1] || 0) * 0.07), el: colorEl(a[2], 'qi'), color: a[2], src: n };
+      return { k: 'ring', x: p[0], y: p[1], z: p[2], r: +a[1], power: Math.min(0.9, 0.25 + (+a[1] || 0) * 0.07), el: 'qi', color: a[2], src: n }; // (a ring's colour is its house's: a shock, not an element)
     }
   }
   return null;

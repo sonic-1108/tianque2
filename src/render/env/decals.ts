@@ -28,44 +28,76 @@ function atlas() {
     draw(rnd(1234 + k * 77));
     g.restore();
   };
-  const crackLines = (r: () => number, n: number, len: number, w: number) => {
+  /** cracks running out from a broken middle: each tapers from thick to a hair, jags, now and then splits */
+  const crackLines = (r: () => number, n: number, len: number, w: number, from = 0.1) => {
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
     for (let i = 0; i < n; i++) {
-      let x = S / 2, y = S / 2, a = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.6;
-      let lw = w;
-      g.beginPath();
-      g.moveTo(x, y);
-      const steps = 6 + Math.floor(r() * 5);
+      let a = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.9;
+      const L = len * (0.55 + r() * 0.45);
+      let x = S / 2 + Math.cos(a) * S * from, y = S / 2 + Math.sin(a) * S * from;
+      const steps = 7 + Math.floor(r() * 4);
       for (let k = 0; k < steps; k++) {
-        a += (r() - 0.5) * 0.9;
-        const st = (len / steps) * (0.6 + r() * 0.8);
-        x += Math.cos(a) * st;
-        y += Math.sin(a) * st;
-        g.lineTo(x, y);
-        // a side crack now and then
-        if (r() < 0.3) {
-          const b = a + (r() < 0.5 ? 1 : -1) * (0.6 + r() * 0.6);
-          g.moveTo(x, y);
-          g.lineTo(x + Math.cos(b) * st * 0.8, y + Math.sin(b) * st * 0.8);
-          g.moveTo(x, y);
+        a += (r() - 0.5) * 0.85;
+        const st = (L / steps) * (0.6 + r() * 0.8);
+        const nx = x + Math.cos(a) * st, ny = y + Math.sin(a) * st;
+        g.lineWidth = Math.max(0.6, w * (1 - k / steps) ** 1.4);
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(nx, ny);
+        g.stroke();
+        if (r() < 0.28 && k < steps - 2) {
+          // a branch splitting off, thinner and short
+          let bx = nx, by = ny, b = a + (r() < 0.5 ? 1 : -1) * (0.5 + r() * 0.7);
+          for (let j = 0; j < 3; j++) {
+            b += (r() - 0.5) * 0.7;
+            const bs = st * (0.5 + r() * 0.4);
+            g.lineWidth = Math.max(0.5, w * 0.45 * (1 - j / 3) * (1 - k / steps));
+            g.beginPath();
+            g.moveTo(bx, by);
+            bx += Math.cos(b) * bs;
+            by += Math.sin(b) * bs;
+            g.lineTo(bx, by);
+            g.stroke();
+          }
         }
+        x = nx;
+        y = ny;
       }
-      g.lineWidth = lw;
-      g.stroke();
-      lw *= 0.8;
     }
   };
-  // 0 crack: a dark shattered centre, jagged cracks running out
-  cell(0, (r) => {
-    const rg = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S * 0.22);
-    rg.addColorStop(0, 'rgba(255,255,255,0.85)');
-    rg.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = rg;
+  /** a broken middle: an uneven dark blob, rubble round it, the soil thrown out in a faint ring */
+  const brokenMiddle = (r: () => number, rad: number, rubble: number) => {
+    const ring = g.createRadialGradient(S / 2, S / 2, rad * 0.8, S / 2, S / 2, rad * 2.6);
+    ring.addColorStop(0, 'rgba(255,255,255,0.22)');
+    ring.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = ring;
     g.fillRect(0, 0, S, S);
-    g.strokeStyle = 'rgba(255,255,255,1)';
-    g.lineCap = 'round';
-    crackLines(r, 9, S * 0.46, 5);
-    g.strokeStyle = 'rgba(255,255,255,0.5)';
-    crackLines(r, 14, S * 0.3, 2);
+    g.beginPath();
+    const n = 14;
+    for (let k = 0; k <= n; k++) {
+      const a = (k / n) * Math.PI * 2, rr = rad * (0.65 + r() * 0.55);
+      const x = S / 2 + Math.cos(a) * rr, y = S / 2 + Math.sin(a) * rr;
+      if (k === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.92)';
+    g.fill();
+    for (let i = 0; i < rubble; i++) {
+      const a = r() * Math.PI * 2, d = rad * (0.8 + r() * 1.8), sz = 1 + r() * 4.5;
+      g.fillStyle = `rgba(255,255,255,${(0.45 + r() * 0.45).toFixed(2)})`;
+      g.beginPath();
+      g.ellipse(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, sz, sz * (0.5 + r() * 0.5), r() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  };
+  // 0 crack: a broken middle, jagged tapering cracks running out
+  cell(0, (r) => {
+    brokenMiddle(r, S * 0.09, 60);
+    g.strokeStyle = 'rgba(255,255,255,0.95)';
+    crackLines(r, 7, S * 0.42, 5.5, 0.07);
+    g.strokeStyle = 'rgba(255,255,255,0.55)';
+    crackLines(r, 6, S * 0.24, 2.5, 0.05);
   });
   // 1 scorch: a burnt blot with a ragged edge, ash streaks
   cell(1, (r) => {
@@ -138,23 +170,11 @@ function atlas() {
     g.fillStyle = 'rgba(255,255,255,0.5)';
     for (let i = 0; i < 60; i++) g.fillRect(r() * S, S / 2 + (r() - 0.5) * S * 0.5, 2 + r() * 4, 2 + r() * 3);
   });
-  // 5 crater: a rim of broken ground round a dark hollow, cracks beyond
+  // 5 crater: a wide broken hollow, a rim of rubble, cracks beyond
   cell(5, (r) => {
-    const rg = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S * 0.3);
-    rg.addColorStop(0, 'rgba(255,255,255,0.95)');
-    rg.addColorStop(0.75, 'rgba(255,255,255,0.75)');
-    rg.addColorStop(0.9, 'rgba(255,255,255,0.3)');
-    rg.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = rg;
-    g.fillRect(0, 0, S, S);
+    brokenMiddle(r, S * 0.2, 140);
     g.strokeStyle = 'rgba(255,255,255,0.85)';
-    g.lineCap = 'round';
-    crackLines(r, 12, S * 0.48, 4);
-    g.fillStyle = 'rgba(255,255,255,0.7)';
-    for (let i = 0; i < 90; i++) {
-      const a = r() * Math.PI * 2, d = S * (0.28 + r() * 0.16);
-      g.fillRect(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, 2 + r() * 5, 2 + r() * 5);
-    }
+    crackLines(r, 9, S * 0.46, 5, 0.17);
   });
   // 6 print: one footprint, toe up
   cell(6, () => {

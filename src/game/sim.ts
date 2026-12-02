@@ -44,7 +44,7 @@ import { kitAfter, kitGuard, kitHidden, kitSpeed, kitStep, kitSwing } from './ki
 import { NPCS, QUESTS, fromStory, type NpcRole } from './quests';
 import { controlRemote, hostKill, makeCoopSlots } from '../net/coop';
 import { makeGhosts } from '../net/world';
-import { colorEl, fromVfx, type Impact } from './impacts';
+import { fromVfx, type Impact } from './impacts';
 import { pushOutOfBreakables, shotBreaks, smash, stepBreakables, type BreakEv } from './breakables';
 import { eventPlayerDown, makeEvents, newEvents, stepEvents } from './events';
 import { endLunhui, lhKill, lhMods, makeLunhui, newLunhui, stepLunhui } from './lunhui';
@@ -150,7 +150,7 @@ export class Sim {
     if (e.k === 'hit' || e.k === 'land' || e.k === 'dodge' || e.k === 'kill') {
       const g = groundHeight(e.x, e.z), f = e.to !== undefined ? this.fighters[e.to] : e.id !== undefined ? this.fighters[e.id] : null;
       const fy = f ? f.pos[1] : e.y, air = fy - g > 2.2;
-      if (e.k === 'hit') this.impact({ k: 'point', x: e.x, y: fy, z: e.z, r: e.heavy ? 1.3 : 0.7, power: (e.heavy ? 0.55 : 0.28) + (e.crit ? 0.15 : 0), el: colorEl(e.color, 'blunt'), color: e.color, src: 'hit', who: e.id, air });
+      if (e.k === 'hit') this.impact({ k: 'point', x: e.x, y: fy, z: e.z, r: e.heavy ? 1.3 : 0.7, power: (e.heavy ? 0.55 : 0.28) + (e.crit ? 0.15 : 0), el: 'blunt', color: e.color, src: 'hit', who: e.id, air }); // (a hit's colour is its house's, not an element: a pale blue cut would frost the ground)
       else if (e.k === 'land') this.impact({ k: 'point', x: e.x, y: e.y, z: e.z, r: e.heavy ? 1.6 : 0.5, power: e.heavy ? 0.7 : 0.15, el: 'blunt', src: 'land', who: e.id });
       else if (e.k === 'dodge') this.impact({ k: 'point', x: e.x, y: e.y, z: e.z, r: 0.8, power: 0.15, el: 'wind', src: 'dodge', who: e.id, yaw: f?.yaw });
       else this.impact({ k: 'point', x: e.x, y: fy, z: e.z, r: 1, power: 0.3, el: 'blunt', src: 'kill', who: e.to, air });

@@ -25,9 +25,9 @@ export function surfaceAt(sim: Sim, x: number, z: number): Surf {
 
 /** the dust a surface throws, and its debris */
 export const SURF_LOOK: Record<Surf, { dust: string; bits: string; bit: 'clod' | 'chip' | 'snow' | 'drop' | 'ice' | 'splinter' }> = {
-  grass: { dust: '#8b7a5e', bits: '#4a3a26', bit: 'clod' },
-  dirt: { dust: '#a08463', bits: '#6b5136', bit: 'clod' },
-  stone: { dust: '#9a958c', bits: '#7c7a74', bit: 'chip' },
+  grass: { dust: '#7d6e55', bits: '#3e3226', bit: 'clod' },
+  dirt: { dust: '#8f775a', bits: '#54402a', bit: 'clod' },
+  stone: { dust: '#8c8880', bits: '#5c5a55', bit: 'chip' },
   snow: { dust: '#eef3f8', bits: '#f4f8fc', bit: 'snow' },
   water: { dust: '#dbeafe', bits: '#cfe3f1', bit: 'drop' },
   ice: { dust: '#e0f2fe', bits: '#d6ecfa', bit: 'ice' },

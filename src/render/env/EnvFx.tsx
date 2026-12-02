@@ -215,14 +215,15 @@ export function EnvFx({ sim }: { sim: Sim }) {
       }
       // ---- what's thrown up
       const dcol = el === 'fire' ? '#3a332e' : el === 'poison' ? '#6b8f2a' : el === 'ice' ? '#e6f3ff' : el === 'shadow' ? '#1c1828' : el === 'holy' || el === 'gold' ? '#e8cf8a' : look.dust;
-      const dAlpha = el === 'fire' ? 0.6 : el === 'poison' || el === 'shadow' ? 0.5 : snowy ? 0.75 : 0.5;
+      const dAlpha = (el === 'fire' ? 0.6 : el === 'poison' || el === 'shadow' ? 0.5 : snowy ? 0.7 : 0.42) * (im.src === 'hit' ? 0.6 : 1);
       for (const [x, z] of pts) {
         const gg = floor(x, z);
         dust(x, gg, z, Math.max(1, Math.round(n / pts.length)), dcol, 0.6 + P * 0.8, el === 'fire' ? 2.5 : 1 + P * 1.5, 0.7 + P * 0.9 + im.r * 0.1, dAlpha, el === 'fire' ? 2.6 : 1.4 + P);
       }
-      if (P >= 0.35) {
-        const bit = look.bit, nb = Math.round(2 + P * 7);
-        for (const [x, z] of pts.slice(0, 5)) toss(bit, x, floor(x, z), z, Math.ceil(nb / Math.min(5, pts.length)), look.bits, 3 + P * 4, bit === 'snow' ? 0.11 : bit === 'drop' ? 0.05 : 0.07, im.k === 'point' || im.k === 'ring' ? pushDir(x, z) : [-Math.sin(im.yaw ?? yaw), -Math.cos(im.yaw ?? yaw)], 7);
+      // (bits: a few, small; a body struck throws up dirt only when it's hit hard)
+      if (P >= 0.35 && (im.src !== 'hit' || P >= 0.5)) {
+        const bit = look.bit, nb = im.src === 'hit' ? 2 : Math.round(1 + P * 5);
+        for (const [x, z] of pts.slice(0, 5)) toss(bit, x, floor(x, z), z, Math.ceil(nb / Math.min(5, pts.length)), look.bits, 3 + P * 4, bit === 'snow' ? 0.09 : bit === 'drop' ? 0.04 : 0.045, im.k === 'point' || im.k === 'ring' ? pushDir(x, z) : [-Math.sin(im.yaw ?? yaw), -Math.cos(im.yaw ?? yaw)], 6);
         if (surf === 'grass' && (el === 'blade' || el === 'wind')) toss('blade', cx, g, cz, Math.round(3 + P * 6), '#5f8a35', 3, 0.13, undefined, 5, true);
         if (surf === 'stone' && (el === 'blade' || el === 'blunt' || el === 'gold') && vfx) vfx.sparkBurst(new THREE.Vector3(cx, g + 0.15, cz), Math.round(4 + P * 8), '#ffd9a0', 5, 0.05);
       }
@@ -270,12 +271,12 @@ export function EnvFx({ sim }: { sim: Sim }) {
         toss('drop', b.x, b.y + 0.4, b.z, 14, '#6b3a12', sp * 0.7, 0.05, dir, 1); // wine
         mark('stain', b.x + dir[0] * 0.5, b.z + dir[1] * 0.5, 1.6, 2.2, Math.atan2(dir[1], dir[0]), 50, '#3a2010', 0.6);
       } else if (b.kind === 'crate') {
-        toss('plank', b.x, b.y + 0.4, b.z, 6, '#8a6236', sp, 0.42, dir, 16);
-        toss('splinter', b.x, b.y + 0.4, b.z, 10, '#9c7446', sp * 1.2, 0.06, dir, 10);
+        toss('plank', b.x, b.y + 0.4, b.z, 5, '#6e4e2c', sp, 0.38, dir, 16);
+        toss('splinter', b.x, b.y + 0.4, b.z, 7, '#7a5a36', sp * 1.2, 0.05, dir, 10);
       } else if (b.kind === 'barrel') {
-        toss('stave', b.x, b.y + 0.5, b.z, 8, '#7a5230', sp, 0.42, dir, 16);
+        toss('stave', b.x, b.y + 0.5, b.z, 7, '#5e4026', sp, 0.4, dir, 16);
         toss('plank', b.x, b.y + 0.5, b.z, 2, '#3a3a3a', sp * 0.8, 0.3, dir, 16); // the iron hoops
-        toss('splinter', b.x, b.y + 0.5, b.z, 8, '#8a6236', sp * 1.2, 0.06, dir, 10);
+        toss('splinter', b.x, b.y + 0.5, b.z, 6, '#6e4e2c', sp * 1.2, 0.05, dir, 10);
       } else {
         toss('splinter', b.x, b.y + 0.3, b.z, 14, '#c9a86a', sp, 0.07, dir, 10);
         toss('clod', b.x, b.y + 0.3, b.z, 4, Math.random() < 0.5 ? '#8a9a3a' : '#c46a2a', sp * 0.6, 0.08, dir, 12); // greens, a turnip
