@@ -259,3 +259,4 @@ const tmp = new THREE.Vector3();
 const keepC = new THREE.Color();
 
 export const HAZE = new Haze();
+(globalThis as any).__T2_HAZE = HAZE;
