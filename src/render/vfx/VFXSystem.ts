@@ -43,7 +43,7 @@ const NOISE_GLSL = /* glsl */ `
 // ------------------------------------------------------------------
 /** where particles land (Juice points it at the sim's floor: the real ground, a room's floor); they used to bounce
  * on the world's y = 0, under the hills and above the valleys */
-export const PARTICLE_FLOOR: { at: (x: number, z: number) => number } = { at: () => 0.02 };
+export const PARTICLE_FLOOR: { at: (x: number, z: number) => number; soil?: (x: number, z: number) => string } = { at: () => 0.02 };
 /** a billow of dust or smoke for the dust pool (it used to be a round dot) */
 let billowTex: THREE.Texture | null = null;
 function billow() {
@@ -452,14 +452,31 @@ class DebrisPool {
   private rot: THREE.Euler[] = [];
   private spin: THREE.Vector3[] = [];
   private scale: number[] = [];
+  private flat: number[] = [];
   private life: number[] = [];
+  private full: number[] = [];
   private cursor = 0;
   active = 0;
 
   constructor(max: number) {
     this.max = max;
-    const geo = new THREE.DodecahedronGeometry(1, 0);
-    const mat = new THREE.MeshStandardMaterial({ color: '#5b524c', roughness: 0.95, metalness: 0.05, emissive: '#3a1405', emissiveIntensity: 0.6 });
+    // a broken lump of earth or stone: a rounded body knocked out of shape, a flat-ish fracture face
+    const geo = new THREE.IcosahedronGeometry(1, 1);
+    const pa = geo.attributes.position as THREE.BufferAttribute;
+    const seen = new Map<string, number>();
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+      const key = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
+      let k = seen.get(key);
+      if (k === undefined) {
+        k = 0.72 + (Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453 % 1 + 1) % 1 * 0.42;
+        if (y < -0.35) k *= 0.62; // the fracture face
+        seen.set(key, k);
+      }
+      pa.setXYZ(i, x * k, y * k, z * k);
+    }
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.97, metalness: 0, flatShading: true });
     this.mesh = new THREE.InstancedMesh(geo, mat, max);
     this.mesh.castShadow = true;
     this.mesh.frustumCulled = false;
@@ -469,12 +486,15 @@ class DebrisPool {
       this.rot.push(new THREE.Euler());
       this.spin.push(new THREE.Vector3());
       this.scale.push(0);
+      this.flat.push(0.7);
       this.life.push(0);
+      this.full.push(1);
       this.mesh.setMatrixAt(i, tmpM.makeScale(0, 0, 0));
+      this.mesh.setColorAt(i, tmpC.set('#5c5650'));
     }
   }
 
-  emit(p: THREE.Vector3, v: THREE.Vector3, size: number, life = 1.4) {
+  emit(p: THREE.Vector3, v: THREE.Vector3, size: number, life = 3.2) {
     const i = this.cursor;
     this.cursor = (this.cursor + 1) % this.max;
     this.pos[i].copy(p);
@@ -482,7 +502,12 @@ class DebrisPool {
     this.rot[i].set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
     this.spin[i].set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
     this.scale[i] = size;
-    this.life[i] = life;
+    this.flat[i] = 0.45 + Math.random() * 0.45;
+    this.life[i] = this.full[i] = life * (0.8 + Math.random() * 0.4);
+    // the ground's own stuff (soil where it's earth, grey where it's paved, white where it's snow), each a shade apart
+    tmpC.set(PARTICLE_FLOOR.soil ? PARTICLE_FLOOR.soil(p.x, p.z) : '#5c5650').multiplyScalar(0.75 + Math.random() * 0.45);
+    this.mesh.setColorAt(i, tmpC);
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 
   update(dt: number) {
@@ -493,20 +518,23 @@ class DebrisPool {
       const v = this.vel[i];
       v.y -= 22 * dt;
       this.pos[i].addScaledVector(v, dt);
-      const fl = PARTICLE_FLOOR.at(this.pos[i].x, this.pos[i].z) + this.scale[i] * 0.6;
+      const sc = this.scale[i];
+      // the last part of its life it settles into the ground rather than shrinking in the air
+      const sink = Math.max(0, 1 - this.life[i] / 0.9) * sc * 1.3;
+      const fl = PARTICLE_FLOOR.at(this.pos[i].x, this.pos[i].z) + sc * this.flat[i] * 0.55 - sink;
       if (this.pos[i].y < fl) {
         this.pos[i].y = fl;
-        v.y *= -0.35;
-        v.x *= 0.6;
-        v.z *= 0.6;
-        this.spin[i].multiplyScalar(0.6);
+        v.y *= v.y < -3 ? -0.3 : 0;
+        v.x *= 0.55;
+        v.z *= 0.55;
+        this.spin[i].multiplyScalar(v.y === 0 ? 0.2 : 0.55);
       }
       this.rot[i].x += this.spin[i].x * dt;
       this.rot[i].y += this.spin[i].y * dt;
       this.rot[i].z += this.spin[i].z * dt;
-      const s = this.life[i] > 0 ? this.scale[i] * Math.min(1, this.life[i] * 2.5) : 0;
+      const s = this.life[i] > 0 ? sc * Math.min(1, (this.full[i] - this.life[i]) * 30 + 0.3) : 0;
       tmpQ.setFromEuler(this.rot[i]);
-      tmpS.set(s, s * 0.7, s);
+      tmpS.set(s, s * this.flat[i], s * (0.8 + this.flat[i] * 0.3));
       tmpM.compose(this.pos[i], tmpQ, tmpS);
       this.mesh.setMatrixAt(i, tmpM);
       active++;
@@ -798,7 +826,7 @@ export class VFXSystem {
   private timers: { t: number; fn: () => void }[] = [];
   private sparks = new StreakPool(900);
   private dust = new PointPool(400, false);
-  private debris = new DebrisPool(90);
+  private debris = new DebrisPool(160);
   private rings: RingFx[] = [];
   private decals: DecalFx[] = [];
   private dmg: DmgFx[] = [];
@@ -1404,7 +1432,7 @@ export class VFXSystem {
       const a = Math.random() * Math.PI * 2;
       tmpV.set(Math.cos(a) * power * (0.3 + Math.random() * 0.6), power * (0.6 + Math.random() * 0.7), Math.sin(a) * power * (0.3 + Math.random() * 0.6));
       tmpV2.set(pos.x + Math.cos(a) * 0.3, pos.y + 0.2, pos.z + Math.sin(a) * 0.3);
-      this.debris.emit(tmpV2, tmpV, size * (0.5 + Math.random()));
+      this.debris.emit(tmpV2, tmpV, size * (0.35 + Math.random() ** 2 * 0.95));
     }
   }
 

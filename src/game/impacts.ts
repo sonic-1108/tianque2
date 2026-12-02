@@ -69,7 +69,9 @@ export function fromVfx(n: string, a: any[]): Impact | null {
     case 'groundSlam': {
       if (!p) return null;
       const sc = Math.max(0.4, +a[1] || 1);
-      return { k: 'point', x: p[0], y: p[1], z: p[2], r: 1.2 + sc * 2.2, power: Math.min(1.6, 0.55 + sc * 0.5), el: colorEl(a[2], 'earth') === 'fire' && a[2] === '#ff4a1c' ? 'earth' : colorEl(a[2], 'earth'), color: a[2], src: n };
+      // a slam breaks the ground whatever its colour (the old houses' colours are side colours: the bandits' are cold,
+      // which read as frost under every slam of theirs); fire or frost that comes with it has its own call
+      return { k: 'point', x: p[0], y: p[1], z: p[2], r: 1.2 + sc * 2.2, power: Math.min(1.6, 0.55 + sc * 0.5), el: 'earth', color: a[2], src: n };
     }
     case 'rocks':
       return p ? { k: 'point', x: p[0], y: p[1], z: p[2], r: 1 + (+a[1] || 8) * 0.08, power: 0.5, el: 'earth', src: n } : null;
@@ -98,7 +100,7 @@ export function fromVfx(n: string, a: any[]): Impact | null {
     }
     case 'chargeWave': {
       const d = P(a[1]);
-      return p && d ? { k: 'line', x: p[0], y: p[1], z: p[2], x2: p[0] + d[0] * 6, z2: p[2] + d[2] * 6, r: 1, power: 0.5, el: colorEl(a[2], 'wind'), color: a[2], src: n } : null;
+      return p && d ? { k: 'line', x: p[0], y: p[1], z: p[2], x2: p[0] + d[0] * 6, z2: p[2] + d[2] * 6, r: 1, power: 0.5, el: 'wind', color: a[2], src: n } : null;
     }
     case 'tracer': {
       const q = P(a[1]);

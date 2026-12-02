@@ -9,6 +9,7 @@ import type { Sim, SimEvent, VCmd } from '../game/sim';
 import { PLAYER, ULT_CHARGE } from '../game/sim';
 import { BAR_R } from '../game/progress';
 import { PARTICLE_FLOOR, VFXSystem } from './vfx/VFXSystem';
+import { surfaceAt, type Surf } from './env/surface';
 import { sfx } from '../audio/audio';
 import { swordSockets } from './Rig';
 import { forgedColor, weaponMotes } from './forgedLook';
@@ -22,6 +23,9 @@ import { KitAuras } from './KitAuras';
 import { SKILLS } from '../game/skills';
 import { houseOf } from '../game/sects';
 import { heroOf } from '../game/heroes';
+
+/** the colour of a lump knocked out of each kind of ground */
+const ROCK_OF: Record<Surf, string> = { grass: '#5d5244', dirt: '#65553f', stone: '#6e6b65', snow: '#e6ebf0', water: '#4f4c47', ice: '#cfe2ef', wood: '#7a5a36', mud: '#4a3d2e' };
 
 /** camera trauma (0..1) and FOV punch the camera loop reads */
 export const juice = { trauma: 0, kick: 0, push: 0, px: 0, pz: 0 };
@@ -97,7 +101,10 @@ export function Juice({ sim }: { sim: Sim }) {
   const glyphsSent = useRef(new Set<number>());
   useEffect(() => vfx.setViewportHeight(size.height), [vfx, size.height]);
   useEffect(() => void ((globalThis as any).__T2_VFX = JUICE_VFX.v = vfx), [vfx]); // for the effect tests (and EnvFx)
-  useEffect(() => void (PARTICLE_FLOOR.at = (x, z) => sim.floorAt(x, z)), [sim]); // particles land on the real ground
+  useEffect(() => {
+    PARTICLE_FLOOR.at = (x, z) => sim.floorAt(x, z); // particles land on the real ground
+    PARTICLE_FLOOR.soil = (x, z) => ROCK_OF[surfaceAt(sim, x, z)]; // and what flies up is the ground's own stuff
+  }, [sim]);
   // the quest beacon: a tall golden pillar of light over wherever the story wants you
   const beacon = useMemo(() => {
     const m = new THREE.Mesh(
