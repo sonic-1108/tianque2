@@ -402,5 +402,16 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   landings go to render/env (`PARTICLE_FLOOR.mark` / `.hit`); a zone's `slash` is man-sized cuts scattered inside it;
   the same blow again on one spot (zones ticking) marks the ground once (`again` in EnvFx). 万剑归宗's sword wheel
   gathers over the field ahead (round his head it filled the camera).
+  All effects redone like 燕云十六声 (owner's pick; every circle kept but pressed dark): 气浪 `render/vfx/haze.ts`
+  (shells drawn into a half-res offset map each frame: sphere blast, torus ground shock, arc sword qi, tube push, heat
+  shimmer; Post.tsx `HazeEffect` shifts the frame by it, `__T2_HAZE` for tests) fed by rings, hits, slams, palms,
+  charges, kit sweeps / beams / circles, fire and the whirlwind; 刀光 thin white-hot edges with a faint blur (KitFX
+  `revealing`, strips `flowing`, the weapon `RibbonTrail`, slashMark pale); rings a faint broken pale crest; fire is
+  real flames with smoke (`vfx/flames.ts`, fireColumn, wide fire zones catch in more places); lightning jagged forked
+  flickering bolts (`vfx/bolts.ts`, vfx command `bolt`, kit `lightning` and chain lightning, 'lightning' beams); ice
+  clear with cold mist; poison a murky low mist; zone discs, circles, walls, shields, shot glows, the monk's gold, the
+  dragon (tone mapped), emperor crescents and ShowFX light all pressed down. Review harness (owner's browser, hidden
+  pane): place the player, stun three foes ahead, set `__T2_CAM.yaw` to the facing, cast with `__T2.cast(p, id)`,
+  freeze with `__T2_TURBO = 0` at the moment wanted, screenshot.
   Tests: scratch env/envtest.cjs (every element on grass, village, snow; a jar blocks, breaks, comes back; a crate needs
   two blows), env/look.cjs (software render of the marks).
