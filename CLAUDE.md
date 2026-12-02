@@ -394,5 +394,13 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   Effects (realistic): sparks are streaks along their flight (`StreakPool`), dust a rolling billow, every particle and
   rock lands on the real ground (`PARTICLE_FLOOR`; they used to start and bounce at the world's y = 0); kit sweeps are
   streaked, curved, white-rimmed and dissolve from the tail; beams flow and taper; the weapon trail is streaked.
+  Realism rules (owner's style 写实武侠, checked on a real GPU): an element comes from the move, never from a colour for
+  slams (`groundSlam` is always earth, `chargeWave` wind); bandits wear their house's own colour (no cold side colours:
+  SIDE in skills.ts, houseColor in moves2.ts); flashes are capped and softened (VFXSystem.flash); sparks are thin; rocks
+  (DebrisPool) are lumps of the ground they came from (`PARTICLE_FLOOR.soil`), settle and sink; one crack or crater
+  mark is at most 4 / 5 m, a bigger blow breaks the ground in several places; the old flat glowing `decal` and shows'
+  landings go to render/env (`PARTICLE_FLOOR.mark` / `.hit`); a zone's `slash` is man-sized cuts scattered inside it;
+  the same blow again on one spot (zones ticking) marks the ground once (`again` in EnvFx). 万剑归宗's sword wheel
+  gathers over the field ahead (round his head it filled the camera).
   Tests: scratch env/envtest.cjs (every element on grass, village, snow; a jar blocks, breaks, comes back; a crate needs
   two blows), env/look.cjs (software render of the marks).

@@ -252,12 +252,12 @@ export function EnvFx({ sim }: { sim: Sim }) {
         if (surf === 'stone' && (el === 'blade' || el === 'blunt' || el === 'gold') && vfx) vfx.sparkBurst(new THREE.Vector3(cx, g + 0.15, cz), Math.round(4 + P * 8), '#ffd9a0', 5, 0.05);
       }
       if (el === 'fire') {
-        toss('ember', cx, g, cz, Math.round(4 + P * 10), '#ff8a2a', 2, 0.05, undefined, 1.2);
+        toss('ember', cx, g, cz, Math.round(4 + P * 10), '#ff8a2a', 2, 0.022, undefined, 1.2);
         vfx?.flash(new THREE.Vector3(cx, g + 1.2, cz), '#ff7a2a', 4 + P * 6, 1.2 + P, 10 + P * 4);
       }
       if (el === 'thunder') {
         vfx?.flash(new THREE.Vector3(cx, g + 2, cz), '#9fb4ff', 8 + P * 10, 0.35, 16);
-        toss('ember', cx, g, cz, 6, '#bcd0ff', 3, 0.04, undefined, 0.6);
+        toss('ember', cx, g, cz, 6, '#bcd0ff', 3, 0.018, undefined, 0.6);
         if (out && sim.clock.light < 0.35 && w.flash <= 0) w.flash = 0.2; // the night sky lights up
       }
       if (el === 'ice') {
@@ -342,7 +342,7 @@ export function EnvFx({ sim }: { sim: Sim }) {
       const x = zn.x + Math.cos(a) * d, z = zn.z + Math.sin(a) * d, g = floor(x, z);
       if (el === 'fire') {
         S.puffs.add(x, g + 0.5, z, { size: 0.8, grow: 1.6, life: 2.4, alpha: 0.45, color: '#2b2622', vel: [0, 1.2, 0], drag: 0.6, rise: 0.8 });
-        toss('ember', x, g, z, 2, '#ffa040', 1.5, 0.04, undefined, 1);
+        toss('ember', x, g, z, 2, '#ffa040', 1.5, 0.02, undefined, 1);
         if (vfx && Math.random() < 0.3) vfx.flash(new THREE.Vector3(zn.x, g + 1, zn.z), '#ff7a2a', 3 + zn.r, 0.6, 8 + zn.r * 2);
       } else if (el === 'poison') S.puffs.add(x, g + 0.2, z, { size: 1, grow: 1.2, life: 2.6, alpha: 0.28, color: '#8dbb3c', vel: [0, 0.25, 0], drag: 1, rise: 0.05 });
       else if (el === 'ice') S.puffs.add(x, g + 0.1, z, { size: 0.9, grow: 1, life: 2.2, alpha: 0.25, color: '#eaf6ff', vel: [0, 0.1, 0], drag: 1, rise: -0.02 });
