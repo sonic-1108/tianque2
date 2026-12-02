@@ -613,8 +613,9 @@ export class RibbonTrail {
         void main(){
           float fade = clamp(1.0 - vAge, 0.0, 1.0);
           ${sym ? 'float s = 1.0 - abs(vSide * 2.0 - 1.0);' : 'float s = vSide;'}
-          float edge = smoothstep(0.0, 0.35, s);           // fade toward the blade root (a shot: toward both sides)
-          float core = smoothstep(0.72, 1.0, s);            // hot edge near the tip (a shot: its middle)
+          // (燕云-like: the edge's path near the tip is what shows, thin and pale hot; toward the root only a blur)
+          float edge = smoothstep(${sym ? '0.0, 0.35' : '0.4, 0.85'}, s);           // fade toward the blade root (a shot: toward both sides)
+          float core = smoothstep(0.8, 1.0, s);            // hot edge near the tip (a shot: its middle)
           // (realistic, owner) streaks along the swing, like air torn by the edge, breaking up as it fades
           float wisp = 0.65 + 0.35 * noise(vec2(vAge * 9.0 - uTime * 3.0, vSide * 6.0));
           float streak = 0.55 + 0.45 * sin(vSide * 58.0 + noise(vec2(vAge * 3.0, vSide * 9.0)) * 5.0);
@@ -624,10 +625,10 @@ export class RibbonTrail {
             // the body: the house colour itself, deeper, laid under the glow; it lingers a little less
             float b = fade * edge * (0.55 + 0.45 * wisp) * uBody;
             if (b < 0.004) discard;
-            gl_FragColor = vec4(uColor * 0.85, b);
+            gl_FragColor = vec4(mix(uColor, vec3(0.5), 0.35) * 0.7, b);
             return;
           }
-          vec3 col = mix(uColor, vec3(1.0, 0.97, 0.9), core * fade);
+          vec3 col = mix(mix(uColor, vec3(0.88, 0.87, 0.85), 0.35), vec3(1.0, 0.97, 0.9), core * fade);
           if (a < 0.004) discard;
           gl_FragColor = vec4(col * uBoost, a);
         }`,
@@ -636,7 +637,7 @@ export class RibbonTrail {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 25;
     const body = this.mat.clone();
-    body.uniforms = { ...this.mat.uniforms, uBody: { value: 0.34 } };
+    body.uniforms = { ...this.mat.uniforms, uBody: { value: 0.18 } };
     body.blending = THREE.NormalBlending;
     this.under = new THREE.Mesh(geo, body);
     this.under.frustumCulled = false;
@@ -1222,7 +1223,7 @@ export class VFXSystem {
       m.sprite.position.copy(pos);
       const mat = m.sprite.material as THREE.SpriteMaterial;
       if (k === 1) mat.color.set('#ffffff');
-      else mat.color.set(color).multiplyScalar(1.6);
+      else mat.color.set(color).lerp(tmpC.set('#e8e4dc'), 0.45).multiplyScalar(1.15); // (a pale cut, the house only a tint)
       mat.rotation = rot + (k === 2 ? 1.25 : 0);
     }
   }

@@ -55,12 +55,14 @@ float tqS = 0.5 + 0.5 * sin(vU * 57.0 + uSeed * 9.0 + vV * 5.0);
 tqS *= 0.55 + 0.45 * sin(vU * 23.0 - vV * 11.0 + uSeed * 3.0);
 float tqStreak = mix(0.45, 1.25, tqS);
 float tqTail = smoothstep(uTail, uTail + 0.22, vV);
-float tqRim = smoothstep(0.9, 0.985, vU) * (1.0 - smoothstep(0.985, 1.0, vU));
-gl_FragColor.a *= tqTail * mix(1.0, tqStreak, 0.75);
-gl_FragColor.rgb *= mix(1.0, tqStreak, 0.6);
-gl_FragColor.rgb += vec3(1.0, 0.98, 0.94) * tqRim * ${(lead * 0.55).toFixed(2)} * tqTail;
-float lead = smoothstep(uReveal - 0.18, uReveal, vV) * step(uReveal, 0.999);
-gl_FragColor.rgb += lead * ${lead.toFixed(2)};`,
+// (燕云-like 刀光: what shows is the blade's own path, a thin white-hot edge at the rim, and behind it toward the
+// middle only a faint streaked blur; the rest of the fan is bent air (vfx/haze.ts), not a sheet of colour)
+float tqEdge = smoothstep(0.84, 0.975, vU) * (1.0 - smoothstep(0.988, 1.0, vU));
+float tqBlur = smoothstep(0.3, 0.96, vU) * 0.32 * tqStreak;
+gl_FragColor.a *= tqTail * max(tqEdge, tqBlur);
+gl_FragColor.rgb = mix(mix(gl_FragColor.rgb, vec3(0.86, 0.86, 0.84), 0.35), vec3(1.0, 0.98, 0.94), tqEdge * 0.7);
+float lead = smoothstep(uReveal - 0.12, uReveal, vV) * step(uReveal, 0.999);
+gl_FragColor.rgb += lead * ${(lead * 0.6).toFixed(2)};`,
       );
   };
   (m as any).userData.reveal = u.uReveal;
@@ -83,8 +85,12 @@ function flowing<M extends THREE.MeshBasicMaterial>(m: M): M {
 float tqEnds = smoothstep(0.0, 0.14, vTqUv.y) * smoothstep(1.0, 0.82, vTqUv.y);
 float tqFlow = 0.55 + 0.45 * sin(vTqUv.y * 46.0 + uFlowT * 34.0 + sin(vTqUv.x * 9.0) * 1.5);
 tqFlow *= 0.7 + 0.3 * sin(vTqUv.y * 13.0 + uFlowT * 17.0);
-gl_FragColor.a *= tqEnds * mix(0.5, 1.15, tqFlow);
-gl_FragColor.rgb *= mix(0.75, 1.3, tqFlow);`,
+// (燕云-like: a thrust is a thin hard line of force down the middle, its sides only a faint streaked blur)
+float tqX = abs(vTqUv.x - 0.5) * 2.0;
+float tqCore = 1.0 - smoothstep(0.06, 0.3, tqX);
+float tqSide = (1.0 - smoothstep(0.3, 1.0, tqX)) * 0.3;
+gl_FragColor.a *= tqEnds * mix(0.5, 1.15, tqFlow) * max(tqCore, tqSide);
+gl_FragColor.rgb = mix(mix(gl_FragColor.rgb, vec3(0.86, 0.86, 0.84), 0.3) * mix(0.75, 1.2, tqFlow), vec3(1.0, 0.98, 0.94), tqCore * 0.6);`,
       );
   };
   m.customProgramCacheKey = () => 'tqFlowStrip';
@@ -395,13 +401,13 @@ export class KitFX {
     it.mesh.position.set(pos.x, pos.y + 0.07, pos.z);
     it.mesh.scale.setScalar(r * 0.5);
     it.mesh.rotation.y = Math.random() * 6;
-    mat.color.set(color).multiplyScalar(1.25); // (a circle drawn on the ground by qi, not a floodlit disc)
+    mat.color.set(color).multiplyScalar(0.7); // (owner: every circle kept, but pressed dark: a mark of qi on the ground, not a lit disc)
     const sbm = (it.mesh.getObjectByName('body') as THREE.Mesh).material as THREE.MeshBasicMaterial;
     if (sbm.map !== tex) {
       sbm.map = tex;
       sbm.needsUpdate = true;
     }
-    sbm.color.set(color);
+    sbm.color.set(color).multiplyScalar(0.5);
     it.mesh.visible = true;
     it.wait = 0;
     it.life = it.max = life;
@@ -461,8 +467,8 @@ export class KitFX {
         it.mesh.rotation.y += it.spin * dt;
         it.mesh.scale.setScalar(it.base * 0.5 * (0.75 + 0.25 * Math.min(1, u * 4)));
         const so = Math.min(1, u * 6) * Math.max(0, it.life / it.max) ** 0.6;
-        (it.mesh.material as THREE.MeshBasicMaterial).opacity = so;
-        ((it.mesh.getObjectByName('body') as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = so * 0.8;
+        (it.mesh.material as THREE.MeshBasicMaterial).opacity = so * 0.7;
+        ((it.mesh.getObjectByName('body') as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = so * 0.5;
         if (it.life <= 0) it.mesh.visible = false;
       }
   }

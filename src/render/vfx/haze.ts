@@ -206,27 +206,27 @@ class Haze {
       switch (s.kind) {
         case 'sphere':
           s.mesh.scale.setScalar(r);
-          str = 0.022 * (1 - k) * (1 - k);
+          str = 0.014 * (1 - k) * (1 - k);
           break;
         case 'torus': {
           // the tube thickens as it spreads, so the band of bent air stays wide enough to see
           const th = 0.6 + run * 1.4;
           s.mesh.scale.set(r, th * Math.max(0.6, r * 0.18), r);
-          str = 0.02 * (1 - k) * (1 - k);
+          str = 0.013 * (1 - k) * (1 - k);
           break;
         }
         case 'arc': {
           s.mesh.scale.set(r, 1 + run * 0.6, r);
-          str = 0.018 * (1 - k) * (k < 0.15 ? k / 0.15 : 1);
+          str = 0.012 * (1 - k) * (k < 0.15 ? k / 0.15 : 1);
           break;
         }
         case 'tube':
           s.mesh.scale.set(r, r, s.len * (0.35 + run * 0.65));
-          str = 0.016 * (1 - k) * (1 - k);
+          str = 0.011 * (1 - k) * (1 - k);
           break;
         case 'heat':
           s.mesh.scale.set(s.r1, s.len, s.r1);
-          str = 0.006 * Math.sin(Math.PI * k);
+          str = 0.004 * Math.sin(Math.PI * k);
           break;
       }
       s.mat.uniforms.uStr.value = str * s.power * this.gain;
