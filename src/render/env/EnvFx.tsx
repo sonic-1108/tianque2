@@ -36,7 +36,7 @@ export function EnvFx({ sim }: { sim: Sim }) {
     const decals = new Decals(), puffs = new Puffs(), bits = new Bits();
     const root = new THREE.Group();
     root.add(decals.mesh, puffs.mesh, bits.group);
-    const out = { decals, puffs, bits, root, n: 0 };
+    const out = { decals, puffs, bits, root, n: 0, recent: [] as { x: number; z: number; el: string; t: number }[] };
     (globalThis as any).__T2_ENV = out; // for tests
     return out;
   }, []);
@@ -117,9 +117,19 @@ export function EnvFx({ sim }: { sim: Sim }) {
     };
 
     // ------------------------------------------------ one impact
+    // the same blow again and again on one spot (a zone ticking ten times a second, a flurry): the ground is marked
+    // once, the dust thins; each new blow still moves the grass
+    const again = (im: Impact) => {
+      const rr = Math.max(1, im.r * 0.5);
+      for (const q of S.recent) if (q.el === im.el && t - q.t < 1.6 && Math.abs(q.x - im.x) < rr && Math.abs(q.z - im.z) < rr) return true;
+      S.recent.push({ x: im.x, z: im.z, el: im.el, t });
+      if (S.recent.length > 24) S.recent.shift();
+      return false;
+    };
     const react = (im: Impact) => {
       if (Math.abs(im.x - p[0]) > 90 || Math.abs(im.z - p[2]) > 90) return;
-      const P = im.power, el = im.el;
+      const rep = im.src !== 'hit' && im.src !== 'melee' && im.src !== 'land' && again(im);
+      const P = rep ? Math.min(im.power, 0.3) : im.power, el = im.el;
       const surf: Surf = surfaceAt(sim, im.x, im.z);
       const look = SURF_LOOK[surf];
       const g = floor(im.x, im.z);
@@ -166,7 +176,7 @@ export function EnvFx({ sim }: { sim: Sim }) {
 
       // ---- the mark on the ground (not under every body struck: that's dust and the blood above)
       const big = P >= 1.2;
-      const marks = im.src !== 'hit' && im.src !== 'kill' && im.src !== 'dodge' && im.src !== 'shot' && !(im.src === 'land' && P < 0.5);
+      const marks = !rep && im.src !== 'hit' && im.src !== 'kill' && im.src !== 'dodge' && im.src !== 'shot' && !(im.src === 'land' && P < 0.5);
       const markLife = 40 + P * 25;
       const sz = Math.max(1, (im.k === 'line' ? im.r * 2 : im.r * 2) * rnd(0.85, 1.15));
       const snowy = surf === 'snow';

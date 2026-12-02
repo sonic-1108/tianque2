@@ -413,6 +413,16 @@ export function fxAt(s: Sim, kind: FxKind | undefined, x: number, y: number, z: 
   const p = P(x, y, z), g = P(x, gh(x, z) + 0.06, z);
   switch (kind) {
     case 'slash':
+      if (r > 2.5) {
+        // a field of cuts (a zone): a couple of man-sized cuts somewhere inside it, not one cut as wide as the field
+        // (万剑归宗's 7 m zone drew 4 m slabs of light every tenth of a second)
+        for (let k = 0; k < 2; k++) {
+          const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r * 0.85, sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d;
+          s.vfx('slashMark', P(sx, gh(sx, sz) + 0.9 + Math.random() * 0.5, sz), color, 0.9 + Math.random() * 0.4, 0.14);
+        }
+        s.vfx('sparkBurst', P(x, y + 1.1, z), 3, color, 5, 0.05);
+        break;
+      }
       s.vfx('slashMark', P(x, y + 1.1, z), color, Math.max(1, r * 0.6), 0.18);
       s.vfx('sparkBurst', P(x, y + 1.1, z), 8, color, 5, 0.06);
       break;
