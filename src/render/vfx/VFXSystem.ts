@@ -43,7 +43,14 @@ const NOISE_GLSL = /* glsl */ `
 // ------------------------------------------------------------------
 /** where particles land (Juice points it at the sim's floor: the real ground, a room's floor); they used to bounce
  * on the world's y = 0, under the hills and above the valleys */
-export const PARTICLE_FLOOR: { at: (x: number, z: number) => number; soil?: (x: number, z: number) => string } = { at: () => 0.02 };
+export const PARTICLE_FLOOR: {
+  at: (x: number, z: number) => number;
+  /** the colour of lumps knocked out of the ground here, and of its dust */
+  soil?: (x: number, z: number) => string;
+  dust?: (x: number, z: number) => string;
+  /** a mark on the ground (render/env) in place of the old flat glowing decal */
+  mark?: (x: number, y: number, z: number, size: number) => void;
+} = { at: () => 0.02 };
 /** a billow of dust or smoke for the dust pool (it used to be a round dot) */
 let billowTex: THREE.Texture | null = null;
 function billow() {
@@ -117,8 +124,9 @@ class StreakPool {
           vec4 tail = viewMatrix * vec4(back, 1.0);
           vec2 dir = head.xy - tail.xy;
           float len = length(dir);
-          float w = aD.x * 0.5;
-          if (len < w * 2.0) { dir = len > 1e-5 ? dir / len * w * 2.0 : vec2(w * 2.0, 0.0); tail.xy = head.xy - dir; len = w * 2.0; }
+          // thin: a spark is a hot line, not a flake (a wide streak read as a white paper triangle up close)
+          float w = aD.x * 0.24;
+          if (len < w * 4.0) { dir = len > 1e-5 ? dir / len * w * 4.0 : vec2(w * 4.0, 0.0); tail.xy = head.xy - dir; len = w * 4.0; }
           vec2 side = normalize(vec2(-dir.y, dir.x)) * w;
           vec4 mv = mix(tail, head, position.x);
           mv.xy += side * position.y * mix(0.35, 1.0, position.x);
@@ -1279,6 +1287,11 @@ export class VFXSystem {
   }
 
   decal(pos: THREE.Vector3, size: number, life = 2.2) {
+    // the ground's own marks (render/env) take it when they're there: they follow the slope and the ground's kind
+    if (PARTICLE_FLOOR.mark) {
+      PARTICLE_FLOOR.mark(pos.x, pos.y, pos.z, size);
+      return;
+    }
     const d = this.decals.find((x) => !x.active) || this.decals.reduce((a, b) => (a.life < b.life ? a : b));
     d.active = true;
     d.life = life;
@@ -1566,13 +1579,15 @@ export class VFXSystem {
 
   groundSlam(posIn: THREE.Vector3, scale: number, color: THREE.ColorRepresentation = '#ff4a1c') {
     const pos = posIn.clone();
+    // (realistic: the ground breaks and throws up its own earth; the marks, dust and lumps by the ground's kind are
+    // render/env's, from the same call. Here only the force: the qi ring, a dust-coloured shock, a few sparks, a
+    // short pale flash, no orange glow over a dirt slam)
     this.ring(pos, 2.4 * scale, color, 0.45, 0.16, 0.6);
-    this.ring(pos, 3.4 * scale, '#ffb347', 0.65, 0.08);
-    this.decal(pos, 3.6 * scale, 2.4);
+    this.ring(pos, 3.4 * scale, '#e6d9bd', 0.65, 0.06);
     this.rocks(pos, Math.round(14 * scale), 6.5 * Math.sqrt(scale), 0.11 * Math.sqrt(scale));
-    this.dustPuff(pos, Math.round(26 * scale), 1.0 * scale, 3.6 * scale, 0.8);
-    this.sparkBurst(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), Math.round(30 * scale), color, 8, 0.11, UP, 1.4);
-    this.flash(tmpV.set(pos.x, pos.y + 1.2, pos.z), '#ff9a4a', 40 * scale, 0.28, 10 * scale);
+    this.dustPuff(pos, Math.round(14 * scale), 1.0 * scale, 3.6 * scale, 0.8, PARTICLE_FLOOR.dust ? PARTICLE_FLOOR.dust(pos.x, pos.z) : '#9a8a78');
+    this.sparkBurst(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), Math.round(10 * scale), color, 8, 0.07, UP, 1.4);
+    this.flash(tmpV.set(pos.x, pos.y + 1.2, pos.z), '#ffe8cc', 14 * scale, 0.16, 8 * scale);
   }
 
   ultimateImpact(posIn: THREE.Vector3) {
@@ -1580,7 +1595,6 @@ export class VFXSystem {
     this.ring(pos, 2.0, '#ffffff', 0.25, 0.25, 1.0);
     this.ring(pos, 5.5, '#ff6a1c', 0.6, 0.12, 0.5);
     this.ring(pos, 7.5, '#ffb347', 0.9, 0.06);
-    this.decal(pos, 7.0, 3.5);
     this.rocks(pos, 40, 10, 0.16);
     this.dustPuff(pos, 60, 2.2, 6.5, 1.2);
     this.sparkBurst(new THREE.Vector3(pos.x, pos.y + 0.4, pos.z), 110, '#ff6a1c', 13, 0.14, UP, 1.6);
