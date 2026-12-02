@@ -87,8 +87,8 @@ float tqFlow = 0.55 + 0.45 * sin(vTqUv.y * 46.0 + uFlowT * 34.0 + sin(vTqUv.x * 
 tqFlow *= 0.7 + 0.3 * sin(vTqUv.y * 13.0 + uFlowT * 17.0);
 // (燕云-like: a thrust is a thin hard line of force down the middle, its sides only a faint streaked blur)
 float tqX = abs(vTqUv.x - 0.5) * 2.0;
-float tqCore = 1.0 - smoothstep(0.06, 0.3, tqX);
-float tqSide = (1.0 - smoothstep(0.3, 1.0, tqX)) * 0.3;
+float tqCore = 1.0 - smoothstep(0.03, 0.16, tqX);
+float tqSide = (1.0 - smoothstep(0.16, 1.0, tqX)) * 0.12;
 gl_FragColor.a *= tqEnds * mix(0.5, 1.15, tqFlow) * max(tqCore, tqSide);
 gl_FragColor.rgb = mix(mix(gl_FragColor.rgb, vec3(0.86, 0.86, 0.84), 0.3) * mix(0.75, 1.2, tqFlow), vec3(1.0, 0.98, 0.94), tqCore * 0.6);`,
       );

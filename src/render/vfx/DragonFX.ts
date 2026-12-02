@@ -22,7 +22,7 @@ const BODY_VS = /* glsl */ `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 const bodyMat = () =>
   new THREE.ShaderMaterial({
     transparent: true,
-    toneMapped: false,
+    toneMapped: true, // (燕云-like restraint: a dragon of gilded qi under the same light as the world, not a neon sign)
     depthWrite: false, // out of the depth buffer, so ambient occlusion never darkens the screen round it
     side: THREE.FrontSide,
     uniforms: { uT: { value: 0 }, uA: { value: 1 }, uC1: { value: new THREE.Color(1.0, 0.74, 0.22) }, uC2: { value: new THREE.Color(1.0, 0.42, 0.08) }, uBelly: { value: new THREE.Color(1.0, 0.93, 0.72) }, uSpine: { value: new THREE.Color(0.85, 0.22, 0.05) }, uRim: { value: new THREE.Color(1.0, 0.88, 0.55) } },
@@ -49,7 +49,7 @@ const bodyMat = () =>
         c += uRim * fres * 1.2 + gold * run * 0.18;
         // the tail burns away into flame
         float burn = smoothstep(0.8, 1.0, along) * (0.55 + 0.45 * sin(round * 40.0 + uT * 22.0));
-        gl_FragColor = vec4(c * 1.2, uA * (1.0 - burn)); }`,
+        gl_FragColor = vec4(c * 0.95, uA * (1.0 - burn)); }`,
   });
 
 const haloMat = () =>
@@ -64,7 +64,7 @@ const haloMat = () =>
     fragmentShader: /* glsl */ `uniform float uA; uniform vec3 uHalo; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
       void main(){ float fres = pow(min(1.0, abs(dot(vN, vV))), 1.5);
         float tail = 1.0 - smoothstep(0.7, 1.0, vUv.x);
-        gl_FragColor = vec4(uHalo * fres * 0.9, fres * 0.6 * tail * uA); }`,
+        gl_FragColor = vec4(uHalo * fres * 0.5, fres * 0.4 * tail * uA); }`,
   });
 
 /** a tube's static parts: index and uv for `rings` x `sides` */

@@ -30,8 +30,9 @@ export interface FxHost {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+// (燕云-like restraint: the shows' light pressed down and run through the same tone curve as the world)
 const glow = (c: THREE.ColorRepresentation, o = 1) =>
-  new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false });
+  new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(0.7), transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: true });
 let glowTexture: THREE.Texture | null = null;
 function glowTex() {
   if (glowTexture) return glowTexture;
@@ -248,7 +249,7 @@ export class ShowFX {
       }
       case 'baguaThunder': {
         const c = this.v.copy(L.o).addScaledVector(f, 4);
-        const disc = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: sigilOf('bagua'), color: new THREE.Color('#fde047').multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+        const disc = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: sigilOf('bagua'), color: new THREE.Color('#fde047').multiplyScalar(0.8), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false }));
         disc.position.set(c.x, L.o.y + 13, c.z);
         const cloud = sprite('#3b3f6b', 26);
         (cloud.material as THREE.SpriteMaterial).blending = THREE.NormalBlending;

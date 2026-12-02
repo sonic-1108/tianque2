@@ -53,7 +53,7 @@ function shellMat(color: string) {
     vertexShader: `varying vec3 vN; varying vec3 vV;
       void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `uniform vec3 uColor; uniform float uA; varying vec3 vN; varying vec3 vV;
-      void main(){ float r = pow(1.0 - abs(dot(vN, vV)), 2.2); gl_FragColor = vec4(uColor * (0.15 + 1.6*r), (0.06 + 0.9*r) * uA); }`,
+      void main(){ float r = pow(1.0 - abs(dot(vN, vV)), 2.6); gl_FragColor = vec4(mix(uColor, vec3(0.9), 0.3) * (0.05 + 0.95*r), (0.02 + 0.5*r) * uA); }`, // (燕云-like: a shield is a faint rim of bent light, not a glowing bubble)
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -180,7 +180,7 @@ export function KitAuras({ sim, vfx }: { sim: Sim; vfx: VFXSystem }) {
         const disc = g.getObjectByName('disc') as THREE.Mesh, sig = g.getObjectByName('sig') as THREE.Mesh, wall = g.getObjectByName('wall') as THREE.Mesh;
         const seen = trap ? (mine ? 0.55 : 0.18) : 1;
         (disc.material as THREE.MeshBasicMaterial).color.set(color);
-        (disc.material as THREE.MeshBasicMaterial).opacity = 0.3 * fade * seen * (0.85 + 0.15 * Math.sin(time * 3 + z.x));
+        (disc.material as THREE.MeshBasicMaterial).opacity = 0.12 * fade * seen * (0.85 + 0.15 * Math.sin(time * 3 + z.x)); // (a zone shows by its matter, fog, fire, frost; the lit disc only hints)
         (sig.material as THREE.MeshBasicMaterial).color.set(color);
         {
           const tex = sigilOf(lookOf(SKILLS[z.skill]?.sect as string | undefined).sigil), sm = sig.material as THREE.MeshBasicMaterial;
@@ -189,14 +189,14 @@ export function KitAuras({ sim, vfx }: { sim: Sim; vfx: VFXSystem }) {
             sm.needsUpdate = true;
           }
         }
-        (sig.material as THREE.MeshBasicMaterial).opacity = 0.7 * fade * seen;
+        (sig.material as THREE.MeshBasicMaterial).opacity = 0.42 * fade * seen; // (owner: circles kept, pressed dark)
         sig.rotation.y = time * (trap ? 2 : 0.5) + z.x;
         const kind: string | undefined = a?.fx;
         // a low wall of light at the rim: fields and songs and fog show where they end
         wall.visible = !trap;
         wall.scale.set(1, kind === 'poison' || kind === 'shadow' ? 1.6 : 0.9, 1);
         (wall.material as THREE.ShaderMaterial).uniforms.uColor.value.set(color);
-        (wall.material as THREE.ShaderMaterial).uniforms.uA.value = 0.55 * fade;
+        (wall.material as THREE.ShaderMaterial).uniforms.uA.value = 0.28 * fade;
         if (trap || !near(z.x, z.z, 50)) continue;
         // what rises from it
         const rate = 6 + z.r * 4;

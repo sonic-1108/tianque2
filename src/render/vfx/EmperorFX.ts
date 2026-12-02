@@ -48,12 +48,13 @@ const crescentMat = () =>
       void main(){
         // across the band: hot white core at the leading edge, gold tailing off behind
         float x = clamp(vUv.y, 0.0, 1.0);
-        float core = pow(x, 10.0) * 0.6;
-        float body = pow(x, 1.6);
+        // (燕云-like: a thin hot edge, the gold behind it only a short blur)
+        float core = pow(x, 12.0) * 0.7;
+        float body = pow(x, 3.2) * 0.7;
         // along the arc: fade at both tips
         float tip = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
         vec3 c = mix(vec3(0.95, 0.32, 0.04), vec3(1.0, 0.7, 0.18), body) + vec3(1.0, 0.9, 0.6) * core;
-        gl_FragColor = vec4(c * 1.15, (body * 0.85 + core) * tip * uAlpha); }`,
+        gl_FragColor = vec4(c * 0.9, (body * 0.85 + core) * tip * uAlpha); }`,
   });
 
 /** a ribbon sector standing up a little (the swept blade's path), uv.x along the arc, uv.y outward */

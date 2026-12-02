@@ -55,10 +55,11 @@ function charTex(ch: string, paper: boolean) {
   glyphTex.set(k, t);
   return t;
 }
+// (燕云-like: a shot is the thing itself, an arrow, a dart, a paper charm; its glow only a breath round it)
 const add = (c: THREE.ColorRepresentation, o = 1) =>
-  new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
+  new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o * 0.7, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
 function glow(color: THREE.ColorRepresentation, s: number, o = 0.9) {
-  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: o * 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   m.scale.setScalar(s);
   return m;
 }

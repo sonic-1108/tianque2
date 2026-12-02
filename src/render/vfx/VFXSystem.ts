@@ -917,7 +917,7 @@ export class VFXSystem {
     this.root.add(this.bolts.mesh);
     this.root.add(this.flames.mesh);
     // a burning flame trails smoke: dark, soft, rising
-    this.flames.smoke = (x, y, z, h) => this.dustPuff(tmpV3.set(x, y, z), 1, 0.15 * h, 0.5, 0.35 + h * 0.25, '#2f2b28');
+    this.flames.smoke = (x, y, z, h) => this.dustPuff(tmpV3.set(x, y, z), 1, 0.15 * h, 0.5, 0.5 + h * 0.35, '#67625c');
     this.show = new ShowFX(this);
     this.root.add(this.show.root);
     for (const t of this.tracers) this.root.add(t.m);
