@@ -335,7 +335,7 @@ export class MonkFX {
     this.discTex = glyphTexture('', true);
     for (let i = 0; i < 14; i++) {
       const mk = (o: number, solid = false) => {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glyphTex[0], transparent: true, depthWrite: false, depthTest: true, blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending, color: new THREE.Color(1.6, 1.15, 0.5), toneMapped: false, opacity: o }));
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glyphTex[0], transparent: true, depthWrite: false, depthTest: true, blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending, color: new THREE.Color(1.1, 0.85, 0.45), toneMapped: false, opacity: o }));
         sp.visible = false;
         sp.renderOrder = solid ? 16 : 15;
         root.add(sp);
@@ -348,9 +348,9 @@ export class MonkFX {
     const palmTex = palmTexture();
     const plane = new THREE.PlaneGeometry(1, 1);
     for (let i = 0; i < 12; i++) {
-      const mat = new THREE.MeshBasicMaterial({ map: palmTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, color: new THREE.Color(1.6, 1.3, 0.8), toneMapped: false });
+      const mat = new THREE.MeshBasicMaterial({ map: palmTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, color: new THREE.Color(0.85, 0.72, 0.48), toneMapped: false }); // (a palm of gilded qi, pressed down: 燕云-like restraint)
       const glowMat = mat.clone();
-      glowMat.color = new THREE.Color(0.9, 0.55, 0.15);
+      glowMat.color = new THREE.Color(0.42, 0.28, 0.1);
       const mesh = new THREE.Mesh(plane, mat);
       const glow = new THREE.Mesh(plane, glowMat);
       glow.scale.setScalar(1.35);
@@ -529,8 +529,8 @@ export class MonkFX {
         p.mesh.scale.set(s, s, s);
       }
       const fade = after > 0 ? Math.max(0, 1 - after / p.hold) : Math.min(1, p.t * 8);
-      p.mat.opacity = fade;
-      p.glowMat.opacity = fade * 0.7;
+      p.mat.opacity = fade * 0.75;
+      p.glowMat.opacity = fade * 0.45;
       if (after >= p.hold) {
         p.active = false;
         p.mesh.visible = false;
@@ -540,7 +540,7 @@ export class MonkFX {
       this.buddhaLife -= dt;
       const t = 1 - this.buddhaLife / this.buddhaMax;
       const a = Math.min(1, t * 4) * Math.min(1, this.buddhaLife / 0.5);
-      (this.buddhaSprite.material as THREE.SpriteMaterial).opacity = a * (0.9 + 0.1 * Math.sin(this.time * 6));
+      (this.buddhaSprite.material as THREE.SpriteMaterial).opacity = a * 0.6 * (0.9 + 0.1 * Math.sin(this.time * 6));
       const s = 8.5 + t * 3;
       this.buddhaSprite.scale.set(s * 0.8, s, 1);
       if (this.buddhaLife <= 0) this.buddhaSprite.visible = false;

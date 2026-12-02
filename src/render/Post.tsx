@@ -2,11 +2,12 @@
 // A scrub pass first, so one bad pixel can't be blurred over the whole screen by the bloom (the old game's black screens).
 import * as THREE from 'three';
 import { useMemo, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
+import { HAZE } from './vfx/haze';
 import type { Sim } from '../game/sim';
 import { ROOMS } from '../game/interiors';
 import { EffectComposer, Bloom, Vignette, ToneMapping } from '@react-three/postprocessing';
-import { Pass, ToneMappingMode } from 'postprocessing';
+import { Effect, Pass, ToneMappingMode } from 'postprocessing';
 
 class SanitizePass extends Pass {
   mat: THREE.ShaderMaterial;
@@ -30,9 +31,52 @@ class SanitizePass extends Pass {
   }
 }
 
+/** 气浪: shifts the frame by the bent-air map (vfx/haze.ts), the far edge of the bend a hair redder (air as a lens) */
+class HazeEffect extends Effect {
+  constructor() {
+    super(
+      'HazeEffect',
+      /* glsl */ `
+      uniform sampler2D hazeMap;
+      uniform float uOn;
+      void mainUv(inout vec2 uv) {
+        if (uOn > 0.5) uv += texture2D(hazeMap, uv).rg;
+      }
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+        outputColor = inputColor;
+        if (uOn > 0.5) {
+          vec2 o = texture2D(hazeMap, uv).rg;
+          float m = length(o);
+          if (m > 0.0005) {
+            outputColor.r = texture2D(inputBuffer, uv + o * 0.35).r;
+            // the bent air catches a little light at its crest
+            outputColor.rgb += vec3(0.9, 0.95, 1.0) * smoothstep(0.004, 0.02, m) * 0.05;
+          }
+        }
+      }`,
+      { uniforms: new Map<string, THREE.Uniform>([['hazeMap', new THREE.Uniform(null)], ['uOn', new THREE.Uniform(0)]]) },
+    );
+  }
+}
+
+/** renders the bent-air map each frame, before the composer draws */
+function HazeLayer({ effect }: { effect: HazeEffect }) {
+  const gl = useThree((t) => t.gl);
+  const camera = useThree((t) => t.camera);
+  const size = useThree((t) => t.size);
+  useFrame((_, dt) => {
+    HAZE.update(Math.min(0.05, dt));
+    const on = HAZE.render(gl, camera, size.width * gl.getPixelRatio(), size.height * gl.getPixelRatio());
+    effect.uniforms.get('hazeMap')!.value = HAZE.rt!.texture;
+    effect.uniforms.get('uOn')!.value = on ? 1 : 0;
+  });
+  return null;
+}
+
 export function Post({ sim }: { sim: Sim }) {
   // (端详 once had a depth of field here; it focused behind the face it was meant to keep sharp, so it's gone)
   const sanitize = useMemo(() => new SanitizePass(), []);
+  const haze = useMemo(() => new HazeEffect(), []);
   // in a 秘境 the splats already carry their painted light: a neutral curve keeps their colours as Atlas made them
   const [realm, setRealm] = useState(false);
   const was = useRef(false);
@@ -44,12 +88,16 @@ export function Post({ sim }: { sim: Sim }) {
     }
   });
   return (
+    <>
+    <HazeLayer effect={haze} />
     <EffectComposer multisampling={2}>
       <primitive object={sanitize} />
+      <primitive object={haze} />
       {/* effects are drawn above white (toneMapped off), so they bloom; the threshold keeps sunlit snow from glowing */}
       <Bloom mipmapBlur intensity={0.8} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
       <ToneMapping mode={realm ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC} />
       <Vignette offset={0.38} darkness={0.32} />
     </EffectComposer>
+    </>
   );
 }

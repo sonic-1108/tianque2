@@ -3,6 +3,7 @@ import { KitFX } from './KitFX';
 import { ShowFX } from './ShowFX';
 import { EmperorFX } from './EmperorFX';
 import * as THREE from 'three';
+import { HAZE } from './haze';
 import { SLOT_IDS } from './constants';
 import { iceSpikeGeometry } from '../iceHeap';
 
@@ -371,11 +372,13 @@ const ringMaterialTemplate = new THREE.ShaderMaterial({
       vec2 c = vUv - 0.5; float r = length(c) * 2.0; float ang = atan(c.y, c.x);
       float edge = uProgress;
       float ring = smoothstep(edge - uWidth, edge, r) * (1.0 - smoothstep(edge, edge + uWidth * 0.35, r));
-      float streak = 0.55 + 0.45 * fbm(vec2(ang * 3.0, r * 4.0 - uTime * 2.0));
-      float fill = uFill * (1.0 - smoothstep(0.0, edge, r)) * 0.35;
-      float a = (ring * streak + fill) * uOpacity;
+      // (燕云-like: the shock is mostly bent air (vfx/haze.ts) and dust; what's drawn is a faint broken crest, pale,
+      // only touched by the house's colour)
+      float streak = smoothstep(0.32, 0.78, fbm(vec2(ang * 3.0, r * 4.0 - uTime * 2.0))) * 0.85 + 0.15;
+      float fill = uFill * (1.0 - smoothstep(0.0, edge, r)) * 0.2;
+      float a = (ring * streak + fill) * uOpacity * 0.55;
       if (a < 0.003) discard;
-      vec3 col = mix(uColor, vec3(1.0, 0.95, 0.85), ring * 0.55);
+      vec3 col = mix(mix(uColor, vec3(0.93, 0.91, 0.87), 0.55), vec3(1.0, 0.97, 0.92), ring * 0.4);
       gl_FragColor = vec4(col, a);
     }`,
 });
@@ -919,7 +922,7 @@ export class VFXSystem {
       mesh.renderOrder = 12;
       // the same ring with ordinary blending under the glow (sharing its uniforms), so a shockwave still shows on
       // snow or a sunlit field, where added light all but vanishes
-      const under = new THREE.Mesh(plane, new THREE.ShaderMaterial({ uniforms: mat.uniforms, blending: THREE.NormalBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: ringMaterialTemplate.vertexShader, fragmentShader: ringMaterialTemplate.fragmentShader.replace('gl_FragColor = vec4(col, a);', 'gl_FragColor = vec4(mix(uColor, col, 0.4), a * 0.55);') }));
+      const under = new THREE.Mesh(plane, new THREE.ShaderMaterial({ uniforms: mat.uniforms, blending: THREE.NormalBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: ringMaterialTemplate.vertexShader, fragmentShader: ringMaterialTemplate.fragmentShader.replace('gl_FragColor = vec4(col, a);', 'gl_FragColor = vec4(mix(uColor, col, 0.4), a * 0.3);') }));
       under.renderOrder = 11;
       under.position.z = -0.005;
       mesh.add(under);
@@ -1234,6 +1237,7 @@ export class VFXSystem {
     }
     this.dustPuff(pos, 3, 0.3, 1.5, 0.6, '#5a4a40');
     this.flash(new THREE.Vector3(pos.x, pos.y + 0.8, pos.z), color, 10, 0.2, 5);
+    HAZE.heat(pos, 0.8, height * 2 + 1.2, 1.4, 1);
   }
 
   /** Spiral of sparks thrown off a spinning body */
@@ -1250,6 +1254,7 @@ export class VFXSystem {
   /** Cone of air being shoved forward during a charge */
   chargeWave(posIn: THREE.Vector3, dir: THREE.Vector3, color: THREE.ColorRepresentation) {
     const pos = posIn.clone();
+    HAZE.tube(tmpV2.copy(pos).setY(pos.y + 1), tmpV3.copy(pos).setY(pos.y + 1).addScaledVector(dir, 4), 1.1, 0.3, 0.8);
     const side = new THREE.Vector3(-dir.z, 0, dir.x);
     for (let i = 0; i < 4; i++) {
       const s = (Math.random() - 0.5) * 1.6;
@@ -1271,8 +1276,10 @@ export class VFXSystem {
     r.mesh.visible = true;
     if (facing && facing.lengthSq() > 1e-6) r.mesh.quaternion.setFromUnitVectors(ZAXIS, tmpV.copy(facing).normalize());
     else r.mesh.rotation.set(-Math.PI / 2, 0, 0);
-    r.mesh.position.set(pos.x, Math.max(0.03, pos.y), pos.z);
+    r.mesh.position.set(pos.x, pos.y + 0.03, pos.z);
     r.mesh.scale.set(radius * 2, radius * 2, 1);
+    // and the air itself bends with it
+    if (radius >= 0.8) HAZE.ring(tmpV2.set(pos.x, pos.y + (facing ? 0 : 0.15), pos.z), radius * 1.05, life * 1.15, Math.min(1.3, 0.45 + radius * 0.12), facing && facing.lengthSq() > 1e-6 ? facing : undefined);
     r.mat.uniforms.uColor.value.set(color);
     r.mat.uniforms.uWidth.value = width;
     r.mat.uniforms.uFill.value = fill;
@@ -1541,9 +1548,15 @@ export class VFXSystem {
   // ---------------- 梵音 ----------------
   palmStrike(pos: THREE.Vector3, scale = 1, fall = 0.35) {
     this.monk.palmStrike(pos, scale, fall);
+    const at = pos.clone();
+    this.later(fall, () => {
+      HAZE.ring(at, 4.5 * scale, 0.6, 1.3);
+      HAZE.sphere(at.clone().setY(at.y + 0.5), 2 * scale, 0.35, 1.2);
+    });
   }
   palmPush(from: THREE.Vector3, dir: THREE.Vector3, scale = 1, reach = 3) {
     this.monk.palmPush(from, dir, scale, reach);
+    HAZE.tube(from, tmpV2.copy(from).addScaledVector(dir, reach * 1.5), 1.1 * scale, 0.35, 1.2);
   }
   buddha(pos: THREE.Vector3, dur: number) {
     this.monk.buddha(pos, dur);
@@ -1575,11 +1588,12 @@ export class VFXSystem {
   // ---------------- composite skill effects ----------------
   hitImpact(posIn: THREE.Vector3, dir: THREE.Vector3, heavy: boolean, color: THREE.ColorRepresentation = '#ff4a1c') {
     const pos = posIn.clone();
-    this.sparkBurst(pos, heavy ? 34 : 18, color, heavy ? 9 : 6.5, heavy ? 0.12 : 0.09, dir, 0.9);
-    this.flash(pos, heavy ? '#ffb46b' : '#ff8a4a', heavy ? 26 : 12, heavy ? 0.16 : 0.1, 6);
-    if (heavy) this.ring(new THREE.Vector3(pos.x, pos.y - 1.05, pos.z), 1.5, color, 0.34, 0.2, 0.25);
-    // a puff of shock right where it lands, so even a light blow shows on a bright day
-    this.ring(new THREE.Vector3(pos.x, pos.y - 1.0, pos.z), heavy ? 0.9 : 0.6, '#fff6e0', 0.18, 0.3, 0.6);
+    // (燕云-like: a blow shows as a burst of bent air where it lands and a few hot sparks off the steel; the old
+    // coloured hoops round his feet are gone)
+    this.sparkBurst(pos, heavy ? 16 : 8, Math.random() < 0.5 ? '#ffd9a0' : color, heavy ? 9 : 6.5, heavy ? 0.1 : 0.08, dir, 0.9);
+    this.flash(pos, heavy ? '#ffd6a8' : '#ffc79a', heavy ? 18 : 8, heavy ? 0.12 : 0.08, 5);
+    HAZE.sphere(pos, heavy ? 1.6 : 0.95, heavy ? 0.32 : 0.22, heavy ? 1.2 : 0.8);
+    if (heavy) HAZE.ring(tmpV2.set(pos.x, pos.y - 1.0, pos.z), 2.2, 0.4, 0.8);
     // the cut itself: a bright streak across the point struck, and on a heavy blow the dust kicked up round his feet
     this.slashMark(pos, color, heavy ? 1.5 : 1.0, heavy ? 0.18 : 0.13);
     if (heavy) this.dustPuff(new THREE.Vector3(pos.x, pos.y - 1.0, pos.z), 10, 0.6, 2.8, 0.75);
@@ -1592,6 +1606,8 @@ export class VFXSystem {
     // short pale flash, no orange glow over a dirt slam)
     this.ring(pos, 2.4 * scale, color, 0.45, 0.16, 0.6);
     this.ring(pos, 3.4 * scale, '#e6d9bd', 0.65, 0.06);
+    HAZE.sphere(tmpV2.set(pos.x, pos.y + 0.6, pos.z), 2.2 * Math.sqrt(scale), 0.4, 1.3);
+    HAZE.ring(pos, 5 * scale, 0.7, 1.2);
     this.rocks(pos, Math.round(14 * scale), 6.5 * Math.sqrt(scale), 0.11 * Math.sqrt(scale));
     this.dustPuff(pos, Math.round(14 * scale), 1.0 * scale, 3.6 * scale, 0.8, PARTICLE_FLOOR.dust ? PARTICLE_FLOOR.dust(pos.x, pos.z) : '#9a8a78');
     this.sparkBurst(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), Math.round(10 * scale), color, 8, 0.07, UP, 1.4);
@@ -1609,6 +1625,8 @@ export class VFXSystem {
     this.embers(pos, 50, '#ff8c3a', 2.5, 4, 0.08);
     this.flash(tmpV.set(pos.x, pos.y + 2, pos.z), '#ffd2a0', 120, 0.45, 18);
     this.flash(tmpV.set(pos.x, pos.y + 0.5, pos.z), '#ff5a1a', 60, 0.8, 14);
+    HAZE.sphere(tmpV.set(pos.x, pos.y + 1, pos.z), 5, 0.6, 1.6);
+    HAZE.ring(pos, 11, 1.0, 1.5);
     this.later(0.14, () => this.ring(pos, 9.5, '#ffd08a', 0.8, 0.05));
     this.later(0.22, () => {
       for (let k = 0; k < 8; k++) {
@@ -1666,6 +1684,7 @@ export class VFXSystem {
 
   kitArc(pos: THREE.Vector3, yaw: number, r: number, spread: number, color: THREE.ColorRepresentation, life?: number, tilt?: number, house?: string) {
     this.kit.arc(pos, yaw, r, spread, color, life, tilt, house);
+    HAZE.arc(pos, yaw + Math.PI, r * 1.05, spread, Math.max(0.22, (life ?? 0.3) * 1.1), r > 3 ? 1.3 : 1, tilt ?? 0);
     // along the cut's rim, the house's own matter flies off (sparks, petals, smoke, coins, leaves...)
     const n = Math.round(4 + r * 2.2);
     for (let k = 0; k < n; k++) {
@@ -1678,6 +1697,7 @@ export class VFXSystem {
   }
   kitBeam(from: THREE.Vector3, to: THREE.Vector3, w: number, color: THREE.ColorRepresentation, life?: number, house?: string) {
     this.kit.beam(from, to, w, color, life, house);
+    HAZE.tube(from, to, Math.max(0.5, w * 0.8), Math.max(0.25, (life ?? 0.3) * 1.2), 1);
     const L = from.distanceTo(to), n = Math.min(16, Math.round(3 + L * 0.8));
     tmpV.copy(to).sub(from).normalize();
     const dir = tmpV.clone();
@@ -1694,6 +1714,7 @@ export class VFXSystem {
   }
   kitSigil(pos: THREE.Vector3, r: number, color: THREE.ColorRepresentation, life?: number, spin?: number, house?: string) {
     this.kit.sigil(pos, r, color, life, spin, house);
+    HAZE.ring(pos, r * 1.1, 0.6, 0.7);
     const n = Math.round(6 + r * 3);
     for (let k = 0; k < n; k++) {
       const a = Math.random() * Math.PI * 2, d = r * Math.sqrt(Math.random());
