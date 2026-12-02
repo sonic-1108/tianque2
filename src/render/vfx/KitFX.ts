@@ -395,7 +395,7 @@ export class KitFX {
     it.mesh.position.set(pos.x, pos.y + 0.07, pos.z);
     it.mesh.scale.setScalar(r * 0.5);
     it.mesh.rotation.y = Math.random() * 6;
-    mat.color.set(color).multiplyScalar(1.8);
+    mat.color.set(color).multiplyScalar(1.25); // (a circle drawn on the ground by qi, not a floodlit disc)
     const sbm = (it.mesh.getObjectByName('body') as THREE.Mesh).material as THREE.MeshBasicMaterial;
     if (sbm.map !== tex) {
       sbm.map = tex;

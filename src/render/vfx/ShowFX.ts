@@ -25,6 +25,8 @@ export interface FxHost {
   fireColumn(pos: THREE.Vector3, height?: number, color?: THREE.ColorRepresentation): void;
   rocks(pos: THREE.Vector3, count: number, power?: number, size?: number): void;
   decal(pos: THREE.Vector3, size: number, life?: number): void;
+  /** a blow on the ground for render/env (dust, debris, marks by the ground's kind) */
+  hit?(x: number, y: number, z: number, r: number, power: number, el: string): void;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -166,8 +168,10 @@ export class ShowFX {
   constructor(private fx: FxHost) {
     // spectral swords: a pale glowing blade over a white core
     // a solid bright steel core (it must read against a daytime sky, where additive light vanishes) in a cyan glow
-    this.swords = new THREE.InstancedMesh(swordGeo().scale(2.2, 1.7, 2.2), glow('#38bdf8', 0.7), 90);
-    this.swordCore = new THREE.InstancedMesh(swordGeo().scale(1.1, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: '#f0f9ff', emissive: '#7dd3fc', emissiveIntensity: 1.4, metalness: 0.6, roughness: 0.25 }), 90);
+    // (realistic: steel you can see the sky in, a faint sword-qi round it; the old wide bright shells stacked into
+    // white pillars that washed the whole screen out)
+    this.swords = new THREE.InstancedMesh(swordGeo().scale(1.45, 1.2, 1.45), glow('#a5dcff', 0.18), 90);
+    this.swordCore = new THREE.InstancedMesh(swordGeo().scale(1.1, 1.6, 1.1), new THREE.MeshStandardMaterial({ color: '#dfe7ee', emissive: '#9fdcff', emissiveIntensity: 0.28, metalness: 0.85, roughness: 0.22 }), 90);
     this.blades = new THREE.InstancedMesh(crescentGeo(), glow('#ff4d6d', 0.85), 60);
     for (const im of [this.swords, this.swordCore, this.blades]) {
       im.count = 0;
@@ -616,8 +620,9 @@ export class ShowFX {
               y = s.y0 + (L.at.y + 0.6 - s.y0) * e;
               tilt = 0;
               if (k >= 1) {
-                this.fx.sparkBurst(new THREE.Vector3(s.x, L.at.y + 0.2, s.z), 6, '#bfe8ff', 5, 0.06, UP, 0.8);
-                if (s.k % 3 === 0) this.fx.ring(new THREE.Vector3(s.x, L.at.y + 0.05, s.z), 0.9, '#bfe8ff', 0.3, 0.1, 0.2);
+                this.fx.sparkBurst(new THREE.Vector3(s.x, L.at.y + 0.2, s.z), 3, '#ffe2b0', 5, 0.05, UP, 0.8);
+                // the blade bites into the ground: earth kicked up, the grass flinches (render/env)
+                if (s.k % 2 === 0) this.fx.hit?.(s.x, L.at.y, s.z, 0.35, 0.36, 'blade');
               }
             } else {
               // stuck in the ground, fading
@@ -648,9 +653,9 @@ export class ShowFX {
             if (k >= 1 && !D.big.hit) {
               D.big.hit = true;
               const p = new THREE.Vector3(L.at.x, L.at.y + 0.1, L.at.z);
-              this.fx.flash(p.clone().setY(p.y + 2), '#bfe8ff', 140, 0.5, 18);
-              this.fx.ring(p, 6, '#bfe8ff', 0.8, 0.16, 0.3);
-              this.fx.sparkBurst(p, 70, '#e0f2fe', 12, 0.1, UP, 1.3);
+              this.fx.flash(p.clone().setY(p.y + 2), '#e8f4ff', 45, 0.4, 18);
+              this.fx.ring(p, 6, '#d6ecff', 0.8, 0.12, 0.2);
+              this.fx.sparkBurst(p, 30, '#ffe6c0', 12, 0.07, UP, 1.3);
               this.fx.rocks(p, 20, 8, 0.12);
               this.fx.decal(p, 5, 3);
             }

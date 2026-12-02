@@ -209,9 +209,21 @@ export function EnvFx({ sim }: { sim: Sim }) {
         }
       } else if (P >= 0.45) {
         // blunt, earth, qi, blood: broken ground; a crater under the biggest
-        const tint = snowy ? '#9fb0c2' : surf === 'stone' ? '#2a2826' : surf === 'wood' ? '#3a2a1a' : surf === 'mud' ? '#1f1810' : '#241a10';
-        if (big) mark('crater', cx, cz, sz * 1.5, sz * 1.5, Math.random() * 6.28, markLife * 1.3, tint, 0.95);
-        else mark(snowy ? 'stain' : 'crack', cx, cz, sz * 1.2, sz * 1.2, Math.random() * 6.28, markLife, tint, snowy ? 0.55 : 0.9);
+        // (torn turf and broken earth are dark soil, not black; paving cracks grey)
+        const tint = snowy ? '#9fb0c2' : surf === 'stone' ? '#2a2826' : surf === 'wood' ? '#3a2a1a' : surf === 'mud' ? '#21190f' : surf === 'grass' ? '#3b2b1b' : '#33261a';
+        const op = snowy ? 0.55 : surf === 'stone' ? 0.9 : 0.8;
+        // one mark is never wider than real ground breaks under one blow (a crater ~5 m, a crack ~4 m, so its lines
+        // stay hairline): a wider blow breaks the ground in several places round the middle instead
+        const want = big ? sz * 1.5 : sz * 1.2, cap = big ? 5 : 4;
+        if (big) mark('crater', cx, cz, Math.min(cap, want), Math.min(cap, want), Math.random() * 6.28, markLife * 1.3, tint, op);
+        else mark(snowy ? 'stain' : 'crack', cx, cz, Math.min(cap, want), Math.min(cap, want), Math.random() * 6.28, markLife, tint, op);
+        if (want > cap * 1.2 && !snowy) {
+          const extra = Math.min(6, Math.round(((want / cap) ** 2 - 1) * 1.2));
+          for (let k = 0; k < extra; k++) {
+            const a = (k / extra) * 6.28 + rnd(-0.4, 0.4), d = want * rnd(0.22, 0.42), s2 = rnd(2.2, 3.4);
+            mark('crack', cx + Math.cos(a) * d, cz + Math.sin(a) * d, s2, s2, Math.random() * 6.28, markLife * rnd(0.7, 1), tint, op * 0.85);
+          }
+        }
         if (el === 'blood' && (im.src === 'hit' || P >= 0.6)) mark('blood', cx + rnd(-0.5, 0.5), cz + rnd(-0.5, 0.5), 1.2, 1.2, Math.random() * 6.28, 30, '#5a0a08', 0.8);
         if (surf === 'grass') pushMark(cx, cz, Math.max(1.2, sz * 0.7), t, 3); // torn up: the broken ground shows
       }

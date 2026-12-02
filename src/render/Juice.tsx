@@ -10,6 +10,7 @@ import { PLAYER, ULT_CHARGE } from '../game/sim';
 import { BAR_R } from '../game/progress';
 import { PARTICLE_FLOOR, VFXSystem } from './vfx/VFXSystem';
 import { SURF_LOOK, surfaceAt, type Surf } from './env/surface';
+import type { El } from '../game/impacts';
 import { sfx } from '../audio/audio';
 import { swordSockets } from './Rig';
 import { forgedColor, weaponMotes } from './forgedLook';
@@ -107,6 +108,7 @@ export function Juice({ sim }: { sim: Sim }) {
     PARTICLE_FLOOR.dust = (x, z) => SURF_LOOK[surfaceAt(sim, x, z)].dust;
     // the old effects' ground decal (seals, dragons, the shows' landings) becomes a real mark and shock on the ground
     PARTICLE_FLOOR.mark = (x, y, z, size) => void sim.envq.push({ k: 'point', x, y, z, r: size * 0.5, power: Math.min(2, 0.5 + size * 0.2), el: 'earth', src: 'decal' });
+    PARTICLE_FLOOR.hit = (x, y, z, r, power, el) => void sim.envq.push({ k: 'point', x, y, z, r, power, el: el as El, src: 'show' });
   }, [sim]);
   // the quest beacon: a tall golden pillar of light over wherever the story wants you
   const beacon = useMemo(() => {

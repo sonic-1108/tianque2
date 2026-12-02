@@ -50,6 +50,8 @@ export const PARTICLE_FLOOR: {
   dust?: (x: number, z: number) => string;
   /** a mark on the ground (render/env) in place of the old flat glowing decal */
   mark?: (x: number, y: number, z: number, size: number) => void;
+  /** any blow on the ground from an effect drawn here (render/env reads it like the sim's own) */
+  hit?: (x: number, y: number, z: number, r: number, power: number, el: string) => void;
 } = { at: () => 0.02 };
 /** a billow of dust or smoke for the dust pool (it used to be a round dot) */
 let billowTex: THREE.Texture | null = null;
@@ -1279,11 +1281,17 @@ export class VFXSystem {
   flash(pos: THREE.Vector3, color: THREE.ColorRepresentation, intensity: number, life = 0.18, distance = 8) {
     const l = this.lights.find((x) => x.life <= 0) || this.lights.reduce((a, b) => (a.life < b.life ? a : b));
     l.light.position.copy(pos);
-    l.light.color.set(color);
+    // (realistic: a blow lights the place a moment, it doesn't floodlight it; the old houses' flashes ran up to 140
+    // and painted everything their colour. Softer, capped, a little toward plain firelight-white)
+    l.light.color.set(color).lerp(tmpC.set('#fff1dc'), 0.3);
     l.light.distance = distance;
     l.life = life;
     l.maxLife = life;
-    l.peak = intensity;
+    l.peak = Math.min(70, intensity * 0.6);
+  }
+
+  hit(x: number, y: number, z: number, r: number, power: number, el: string) {
+    PARTICLE_FLOOR.hit?.(x, y, z, r, power, el);
   }
 
   decal(pos: THREE.Vector3, size: number, life = 2.2) {
