@@ -448,12 +448,19 @@ export function fxAt(s: Sim, kind: FxKind | undefined, x: number, y: number, z: 
       break;
     case 'fire':
       s.vfx('fireColumn', g, 1.2 + r * 0.2, color);
-      s.vfx('embers', P(x, y + 0.5, z), 24, color, r * 0.6, 3.5, 0.09);
+      // a wide fire catches in a couple more places inside it
+      if (r > 2.2)
+        for (let k = 0; k < 2; k++) {
+          const a2 = Math.random() * Math.PI * 2, d = r * (0.35 + Math.random() * 0.5), fx2 = x + Math.cos(a2) * d, fz2 = z + Math.sin(a2) * d;
+          s.vfx('fireColumn', P(fx2, gh(fx2, fz2), fz2), 0.8 + Math.random() * 0.6, color);
+        }
+      s.vfx('embers', P(x, y + 0.5, z), 10, '#ff9a40', r * 0.6, 3.5, 0.05);
       s.vfx('flash', p, '#ff8a3a', 4, 0.25, 9);
       break;
     case 'poison':
-      s.vfx('dustPuff', g, 16, r * 0.7, 1.6, 1.1, '#3f6f2a');
-      s.vfx('embers', P(x, y + 0.4, z), 14, color, r * 0.6, 1.2, 0.08);
+      // (realistic: a murky low mist, sickly yellow-green and darker in its folds; no glowing motes)
+      s.vfx('dustPuff', g, 12, r * 0.7, 1.2, 1.2, '#4f6a2c');
+      s.vfx('dustPuff', g, 6, r * 0.5, 0.8, 1.0, '#6f7a3a');
       break;
     case 'sound':
       for (let k = 0; k < 3; k++) s.later(k * 0.08, () => s.vfx('ring', P(x, y + 1.1, z), r * (0.5 + k * 0.25), color, 0.4, 0.06, 0));
@@ -484,8 +491,8 @@ export function fxAt(s: Sim, kind: FxKind | undefined, x: number, y: number, z: 
       s.vfx('dustPuff', g, 10, r * 0.5, 3, 0.6);
       break;
     case 'lightning':
-      s.vfx('tracer', P(x + (Math.random() - 0.5), y + 14, z + (Math.random() - 0.5)), P(x, y + 0.2, z), '#e9f1ff');
-      s.vfx('tracer', P(x, y + 9, z), P(x, y + 0.2, z), color);
+      // (realistic: a jagged forked stroke from the sky, not two straight sticks)
+      s.vfx('bolt', P(x + (Math.random() - 0.5) * 3, y + 16, z + (Math.random() - 0.5) * 3), P(x, y + 0.1, z), '#d9e6ff', 0.09, 0.28, 4);
       s.vfx('flash', P(x, y + 2, z), '#cfe0ff', 8, 0.25, 14);
       s.vfx('sparkBurst', g, 22, '#e6f0ff', 8, 0.07);
       s.vfx('ring', g, r, color, 0.3, 0.1, 0.3);
@@ -495,8 +502,10 @@ export function fxAt(s: Sim, kind: FxKind | undefined, x: number, y: number, z: 
       s.vfx('sparkBurst', P(x, y + 1, z), 14, '#b3121f', 5, 0.08);
       break;
     case 'ice':
-      s.vfx('sparkBurst', P(x, y + 0.8, z), 18, '#cfefff', 4, 0.08);
-      s.vfx('ring', g, r, '#bfe9ff', 0.6, 0.12, 0.35);
+      // (realistic: frost glitter and a cold mist rolling low off it)
+      s.vfx('sparkBurst', P(x, y + 0.8, z), 8, '#e6f6ff', 3, 0.05);
+      s.vfx('dustPuff', g, 10, r * 0.6, 1.1, 1.0, '#dde8f0');
+      s.vfx('ring', g, r, '#bfe9ff', 0.6, 0.1, 0.15);
       break;
     case 'wood':
       s.vfx('rocks', g, 10, 5, 0.1);
@@ -798,7 +807,7 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
         hit.add(best.id);
         const src = from, dst = best;
         s.later(k * 0.09, () => {
-          s.vfx('tracer', P(src.pos[0], src.pos[1] + 1.3, src.pos[2]), P(dst.pos[0], dst.pos[1] + 1.2, dst.pos[2]), '#dbeafe');
+          s.vfx('bolt', P(src.pos[0], src.pos[1] + 1.3, src.pos[2]), P(dst.pos[0], dst.pos[1] + 1.2, dst.pos[2]), '#dbeafe', 0.05, 0.22, 1);
           s.vfx('sparkBurst', P(dst.pos[0], dst.pos[1] + 1.2, dst.pos[2]), 10, '#e0ecff', 5, 0.06);
           strike(s, f, dst, { dmg: a.dmg * (kitOf(dst).marks > 0 ? 1.5 : 1), o: a.o });
         });

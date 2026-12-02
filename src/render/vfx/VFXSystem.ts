@@ -1,5 +1,7 @@
 import { MonkFX } from './MonkFX';
-import { KitFX } from './KitFX';
+import { KitFX, lookOf } from './KitFX';
+import { Bolts } from './bolts';
+import { Flames } from './flames';
 import { ShowFX } from './ShowFX';
 import { EmperorFX } from './EmperorFX';
 import * as THREE from 'three';
@@ -876,6 +878,15 @@ export class VFXSystem {
     m.visible = false;
     return { m, life: 0 };
   });
+  bolts = new Bolts();
+  flames = new Flames();
+  /** lightning from `from` to `to` (vfx/bolts.ts): jagged, forked, struck in flickers */
+  bolt(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation = '#cfe0ff', width = 0.07, life = 0.26, branches = 3) {
+    this.bolts.strike(from, to, color, width, life, branches);
+    // the channel lights everything round it for a blink, and the air cracks where it lands
+    this.flash(tmpV3.copy(to).setY(to.y + 1.5), '#dfe8ff', 22, 0.12, 14);
+    HAZE.sphere(to, 1.4, 0.25, 0.9);
+  }
   tracer(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation = '#fff3c4') {
     const t = this.tracers.find((x) => x.life <= 0) ?? this.tracers[0];
     const len = from.distanceTo(to);
@@ -889,7 +900,7 @@ export class VFXSystem {
   constructor() {
     this.root.name = 'VFXSystem';
     for (let i = 0; i < 120; i++) {
-      const m = new THREE.Mesh(this.iceGeo, new THREE.MeshStandardMaterial({ color: '#e6f8ff', emissive: '#6cc8ff', emissiveIntensity: 0.6, roughness: 0.05, metalness: 0.05, transparent: true, opacity: 0.9, flatShading: true }));
+      const m = new THREE.Mesh(this.iceGeo, new THREE.MeshStandardMaterial({ color: '#d4e8f2', emissive: '#5aa9d6', emissiveIntensity: 0.16, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.84, flatShading: true }) /* (clear ice catching the sky, not a lamp) */);
       m.visible = false;
       m.renderOrder = 6;
       this.root.add(m);
@@ -897,12 +908,16 @@ export class VFXSystem {
     }
     const icicleGeo = new THREE.ConeGeometry(0.22, 1.8, 6, 1).rotateX(Math.PI);
     for (let i = 0; i < 16; i++) {
-      const m = new THREE.Mesh(icicleGeo, new THREE.MeshStandardMaterial({ color: '#eefaff', emissive: '#7fd0ff', emissiveIntensity: 0.7, roughness: 0.04, transparent: true, opacity: 0.92, flatShading: true }));
+      const m = new THREE.Mesh(icicleGeo, new THREE.MeshStandardMaterial({ color: '#dceef6', emissive: '#5aa9d6', emissiveIntensity: 0.18, roughness: 0.05, metalness: 0.15, transparent: true, opacity: 0.86, flatShading: true }));
       m.visible = false;
       this.root.add(m);
       this.icicles.push({ m, t: 0, dur: 0.4, from: new THREE.Vector3(), to: new THREE.Vector3(), r: 1, active: false });
     }
     this.root.add(this.kit.root);
+    this.root.add(this.bolts.mesh);
+    this.root.add(this.flames.mesh);
+    // a burning flame trails smoke: dark, soft, rising
+    this.flames.smoke = (x, y, z, h) => this.dustPuff(tmpV3.set(x, y, z), 1, 0.15 * h, 0.5, 0.35 + h * 0.25, '#2f2b28');
     this.show = new ShowFX(this);
     this.root.add(this.show.root);
     for (const t of this.tracers) this.root.add(t.m);
@@ -1231,10 +1246,17 @@ export class VFXSystem {
   /** Upward eruption of fire at a point (used along fissures and around the ultimate crater) */
   fireColumn(posIn: THREE.Vector3, height = 1.6, color: THREE.ColorRepresentation = '#ff5a1a') {
     const pos = posIn.clone();
-    for (let i = 0; i < 14; i++) {
-      tmpV.set((Math.random() - 0.5) * 1.2, height * (3 + Math.random() * 4), (Math.random() - 0.5) * 1.2);
-      tmpV2.set(pos.x + (Math.random() - 0.5) * 0.4, pos.y + 0.1, pos.z + (Math.random() - 0.5) * 0.4);
-      this.sparks.emit(tmpV2, tmpV, Math.random() < 0.3 ? '#fff1c9' : color, 0.12 + Math.random() * 0.12, 0.35 + Math.random() * 0.25, { drag: 2.5, gravity: 6 });
+    // (realistic: it burns, a few licking flames that flare and die down with smoke over them, a handful of sparks
+    // thrown up; it used to be a fountain of orange dots)
+    const nF = 2 + Math.round(Math.min(3, height));
+    for (let i = 0; i < nF; i++) {
+      const a = Math.random() * 6.28, d = i === 0 ? 0 : 0.25 + Math.random() * 0.35;
+      this.flames.burn(tmpV2.set(pos.x + Math.cos(a) * d, pos.y, pos.z + Math.sin(a) * d), height * (i === 0 ? 0.95 : 0.5 + Math.random() * 0.35), 0.75 + Math.random() * 0.5);
+    }
+    for (let i = 0; i < 6; i++) {
+      tmpV.set((Math.random() - 0.5) * 1.2, height * (2 + Math.random() * 3), (Math.random() - 0.5) * 1.2);
+      tmpV2.set(pos.x + (Math.random() - 0.5) * 0.4, pos.y + 0.3, pos.z + (Math.random() - 0.5) * 0.4);
+      this.sparks.emit(tmpV2, tmpV, Math.random() < 0.4 ? '#ffe1a0' : '#ff8a2a', 0.05, 0.5 + Math.random() * 0.4, { drag: 2.5, gravity: 3 });
     }
     this.dustPuff(pos, 3, 0.3, 1.5, 0.6, '#5a4a40');
     this.flash(new THREE.Vector3(pos.x, pos.y + 0.8, pos.z), color, 10, 0.2, 5);
@@ -1698,6 +1720,7 @@ export class VFXSystem {
   }
   kitBeam(from: THREE.Vector3, to: THREE.Vector3, w: number, color: THREE.ColorRepresentation, life?: number, house?: string) {
     this.kit.beam(from, to, w, color, life, house);
+    if (lookOf(house).beam === 'lightning') this.bolt(from, to, '#d6e4ff', Math.max(0.05, w * 0.06), 0.24, 2);
     HAZE.tube(from, to, Math.max(0.5, w * 0.8), Math.max(0.25, (life ?? 0.3) * 1.2), 1);
     const L = from.distanceTo(to), n = Math.min(16, Math.round(3 + L * 0.8));
     tmpV.copy(to).sub(from).normalize();
@@ -1706,7 +1729,7 @@ export class VFXSystem {
     // one after another outward, are what shows it from behind
     for (let k = 0; k < 3; k++) {
       const at = from.clone().lerp(to, 0.22 + k * 0.3);
-      this.later(k * 0.04, () => this.ring(at, Math.max(0.7, w * 0.6) * (1 + k * 0.15), color, 0.34, 0.24, 0.22, dir));
+      this.later(k * 0.04, () => this.ring(at, Math.max(0.7, w * 0.6) * (1 + k * 0.15), color, 0.3, 0.09, 0, dir)); // (thin crests; the air does the rest)
     }
     for (let k = 0; k < n; k++) {
       tmpV2.copy(from).lerp(to, Math.random());
@@ -1787,6 +1810,9 @@ export class VFXSystem {
   update(dt: number) {
     this.time += dt;
     this.kit.update(dt);
+    this.bolts.cam.copy(this.kit.cam);
+    this.bolts.update(dt);
+    this.flames.update(dt);
     this.show.update(dt, this.time);
     for (const t of this.tracers)
       if (t.life > 0) {

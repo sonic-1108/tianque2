@@ -107,8 +107,13 @@ export function fromVfx(n: string, a: any[]): Impact | null {
       return p && q ? { k: 'line', x: p[0], y: p[1], z: p[2], x2: q[0], z2: q[2], r: 0.45, power: 0.35, el: 'blade', color: a[2], src: n, air: true } : null;
     }
     case 'chain': {
+      // (the shadow house's hook and chain, not lightning)
       const q = P(a[1]);
-      return q ? { k: 'point', x: q[0], y: q[1], z: q[2], r: 1, power: 0.6, el: 'thunder', src: n, air: !nearGround(q, 2.2) } : null;
+      return q ? { k: 'point', x: q[0], y: q[1], z: q[2], r: 0.6, power: 0.3, el: 'blunt', src: n, air: true } : null;
+    }
+    case 'bolt': {
+      const q = P(a[1]);
+      return q ? { k: 'point', x: q[0], y: q[1], z: q[2], r: 1.3, power: 0.75, el: 'thunder', src: n, air: !nearGround(q, 1.2) } : null;
     }
     case 'kitArc': {
       if (!p) return null;
