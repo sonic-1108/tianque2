@@ -139,7 +139,9 @@ export function EnvFx({ sim }: { sim: Sim }) {
       // a body struck hard: a fine mist of blood off the wound (blades, claws, a berserker's blows), quickly gone
       if (im.src === 'hit' && P >= 0.45 && (el === 'blade' || el === 'blood' || el === 'blunt')) {
         const hy = im.y + 1.15;
-        for (let k = 0; k < 4; k++) S.puffs.add(im.x + rnd(-0.2, 0.2), hy + rnd(-0.2, 0.2), im.z + rnd(-0.2, 0.2), { size: 0.25, grow: 0.9, life: 0.55, alpha: 0.55, color: '#6a0c0a', vel: [rnd(-1.5, 1.5), rnd(-0.2, 1), rnd(-1.5, 1.5)], drag: 4, rise: -1.5 });
+        // (fine: a faint haze and a few drops that fall; big soft puffs read as red balls hanging in the air)
+        for (let k = 0; k < 3; k++) S.puffs.add(im.x + rnd(-0.15, 0.15), hy + rnd(-0.15, 0.15), im.z + rnd(-0.15, 0.15), { size: 0.1, grow: 0.3, life: 0.35, alpha: 0.28, color: '#5a0808', vel: [rnd(-1.2, 1.2), rnd(-0.2, 0.8), rnd(-1.2, 1.2)], drag: 5, rise: -1 });
+        toss('drop', im.x, hy - 0.4, im.z, 5, '#4f0606', 2.6, 0.022, undefined, 1.2);
         if (onGround && Math.random() < 0.5) mark('blood', im.x + rnd(-0.6, 0.6), im.z + rnd(-0.6, 0.6), 0.9, 0.9, Math.random() * 6.28, 25, '#4a0806', 0.7);
       }
       if (!onGround && el !== 'thunder') return;
