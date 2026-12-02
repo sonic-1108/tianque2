@@ -709,12 +709,15 @@ function makeVortex() {
       varying vec2 vUv; uniform float uTime; uniform float uOpacity; uniform vec3 uColor;
       ${NOISE_GLSL}
       void main(){
-        float flow = fbm(vec2(vUv.x * 10.0 - uTime * 7.0, vUv.y * 2.5 + uTime * 0.6));
-        float streak = smoothstep(0.45, 0.85, flow);
+        // (燕云-like: the spin shows as thin blade paths whipping round and a little dust in the wind, not a red
+        // smear; the air round it bends (haze rings while it turns))
+        float flow = fbm(vec2(vUv.x * 10.0 - uTime * 9.0, vUv.y * 2.5 + uTime * 0.6));
+        float streak = smoothstep(0.66, 0.74, flow) * (1.0 - smoothstep(0.74, 0.86, flow));
+        float dust = smoothstep(0.5, 0.9, fbm(vec2(vUv.x * 5.0 - uTime * 5.0, vUv.y * 1.5))) * 0.18;
         float vfade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.7, 1.0, vUv.y));
-        float a = streak * vfade * uOpacity;
+        float a = max(streak * 0.9, dust) * vfade * uOpacity;
         if (a < 0.004) discard;
-        vec3 col = mix(uColor, vec3(1.0, 0.85, 0.6), streak * 0.6);
+        vec3 col = mix(mix(uColor, vec3(0.85, 0.82, 0.78), 0.65), vec3(1.0, 0.96, 0.9), streak * 0.7);
         gl_FragColor = vec4(col, a);
       }`,
   });
@@ -744,9 +747,10 @@ function makePillar() {
       varying vec2 vUv; uniform float uTime; uniform float uOpacity; uniform vec3 uColor;
       ${NOISE_GLSL}
       void main(){
+        // (pressed down: a rising heat of blood-qi, streaky and faint, not a red tube of light)
         float n = fbm(vec2(vUv.x * 8.0, vUv.y * 3.0 - uTime * 4.0));
-        float vfade = pow(max(1.0 - vUv.y, 0.0), 1.6) * smoothstep(0.0, 0.05, vUv.y);
-        float a = (0.35 + 0.65 * n) * vfade * uOpacity;
+        float vfade = pow(max(1.0 - vUv.y, 0.0), 2.2) * smoothstep(0.0, 0.05, vUv.y);
+        float a = smoothstep(0.45, 0.85, n) * vfade * uOpacity * 0.45;
         if (a < 0.004) discard;
         gl_FragColor = vec4(mix(uColor, vec3(1.0, 0.9, 0.7), n * 0.4), a);
       }`,
@@ -1555,6 +1559,10 @@ export class VFXSystem {
       sl.vLife = duration;
       sl.vMax = duration;
       sl.vortex.group.visible = true;
+      for (let k = 0; k < Math.min(12, duration / 0.22); k++)
+        this.later(k * 0.22, () => {
+          if (sl.vLife > 0) HAZE.ring(tmpV2.copy(sl.vortex.group.position).setY(sl.vortex.group.position.y + 0.6), 2.6, 0.32, 0.8);
+        });
     } else {
       sl.vLife = Math.min(sl.vLife, 0.15);
     }

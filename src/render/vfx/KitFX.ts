@@ -58,7 +58,7 @@ float tqTail = smoothstep(uTail, uTail + 0.22, vV);
 // (燕云-like 刀光: what shows is the blade's own path, a thin white-hot edge at the rim, and behind it toward the
 // middle only a faint streaked blur; the rest of the fan is bent air (vfx/haze.ts), not a sheet of colour)
 float tqEdge = smoothstep(0.84, 0.975, vU) * (1.0 - smoothstep(0.988, 1.0, vU));
-float tqBlur = smoothstep(0.3, 0.96, vU) * 0.32 * tqStreak;
+float tqBlur = smoothstep(0.45, 0.96, vU) * 0.2 * tqStreak;
 gl_FragColor.a *= tqTail * max(tqEdge, tqBlur);
 gl_FragColor.rgb = mix(mix(gl_FragColor.rgb, vec3(0.86, 0.86, 0.84), 0.35), vec3(1.0, 0.98, 0.94), tqEdge * 0.7);
 float lead = smoothstep(uReveal - 0.12, uReveal, vV) * step(uReveal, 0.999);
@@ -434,7 +434,7 @@ export class KitFX {
         const rv = (it.mesh.material as any).userData.reveal;
         if (rv) rv.value = rev;
         const body = it.mesh.getObjectByName('body') as THREE.Mesh;
-        (body.material as THREE.MeshBasicMaterial).opacity = op * 0.62;
+        (body.material as THREE.MeshBasicMaterial).opacity = op * 0.4;
         const rb = (body.material as any).userData.reveal;
         if (rb) rb.value = rev;
         // the tail dissolves after it, from where the cut began
