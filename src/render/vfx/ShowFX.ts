@@ -596,11 +596,13 @@ export class ShowFX {
             if (this.swordUse >= 88) break;
             let y = 0, x = 0, z = 0, tilt = 0, scale = 1;
             if (t < gather || s.fall < 0) {
-              // circling over him, points down
-              const a = s.a + t * 2.2, r = 2.4 + (s.k % 3) * 0.6;
-              x = here.x + Math.cos(a) * r;
-              z = here.z + Math.sin(a) * r;
-              y = here.y + 4.2 + (s.k % 4) * 0.35 + Math.sin(t * 4 + s.k) * 0.1;
+              // a wheel of swords high over the field ahead, points down (it used to circle round his own head, where
+              // the camera sits: the near blades filled the screen as pale slabs)
+              const a = s.a + t * 2.2, r = 2.6 + (s.k % 3) * 0.9;
+              const cx = here.x + (L.at.x - here.x) * 0.85, cz = here.z + (L.at.z - here.z) * 0.85;
+              x = cx + Math.cos(a) * r;
+              z = cz + Math.sin(a) * r;
+              y = Math.max(here.y, L.at.y) + 7.5 + (s.k % 4) * 0.45 + Math.sin(t * 4 + s.k) * 0.1;
               scale = Math.min(1, t / 0.3);
               if (t >= gather + (s.k / D.sw.length) * (L.dur - gather - 0.3) && t < L.dur) {
                 s.fall = 0;
