@@ -9,9 +9,9 @@ export const MOVES2: MoveSpec[] = [];
 const M = (m: MoveSpec) => (MOVES2.push(m), defineMove(m));
 
 // ------------------------------------------------------------------ the new houses' colours (yours, theirs)
-houseColor('kuangren', '#ff4a1c', '#3fa9ff');
-houseColor('anqi', '#2dd4bf', '#a78bfa');
-houseColor('fanyin', '#f6c453', '#93c5fd');
+houseColor('kuangren', '#ff4a1c', '#ff6a2c');
+houseColor('anqi', '#2dd4bf', '#5eead4');
+houseColor('fanyin', '#f6c453', '#fcd34d');
 houseColor('yingren', '#22d3ee', '#c084fc');
 houseColor('tianzi', '#ffd36a', '#ffd36a');
 houseColor('jiaoyi', '#9be37a', '#9be37a');

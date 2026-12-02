@@ -46,11 +46,13 @@ const gh = groundHeight;
 const P = (x: number, y: number, z: number): [number, number, number] => [x, y, z];
 let KEY = 0; // ties a zone to its effect in the renderer (dragon, guards, cage)
 
-/** the old game's side colours, per house: warm for the player, cold for the bandits */
+/** each house's colour, for the player and for the bandits who fight its way. (The old game gave the bandits cold
+ * side colours: a bandit's fire burned blue and his slams left frost. Realistic now: fire is fire whoever lights it;
+ * only the shadow house keeps a darker purple for its foes) */
 const SIDE: Record<string, [string, string]> = {
-  kuangren: ['#ff4a1c', '#3fa9ff'],
-  anqi: ['#2dd4bf', '#a78bfa'],
-  fanyin: ['#f6c453', '#93c5fd'],
+  kuangren: ['#ff4a1c', '#ff6a2c'],
+  anqi: ['#2dd4bf', '#5eead4'],
+  fanyin: ['#f6c453', '#fcd34d'],
   yingren: ['#22d3ee', '#c084fc'],
   tianzi: ['#ffd36a', '#ffd36a'],
   jiaoyi: ['#9be37a', '#9be37a'],
