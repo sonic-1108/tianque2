@@ -375,3 +375,24 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   bodies out of view beyond 12 m and only bodies within 36 m cast shadows (giants always). Headless village view went
   from 2.7M to about 1.5M triangles a frame. Den fires are live flames (`render/Fire.tsx`, instanced), festival lanterns
   hang from ropes and posts (Festive.tsx), the key help and the quest box stack in `.hud-tr`.
+- 打击和场景 (owner: effects were poor and fights touched nothing; realistic 武侠, deep). Every blow that reaches the
+  ground becomes an `Impact` (`src/game/impacts.ts`: point / ring / arc / line, power, element `El`) read from the sim's
+  own effect calls (`Sim.vfx` runs `fromVfx`: groundSlam, rocks, fireColumn, ice*, stoneSpikes, kitArc / kitBeam /
+  kitSigil with the house's element `HOUSE_EL`, ground rings, palm, charge, tracer, chain, ultimateImpact) and events
+  (`Sim.emit`: hit, land, dodge, kill) and the melee swing itself; `Sim.impact` queues it in `sim.envq` and breaks what
+  it reaches. Renderer `render/env/`: `EnvFx.tsx` (by `surface.ts` ground type: grass, dirt, stone, snow, water, ice,
+  wood, mud): decals (`decals.ts`, one draw, painted atlas: crack, scorch that smoulders, frost that glints, stain,
+  gouge, crater, footprint, blood; laid over the ground's shape), puffs and bits (`particles.ts`: billows of dust /
+  smoke / mist / steam; clods, chips, snow, drops, ice, splinters, jar shards, planks, staves, leaves, grass, embers that
+  bounce and lie), grass bent by the shock and marked scorched / frosted / poisoned / torn and trees shuddering
+  (`envU.ts` uniforms read by Flora.tsx), leaves (or snow) shaken off trees near a heavy blow, splashes on water (WATER_FX),
+  fire and thunder lighting the place (VFXSystem lights), thunder at night flashing the sky (`weather.flash`), mist rings
+  in rain, zones' marks and smoke, footprints in snow and mud, a fine blood mist on hard hits.
+  可打碎: `src/game/breakables.ts` (273 jars, crates, barrels, baskets at dens, market, tavern, smithy, inns; seeded),
+  solid (`pushOutOfBreakables`), broken by impacts and shots (`shotBreaks`), loot (coins, 铁料, 血参; den ones better),
+  back after 3 to 5 min when you're 55 m off; drawn by `render/Breakables.tsx`, pieces by EnvFx (`sim.breakq`).
+  Effects (realistic): sparks are streaks along their flight (`StreakPool`), dust a rolling billow, every particle and
+  rock lands on the real ground (`PARTICLE_FLOOR`; they used to start and bounce at the world's y = 0); kit sweeps are
+  streaked, curved, white-rimmed and dissolve from the tail; beams flow and taper; the weapon trail is streaked.
+  Tests: scratch env/envtest.cjs (every element on grass, village, snow; a jar blocks, breaks, comes back; a crate needs
+  two blows), env/look.cjs (software render of the marks).

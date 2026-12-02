@@ -1,6 +1,7 @@
 // The page: the start screen until a path is chosen, then the 3D view with the HUD over it.
 import { finish as finishEvent, startEvent } from './game/events';
 import { pickBless, startLunhui } from './game/lunhui';
+import { BREAKABLES } from './game/breakables';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -24,7 +25,7 @@ import { account, checkSession } from './net/account';
 import { world } from './net/world';
 import { coop } from './net/coop';
 (globalThis as any).__T2_NET = { world, account, coop }; // headless tests read the network state
-(globalThis as any).__T2_PLAY = { startEvent, finishEvent, startLunhui, pickBless }; // headless tests start a 奇遇 or a 秘境 run
+(globalThis as any).__T2_PLAY = { startEvent, finishEvent, startLunhui, pickBless, BREAKABLES }; // headless tests start a 奇遇 or a 秘境 run
 
 declare const __BUILD_TIME__: string;
 

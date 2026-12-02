@@ -8,7 +8,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import type { Sim, SimEvent, VCmd } from '../game/sim';
 import { PLAYER, ULT_CHARGE } from '../game/sim';
 import { BAR_R } from '../game/progress';
-import { VFXSystem } from './vfx/VFXSystem';
+import { PARTICLE_FLOOR, VFXSystem } from './vfx/VFXSystem';
 import { sfx } from '../audio/audio';
 import { swordSockets } from './Rig';
 import { forgedColor, weaponMotes } from './forgedLook';
@@ -61,6 +61,9 @@ function buildWatch() {
   return g;
 }
 
+/** the effect system, for the world's own reactions (render/env/EnvFx.tsx borrows its lights and sparks) */
+export const JUICE_VFX: { v: VFXSystem | null } = { v: null };
+
 export function Juice({ sim }: { sim: Sim }) {
   const vfx = useMemo(() => new VFXSystem(), []);
   const size = useThree((s) => s.size);
@@ -93,7 +96,8 @@ export function Juice({ sim }: { sim: Sim }) {
   const watches = useMemo(() => Array.from({ length: 8 }, buildWatch), []);
   const glyphsSent = useRef(new Set<number>());
   useEffect(() => vfx.setViewportHeight(size.height), [vfx, size.height]);
-  useEffect(() => void ((globalThis as any).__T2_VFX = vfx), [vfx]); // for the effect tests
+  useEffect(() => void ((globalThis as any).__T2_VFX = JUICE_VFX.v = vfx), [vfx]); // for the effect tests (and EnvFx)
+  useEffect(() => void (PARTICLE_FLOOR.at = (x, z) => sim.floorAt(x, z)), [sim]); // particles land on the real ground
   // the quest beacon: a tall golden pillar of light over wherever the story wants you
   const beacon = useMemo(() => {
     const m = new THREE.Mesh(

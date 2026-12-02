@@ -10,6 +10,7 @@
 // run across the field and parting round your feet; wildflowers by season in the meadows; shrubs under the trees.
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { ENV_U, GRASS_ENV_F, GRASS_ENV_V, N_IMP, N_MARK, TREE_ENV_V } from './env/envU';
 import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import { CT_PAD, nearCourt } from '../game/court';
@@ -517,7 +518,7 @@ function patchTree(m: THREE.Material, opt: { lod: 'near' | 'far' | 'all'; leaf: 
   const auto = new THREE.Color(def?.autumn ?? '#000000');
   const autumnOn = def?.autumn ? 1 : 0;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, FLORA_U, { uSeason: SEASON_U.uSeason });
+    Object.assign(sh.uniforms, FLORA_U, ENV_U, { uSeason: SEASON_U.uSeason });
     sh.uniforms.uAutumn = { value: auto };
     sh.uniforms.uAutumnOn = { value: autumnOn };
     sh.uniforms.uDecid = { value: def?.decid ?? 0 };
@@ -538,6 +539,7 @@ function patchTree(m: THREE.Material, opt: { lod: 'near' | 'far' | 'all'; leaf: 
 attribute float aRnd;
 attribute float aWind;
 uniform float uTime, uWindK, uNearR, uFarR;
+uniform vec4 uImp[${N_IMP}];
 varying float vRnd;
 varying float vFade;`,
       )
@@ -553,6 +555,7 @@ float tqSw = (sin(uTime * 0.85 + tqPh) * 0.6 + sin(uTime * 1.9 + tqPh * 1.7) * 0
 transformed.x += tqSw * 0.32 * aWind * aWind;
 transformed.z += tqSw * 0.12 * aWind * aWind * cos(tqPh);
 ${opt.leaf ? 'transformed += normal * sin(uTime * 5.3 + aRnd * 40.0 + tqPh) * 0.045 * aWind * uWindK;' : ''}
+${TREE_ENV_V}
 ${lodV}`,
       );
     const lodF =
@@ -775,12 +778,12 @@ export const GRASS: { mat: THREE.MeshStandardMaterial | null } = { mat: null };
 export function grassMat(r0: number, r1: number, fadeIn: number) {
   const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1, vertexColors: false });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, FLORA_U, GRASS_U, { uSeason: SEASON_U.uSeason, uSnowCover: SEASON_U.uSnowCover });
+    Object.assign(sh.uniforms, FLORA_U, GRASS_U, ENV_U, { uSeason: SEASON_U.uSeason, uSnowCover: SEASON_U.uSnowCover });
     sh.uniforms.uR0 = { value: r0 };
     sh.uniforms.uR1 = { value: r1 };
     sh.uniforms.uFadeIn = { value: fadeIn };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime, uWindK, uSnowCover, uR0, uR1, uFadeIn;\nuniform vec3 uPlayer;\nuniform vec2 uWindDir;\nvarying float vH;')
+      .replace('#include <common>', `#include <common>\nuniform float uTime, uWindK, uSnowCover, uR0, uR1, uFadeIn;\nuniform vec3 uPlayer;\nuniform vec2 uWindDir;\nvarying float vH;\nuniform vec4 uImp[${N_IMP}];\nuniform vec4 uMark[${N_MARK}];\nuniform float uMarkK[${N_MARK}];\nvarying vec3 vEnv;`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -808,12 +811,14 @@ if (tqPd < 1.0 && abs(tqW.y - uPlayer.y) < 1.5) {
   tqOff += normalize(tqP + 1e-4) * tqPk * 0.38;
   tqW.y -= tqPk * 0.18;
 }
+// blows: the shock bends it away, marks scorch, frost, poison or flatten it (render/env/envU.ts)
+${GRASS_ENV_V}
 tqW.xz += tqOff;
 vec4 mvPosition = viewMatrix * modelMatrix * tqW;
 gl_Position = projectionMatrix * mvPosition;`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uSeason;\nuniform float uSnowCover;\nvarying float vH;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uSeason;\nuniform float uSnowCover;\nvarying float vH;\nvarying vec3 vEnv;')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);\nvec3 nonPerturbedNormal = normal;')
       .replace(
         '#include <color_fragment>',
@@ -824,7 +829,8 @@ float tqL = dot(tqBase, vec3(0.3, 0.5, 0.2));
 vec3 tqC = tqBase * (uSeason.x * vec3(1.0, 1.1, 0.82) + uSeason.y * vec3(0.92, 1.0, 0.85));
 tqC += uSeason.z * mix(tqBase, vec3(0.8, 0.62, 0.25) * tqL * 2.5, 0.7 * smoothstep(0.2, 0.8, vH + 0.3));
 tqC += uSeason.w * mix(tqBase, vec3(0.52, 0.46, 0.33) * tqL * 2.3, 0.8);
-diffuseColor.rgb = mix(tqC, vec3(0.9, 0.93, 0.97), uSnowCover * 0.75 * smoothstep(0.3, 0.9, vH));`,
+diffuseColor.rgb = mix(tqC, vec3(0.9, 0.93, 0.97), uSnowCover * 0.75 * smoothstep(0.3, 0.9, vH));
+${GRASS_ENV_F}`,
       );
   };
   mat.customProgramCacheKey = () => 'tqGrassBlades';

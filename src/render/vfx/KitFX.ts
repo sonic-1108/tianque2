@@ -33,18 +33,61 @@ const addMat = (map?: THREE.Texture, vc = false) =>
  * (light added onto a bright ground all but vanishes) */
 const bodyMat = (map?: THREE.Texture, vc = false) =>
   new THREE.MeshBasicMaterial({ map, vertexColors: vc, transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide, fog: false, toneMapped: false });
-/** a sweep that draws itself across from one edge (aV, 0..1 along the arc), its leading edge white-hot */
+/** a sweep that draws itself across from one edge (aV, 0..1 along the arc), its leading edge white-hot; (realistic
+ * 刀光, owner) streaked along the cut like motion through air, a hair-bright rim at the blade's reach (aU, 0..1 out from
+ * the centre), and its tail dissolving from where it began while the head still runs */
 function revealing(m: THREE.MeshBasicMaterial, lead: number) {
-  const u = { uReveal: { value: 1 } };
+  const u = { uReveal: { value: 1 }, uTail: { value: 0 }, uSeed: { value: 0 } };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uReveal = u.uReveal;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aV;\nvarying float vV;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvV = aV;');
+    sh.uniforms.uTail = u.uTail;
+    sh.uniforms.uSeed = u.uSeed;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aV;\nattribute float aU;\nvarying float vV;\nvarying float vU;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvV = aV;\nvU = aU;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uReveal;\nvarying float vV;')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vV > uReveal) discard;')
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\nfloat lead = smoothstep(uReveal - 0.18, uReveal, vV) * step(uReveal, 0.999);\ngl_FragColor.rgb += lead * ${lead.toFixed(2)};`);
+      .replace('#include <common>', '#include <common>\nuniform float uReveal, uTail, uSeed;\nvarying float vV;\nvarying float vU;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vV > uReveal || vV < uTail) discard;')
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+float tqS = 0.5 + 0.5 * sin(vU * 57.0 + uSeed * 9.0 + vV * 5.0);
+tqS *= 0.55 + 0.45 * sin(vU * 23.0 - vV * 11.0 + uSeed * 3.0);
+float tqStreak = mix(0.45, 1.25, tqS);
+float tqTail = smoothstep(uTail, uTail + 0.22, vV);
+float tqRim = smoothstep(0.9, 0.985, vU) * (1.0 - smoothstep(0.985, 1.0, vU));
+gl_FragColor.a *= tqTail * mix(1.0, tqStreak, 0.75);
+gl_FragColor.rgb *= mix(1.0, tqStreak, 0.6);
+gl_FragColor.rgb += vec3(1.0, 0.98, 0.94) * tqRim * ${(lead * 0.55).toFixed(2)} * tqTail;
+float lead = smoothstep(uReveal - 0.18, uReveal, vV) * step(uReveal, 0.999);
+gl_FragColor.rgb += lead * ${lead.toFixed(2)};`,
+      );
   };
   (m as any).userData.reveal = u.uReveal;
+  (m as any).userData.tail = u.uTail;
+  (m as any).userData.seed = u.uSeed;
+  return m;
+}
+
+/** (realistic, owner) a beam's force runs along it: streaks flowing from the start to the end, tapered at both ends */
+const FLOW_T = { value: 0 };
+function flowing<M extends THREE.MeshBasicMaterial>(m: M): M {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFlowT = FLOW_T;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vTqUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTqUv = uv;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFlowT;\nvarying vec2 vTqUv;')
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+float tqEnds = smoothstep(0.0, 0.14, vTqUv.y) * smoothstep(1.0, 0.82, vTqUv.y);
+float tqFlow = 0.55 + 0.45 * sin(vTqUv.y * 46.0 + uFlowT * 34.0 + sin(vTqUv.x * 9.0) * 1.5);
+tqFlow *= 0.7 + 0.3 * sin(vTqUv.y * 13.0 + uFlowT * 17.0);
+gl_FragColor.a *= tqEnds * mix(0.5, 1.15, tqFlow);
+gl_FragColor.rgb *= mix(0.75, 1.3, tqFlow);`,
+      );
+  };
+  m.customProgramCacheKey = () => 'tqFlowStrip';
   return m;
 }
 
@@ -90,17 +133,21 @@ export const lookOf = (house?: string): HouseLook => HOUSE_LOOK[house ?? ''] ?? 
 
 /** a flat crescent fan, bright toward the rim (sharp: how thin that bright band is), the leading edge brightest */
 function fanGeometry(r: number, spread: number, sharp = 2.2, inner = 0.25, even = false) {
-  const seg = 32, rings = 6;
-  const pos: number[] = [], colr: number[] = [], idx: number[] = [], along: number[] = [];
+  const seg = 40, rings = 8;
+  const pos: number[] = [], colr: number[] = [], idx: number[] = [], along: number[] = [], out: number[] = [];
   for (let i = 0; i <= rings; i++) {
     const u = i / rings, rr = r * (inner + (1 - inner) * u);
     for (let j = 0; j <= seg; j++) {
       const v = j / seg, a = -spread + 2 * spread * v;
-      const edge = Math.sin(Math.PI * Math.min(1, v * 1.04));
+      // thin at both ends of the cut, fullest past its middle (a blade sweeps up to speed, then leaves)
+      const edge = Math.pow(Math.sin(Math.PI * Math.min(1, v * 1.04)), 0.8) * (0.55 + 0.45 * v);
       const b = Math.pow(u, sharp) * (even ? 1 : 0.35 + 0.65 * v) * edge;
-      pos.push(Math.sin(a) * rr, 0, -Math.cos(a) * rr);
+      // a cut isn't flat: its path dips through the middle of the swing and rises at the ends
+      const dip = even ? 0 : -Math.sin(Math.PI * v) * rr * 0.08;
+      pos.push(Math.sin(a) * rr, dip, -Math.cos(a) * rr);
       colr.push(1, 1, 1, b);
       along.push(v);
+      out.push(u);
     }
   }
   for (let i = 0; i < rings; i++)
@@ -112,6 +159,7 @@ function fanGeometry(r: number, spread: number, sharp = 2.2, inner = 0.25, even 
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 4));
   g.setAttribute('aV', new THREE.Float32BufferAttribute(along, 1));
+  g.setAttribute('aU', new THREE.Float32BufferAttribute(out, 1));
   g.setIndex(idx);
   return g;
 }
@@ -147,12 +195,12 @@ export class KitFX {
     }
     for (let k = 0; k < 28; k++) {
       const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5);
-      const m = new THREE.Mesh(g, addMat(stripTex()));
+      const m = new THREE.Mesh(g, flowing(addMat(stripTex())));
       // a second, upright strip so the beam reads from the side too (the gradient runs up it)
       const up = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0, -0.5), m.material);
       m.add(up);
       // and the ordinary-blended body under both, so it shows in daylight
-      const bm = bodyMat(stripTex());
+      const bm = flowing(bodyMat(stripTex()));
       const body = new THREE.Mesh(g, bm);
       body.name = 'body';
       body.renderOrder = 5;
@@ -204,6 +252,11 @@ export class KitFX {
     const rv = (it.mesh.material as any).userData.reveal, rb = (body.material as any).userData.reveal;
     if (rv) rv.value = 0;
     if (rb) rb.value = 0;
+    const seed = Math.random() * 10;
+    for (const mm of [it.mesh.material, body.material] as any[]) {
+      if (mm.userData.tail) mm.userData.tail.value = 0;
+      if (mm.userData.seed) mm.userData.seed.value = seed;
+    }
     it.mesh.position.copy(pos);
     it.mesh.rotation.set(tilt, yaw, o.roll ?? 0, 'YXZ');
     it.base = 0.85;
@@ -356,6 +409,7 @@ export class KitFX {
     it.base = r;
   }
   update(dt: number) {
+    FLOW_T.value += dt;
     const wake = (it: Item) => {
       if (it.wait <= 0) return true;
       it.wait -= dt;
@@ -377,6 +431,9 @@ export class KitFX {
         (body.material as THREE.MeshBasicMaterial).opacity = op * 0.62;
         const rb = (body.material as any).userData.reveal;
         if (rb) rb.value = rev;
+        // the tail dissolves after it, from where the cut began
+        const tail = Math.max(0, Math.min(1, (u - 0.28) / 0.6));
+        for (const mm of [it.mesh.material, body.material] as any[]) if (mm.userData.tail) mm.userData.tail.value = tail;
         if (it.life <= 0) it.mesh.visible = false;
       }
     for (const it of this.beams)

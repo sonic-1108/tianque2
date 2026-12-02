@@ -19,6 +19,8 @@ import { readInput, takeMouse, took, heldKey } from '../input';
 import { World } from './World';
 import { Rig } from './Rig';
 import { HouseFx } from './HouseFx';
+import { EnvFx } from './env/EnvFx';
+import { Breakables } from './Breakables';
 import { Juice, juice } from './Juice';
 import { Post } from './Post';
 
@@ -279,6 +281,9 @@ export function Scene({ sim, version }: { sim: Sim; version: number }) {
       <Others sim={sim} />
       <HouseFx sim={sim} />
       <Juice sim={sim} />
+      {/* blows on the world: marks, dust, debris, grass, trees, light (render/env) */}
+      <EnvFx sim={sim} />
+      <Breakables sim={sim} />
       <Post sim={sim} />
     </>
   );

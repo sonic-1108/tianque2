@@ -41,6 +41,152 @@ const NOISE_GLSL = /* glsl */ `
 // ------------------------------------------------------------------
 // Point particles (sparks / embers use additive, dust / smoke normal)
 // ------------------------------------------------------------------
+/** where particles land (Juice points it at the sim's floor: the real ground, a room's floor); they used to bounce
+ * on the world's y = 0, under the hills and above the valleys */
+export const PARTICLE_FLOOR: { at: (x: number, z: number) => number } = { at: () => 0.02 };
+/** a billow of dust or smoke for the dust pool (it used to be a round dot) */
+let billowTex: THREE.Texture | null = null;
+function billow() {
+  if (billowTex) return billowTex;
+  const S = 64, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d')!;
+  let seed = 11;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 18; i++) {
+    const a = r() * Math.PI * 2, d = Math.pow(r(), 0.8) * S * 0.22, x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d, rad = S * (0.14 + r() * 0.16);
+    const rg = g.createRadialGradient(x, y, 0, x, y, rad);
+    const k = Math.round(170 + r() * 85);
+    rg.addColorStop(0, `rgba(${k},${k},${k},0.42)`);
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, S, S);
+  }
+  billowTex = new THREE.CanvasTexture(c);
+  return billowTex;
+}
+/** sparks as streaks along their flight (they were round dots): each a quad stretched in screen space from where it
+ * is back along its velocity, white-hot at the head and cooling to its colour; they bounce on the real ground */
+class StreakPool {
+  points: THREE.InstancedMesh;
+  private max: number;
+  private p: Float32Array;
+  private v: Float32Array;
+  private c: Float32Array;
+  private d: Float32Array; // size, alpha, heat
+  private life: Float32Array;
+  private maxLife: Float32Array;
+  private baseSize: Float32Array;
+  private drag: Float32Array;
+  private grav: Float32Array;
+  private cursor = 0;
+  active = 0;
+  private uni = { uScale: { value: 600 } };
+  constructor(max: number) {
+    this.max = max;
+    this.p = new Float32Array(max * 3);
+    this.v = new Float32Array(max * 3);
+    this.c = new Float32Array(max * 3);
+    this.d = new Float32Array(max * 3);
+    this.life = new Float32Array(max);
+    this.maxLife = new Float32Array(max);
+    this.baseSize = new Float32Array(max);
+    this.drag = new Float32Array(max);
+    this.grav = new Float32Array(max);
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    geo.setAttribute('aP', new THREE.InstancedBufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aV', new THREE.InstancedBufferAttribute(this.v, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aC', new THREE.InstancedBufferAttribute(this.c, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aD', new THREE.InstancedBufferAttribute(this.d, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.instanceCount = max;
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: this.uni,
+      vertexShader: /* glsl */ `
+        attribute vec3 aP; attribute vec3 aV; attribute vec3 aC; attribute vec3 aD;
+        varying vec3 vC; varying float vA; varying vec2 vQ; varying float vHeat;
+        void main(){
+          vC = aC; vA = aD.y; vHeat = aD.z; vQ = position.xy;
+          vec4 head = viewMatrix * vec4(aP, 1.0);
+          // the tail: where it was a moment ago (longer the faster), at least a dot's length
+          vec3 back = aP - aV * 0.035;
+          vec4 tail = viewMatrix * vec4(back, 1.0);
+          vec2 dir = head.xy - tail.xy;
+          float len = length(dir);
+          float w = aD.x * 0.5;
+          if (len < w * 2.0) { dir = len > 1e-5 ? dir / len * w * 2.0 : vec2(w * 2.0, 0.0); tail.xy = head.xy - dir; len = w * 2.0; }
+          vec2 side = normalize(vec2(-dir.y, dir.x)) * w;
+          vec4 mv = mix(tail, head, position.x);
+          mv.xy += side * position.y * mix(0.35, 1.0, position.x);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec3 vC; varying float vA; varying vec2 vQ; varying float vHeat;
+        void main(){
+          float across = 1.0 - abs(vQ.y);
+          float a = smoothstep(0.0, 0.7, across) * smoothstep(0.0, 0.35, vQ.x) * vA;
+          if (a < 0.004) discard;
+          vec3 col = mix(vC, vec3(1.0, 0.97, 0.88), clamp(vHeat * (0.4 + 0.6 * vQ.x), 0.0, 1.0));
+          gl_FragColor = vec4(col * 1.6, a);
+        }`,
+    });
+    this.points = new THREE.InstancedMesh(geo as unknown as THREE.BufferGeometry, mat, max);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 20;
+  }
+  emit(p: THREE.Vector3, v: THREE.Vector3, color: THREE.ColorRepresentation, size: number, life: number, opts: { drag?: number; gravity?: number; grow?: number } = {}) {
+    const i = this.cursor;
+    this.cursor = (this.cursor + 1) % this.max;
+    this.p.set([p.x, p.y, p.z], i * 3);
+    this.v.set([v.x, v.y, v.z], i * 3);
+    tmpC.set(color);
+    this.c.set([tmpC.r, tmpC.g, tmpC.b], i * 3);
+    this.life[i] = this.maxLife[i] = life;
+    this.baseSize[i] = size;
+    this.drag[i] = opts.drag ?? 3.0;
+    this.grav[i] = opts.gravity ?? 9.0;
+  }
+  update(dt: number) {
+    let active = 0;
+    for (let i = 0; i < this.max; i++) {
+      if (this.life[i] <= 0) {
+        this.d[i * 3 + 1] = 0;
+        continue;
+      }
+      this.life[i] -= dt;
+      const t = Math.max(0, this.life[i] / this.maxLife[i]);
+      const k = Math.exp(-this.drag[i] * dt);
+      this.v[i * 3] *= k;
+      this.v[i * 3 + 1] = this.v[i * 3 + 1] * k - this.grav[i] * dt;
+      this.v[i * 3 + 2] *= k;
+      this.p[i * 3] += this.v[i * 3] * dt;
+      this.p[i * 3 + 1] += this.v[i * 3 + 1] * dt;
+      this.p[i * 3 + 2] += this.v[i * 3 + 2] * dt;
+      const fl = PARTICLE_FLOOR.at(this.p[i * 3], this.p[i * 3 + 2]) + 0.02;
+      if (this.p[i * 3 + 1] < fl) {
+        this.p[i * 3 + 1] = fl;
+        this.v[i * 3 + 1] *= -0.35;
+        this.v[i * 3] *= 0.6;
+        this.v[i * 3 + 2] *= 0.6;
+      }
+      this.d[i * 3] = this.baseSize[i] * (0.4 + 0.6 * t);
+      this.d[i * 3 + 1] = Math.min(1, t * 1.8);
+      this.d[i * 3 + 2] = t * t;
+      active++;
+    }
+    this.active = active;
+    const geo = this.points.geometry;
+    for (const n of ['aP', 'aV', 'aD']) (geo.getAttribute(n) as THREE.BufferAttribute).needsUpdate = true;
+    (geo.getAttribute('aC') as THREE.BufferAttribute).needsUpdate = true;
+  }
+  setScale(px: number) {
+    this.uni.uScale.value = px;
+  }
+}
 class PointPool {
   points: THREE.Points;
   private max: number;
@@ -84,24 +230,36 @@ class PointPool {
       depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       vertexColors: true,
-      uniforms: { uScale: { value: 600 }, uSoft: { value: additive ? 2.2 : 1.4 } },
+      uniforms: { uScale: { value: 600 }, uSoft: { value: additive ? 2.2 : 1.4 }, uMap: { value: additive ? null : billow() } },
       vertexShader: /* glsl */ `
         attribute float aSize; attribute float aAlpha;
-        varying vec3 vColor; varying float vAlpha;
+        varying vec3 vColor; varying float vAlpha; varying float vRot;
         uniform float uScale;
         void main(){
           vColor = color; vAlpha = aAlpha;
+          vRot = fract(sin(dot(position.xz, vec2(12.9898, 78.233)) * 0.001 + float(gl_VertexID) * 1.618) * 43758.5) * 6.2832;
           vec4 mv = modelViewMatrix * vec4(position,1.0);
           gl_PointSize = aSize * uScale / max(0.1, -mv.z);
           gl_Position = projectionMatrix * mv;
         }`,
-      fragmentShader: /* glsl */ `
+      fragmentShader: additive
+        ? /* glsl */ `
         varying vec3 vColor; varying float vAlpha; uniform float uSoft;
         void main(){
           float d = length(gl_PointCoord - 0.5) * 2.0;
           float a = pow(clamp(1.0 - d, 0.0, 1.0), uSoft) * vAlpha;
           if (a < 0.003) discard;
           gl_FragColor = vec4(vColor, a);
+        }`
+        : /* glsl */ `
+        varying vec3 vColor; varying float vAlpha; varying float vRot; uniform sampler2D uMap;
+        void main(){
+          vec2 q = gl_PointCoord - 0.5;
+          float c = cos(vRot), s = sin(vRot);
+          vec4 t = texture2D(uMap, vec2(q.x * c - q.y * s, q.x * s + q.y * c) + 0.5);
+          float a = t.a * vAlpha * 1.6;
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(vColor * mix(0.75, 1.05, t.r) * mix(1.05, 0.8, gl_PointCoord.y), a);
         }`,
     });
     this.points = new THREE.Points(geo, mat);
@@ -154,9 +312,12 @@ class PointPool {
       this.pos[i * 3] += this.vel[i * 3] * dt;
       this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt;
       this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
-      if (this.pos[i * 3 + 1] < 0.02) {
-        this.pos[i * 3 + 1] = 0.02;
+      const fl = PARTICLE_FLOOR.at(this.pos[i * 3], this.pos[i * 3 + 2]) + 0.02;
+      if (this.pos[i * 3 + 1] < fl) {
+        this.pos[i * 3 + 1] = fl;
         this.vel[i * 3 + 1] *= -0.3;
+        this.vel[i * 3] *= 0.7;
+        this.vel[i * 3 + 2] *= 0.7;
       }
       const g = this.grow[i];
       this.size[i] = this.baseSize[i] * (g > 0 ? 1 + (1 - t) * g : 0.35 + 0.65 * t);
@@ -332,8 +493,9 @@ class DebrisPool {
       const v = this.vel[i];
       v.y -= 22 * dt;
       this.pos[i].addScaledVector(v, dt);
-      if (this.pos[i].y < this.scale[i] * 0.6) {
-        this.pos[i].y = this.scale[i] * 0.6;
+      const fl = PARTICLE_FLOOR.at(this.pos[i].x, this.pos[i].z) + this.scale[i] * 0.6;
+      if (this.pos[i].y < fl) {
+        this.pos[i].y = fl;
         v.y *= -0.35;
         v.x *= 0.6;
         v.z *= 0.6;
@@ -411,8 +573,11 @@ export class RibbonTrail {
           float fade = clamp(1.0 - vAge, 0.0, 1.0);
           ${sym ? 'float s = 1.0 - abs(vSide * 2.0 - 1.0);' : 'float s = vSide;'}
           float edge = smoothstep(0.0, 0.35, s);           // fade toward the blade root (a shot: toward both sides)
-          float core = smoothstep(0.55, 1.0, s);            // hot edge near the tip (a shot: its middle)
+          float core = smoothstep(0.72, 1.0, s);            // hot edge near the tip (a shot: its middle)
+          // (realistic, owner) streaks along the swing, like air torn by the edge, breaking up as it fades
           float wisp = 0.65 + 0.35 * noise(vec2(vAge * 9.0 - uTime * 3.0, vSide * 6.0));
+          float streak = 0.55 + 0.45 * sin(vSide * 58.0 + noise(vec2(vAge * 3.0, vSide * 9.0)) * 5.0);
+          wisp *= mix(1.0, streak, 0.55 * (0.4 + 0.6 * vAge));
           float a = fade * fade * edge * wisp * 0.95;
           if (uBody > 0.0) {
             // the body: the house colour itself, deeper, laid under the glow; it lingers a little less
@@ -430,7 +595,7 @@ export class RibbonTrail {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 25;
     const body = this.mat.clone();
-    body.uniforms = { ...this.mat.uniforms, uBody: { value: 0.5 } };
+    body.uniforms = { ...this.mat.uniforms, uBody: { value: 0.34 } };
     body.blending = THREE.NormalBlending;
     this.under = new THREE.Mesh(geo, body);
     this.under.frustumCulled = false;
@@ -631,7 +796,7 @@ export class VFXSystem {
   private projPools: Record<string, THREE.Object3D[]> = {};
   private marks: MarkFx[] = [];
   private timers: { t: number; fn: () => void }[] = [];
-  private sparks = new PointPool(900, true);
+  private sparks = new StreakPool(900);
   private dust = new PointPool(400, false);
   private debris = new DebrisPool(90);
   private rings: RingFx[] = [];
@@ -1226,7 +1391,8 @@ export class VFXSystem {
     const pos = origin.copy(posIn);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      tmpV2.set(pos.x + Math.cos(a) * radius * Math.random(), 0.15 + Math.random() * 0.25, pos.z + Math.sin(a) * radius * Math.random());
+      // (at the ground under the puff: it used to rise from the world's y = 0, under the hills, floating over the hollows)
+      tmpV2.set(pos.x + Math.cos(a) * radius * Math.random(), pos.y + 0.15 + Math.random() * 0.25, pos.z + Math.sin(a) * radius * Math.random());
       tmpV.set(Math.cos(a) * speed * (0.5 + Math.random()), 0.4 + Math.random() * 1.2, Math.sin(a) * speed * (0.5 + Math.random()));
       this.dust.emit(tmpV2, tmpV, color, size * (0.6 + Math.random() * 0.8), 0.7 + Math.random() * 0.6, { drag: 2.8, gravity: -0.3, grow: 1.6 });
     }
@@ -1237,7 +1403,7 @@ export class VFXSystem {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       tmpV.set(Math.cos(a) * power * (0.3 + Math.random() * 0.6), power * (0.6 + Math.random() * 0.7), Math.sin(a) * power * (0.3 + Math.random() * 0.6));
-      tmpV2.set(pos.x + Math.cos(a) * 0.3, 0.2, pos.z + Math.sin(a) * 0.3);
+      tmpV2.set(pos.x + Math.cos(a) * 0.3, pos.y + 0.2, pos.z + Math.sin(a) * 0.3);
       this.debris.emit(tmpV2, tmpV, size * (0.5 + Math.random()));
     }
   }

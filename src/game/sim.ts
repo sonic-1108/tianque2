@@ -44,6 +44,8 @@ import { kitAfter, kitGuard, kitHidden, kitSpeed, kitStep, kitSwing } from './ki
 import { NPCS, QUESTS, fromStory, type NpcRole } from './quests';
 import { controlRemote, hostKill, makeCoopSlots } from '../net/coop';
 import { makeGhosts } from '../net/world';
+import { colorEl, fromVfx, type Impact } from './impacts';
+import { pushOutOfBreakables, shotBreaks, smash, stepBreakables, type BreakEv } from './breakables';
 import { eventPlayerDown, makeEvents, newEvents, stepEvents } from './events';
 import { endLunhui, lhKill, lhMods, makeLunhui, newLunhui, stepLunhui } from './lunhui';
 import { realmName, takeXwUps, xw, xwOf } from './xiuwei';
@@ -144,11 +146,30 @@ export class Sim {
   slowmo = 0;
   emit(e: SimEvent) {
     if (this.events.length < 200) this.events.push(e);
+    // the ground feels it (impacts.ts): a body struck, thrown down, rolling, landing hard
+    if (e.k === 'hit' || e.k === 'land' || e.k === 'dodge' || e.k === 'kill') {
+      const g = groundHeight(e.x, e.z), f = e.to !== undefined ? this.fighters[e.to] : e.id !== undefined ? this.fighters[e.id] : null;
+      const fy = f ? f.pos[1] : e.y, air = fy - g > 2.2;
+      if (e.k === 'hit') this.impact({ k: 'point', x: e.x, y: fy, z: e.z, r: e.heavy ? 1.3 : 0.7, power: (e.heavy ? 0.55 : 0.28) + (e.crit ? 0.15 : 0), el: colorEl(e.color, 'blunt'), color: e.color, src: 'hit', who: e.id, air });
+      else if (e.k === 'land') this.impact({ k: 'point', x: e.x, y: e.y, z: e.z, r: e.heavy ? 1.6 : 0.5, power: e.heavy ? 0.7 : 0.15, el: 'blunt', src: 'land', who: e.id });
+      else if (e.k === 'dodge') this.impact({ k: 'point', x: e.x, y: e.y, z: e.z, r: 0.8, power: 0.15, el: 'wind', src: 'dodge', who: e.id, yaw: f?.yaw });
+      else this.impact({ k: 'point', x: e.x, y: fy, z: e.z, r: 1, power: 0.3, el: 'blunt', src: 'kill', who: e.to, air });
+    }
+  }
+  /** what reaches the ground (impacts.ts): breaks what's breakable, and goes to the renderer near the player */
+  envq: Impact[] = [];
+  breakq: BreakEv[] = [];
+  impact(im: Impact) {
+    const p = this.fighters[PLAYER];
+    if (p && Math.abs(im.x - p.pos[0]) < 140 && Math.abs(im.z - p.pos[2]) < 140 && this.envq.length < 200) this.envq.push(im);
+    smash(this, im);
   }
   /** effect commands for the renderer (the old game's vfx.* calls, made from the sim) */
   vq: VCmd[] = [];
   vfx(n: string, ...a: any[]) {
     if (this.vq.length < 400) this.vq.push({ n, a });
+    const im = fromVfx(n, a);
+    if (im) this.impact(im);
   }
   /** a camera shake for whoever sees it: amount, and where (only felt near the player) */
   shake(amount: number, x: number, z: number) {
@@ -1246,6 +1267,7 @@ export class Sim {
       stepSeasons(this, dt);
       stepEndgame(this, dt);
       stepEvents(this, dt);
+      stepBreakables(this, dt);
       stepLunhui(this, dt);
       {
         // 修为 past level 30 (xiuwei.ts): a point made
@@ -1851,6 +1873,7 @@ export class Sim {
     if (f.team === 'player' || f.act !== 'dead') {
       pushOutOfTrees(f.pos);
       pushOutOfBuildings(f.pos);
+      pushOutOfBreakables(f.pos);
       const R = roomRealm(roomAt(f.pos[0], f.pos[2]));
       if (R) {
         pushOutOfRealm(R, f.pos);
@@ -1941,6 +1964,8 @@ export class Sim {
             f.vel[2] += fz * 3;
           }
           for (const o of this.inCone(f, MELEE_RANGE, 0.25)) this.hit(f, o, c.dmg, f.combo === 2 ? { knock: 8, heavy: true, dur: 0.55, mult: 1 } : side ? { knock: 2.2, dur: 0.3, mult: 1 } : { mult: 1 });
+          // the blade's wind: through the grass, into whatever stands in front (a jar, a crate); the third cuts the ground
+          this.impact({ k: 'arc', x: f.pos[0], y: f.pos[1], z: f.pos[2], yaw: f.yaw, r: MELEE_RANGE + 0.4, spread: 1.3, power: f.combo === 2 ? 0.6 : 0.35, el: 'blade', src: 'melee', who: f.id, air: f.combo !== 2 });
           if (f.id === PLAYER) wpnSwing(this, f, f.combo);
           this.addFx({ kind: 'slash', x: f.pos[0] + fx * 1.2, y: f.pos[1] + 1.1, z: f.pos[2] + fz * 1.2, max: 0.18, r: 1.4, color: f.team === 'player' ? '#e8f4ff' : this.kindOf(f)?.color ?? '#fff', yaw: f.yaw });
         }
@@ -1984,6 +2009,8 @@ export class Sim {
         continue;
       }
       for (let sub = 0; sub < 2 && pr.life > 0; sub++) this.projSub(pr, owner, dt / 2);
+      // into a jar or a crate (breakables.ts): it breaks, the shot stops
+      if (pr.life > 0 && pr.stuck === undefined && !pr.pierce && (owner.team === 'player' || owner.team === 'ally') && shotBreaks(this, pr.pos[0], pr.pos[1], pr.pos[2], owner.id)) pr.life = 0;
     }
     this.proj = this.proj.filter((p) => p.life > 0);
   }
