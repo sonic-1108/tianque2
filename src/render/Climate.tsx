@@ -2,6 +2,7 @@
 // night (the moon full at 中秋), cloud cover that greys the sky, the haze closing in for rain, fog and snow,
 // lightning in a storm. It drives the shared season uniforms (ground, grass, leaves, snow lying on roofs) and the
 // weather in the air round the camera: rain, snow, spring petals, autumn leaves, summer fireflies.
+import { inSwamp } from '../game/landplay';
 import { biomeAt } from '../game/world';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -136,11 +137,17 @@ export function Climate({ sim }: { sim: Sim }) {
         tmp.lerp(tmp2, Math.min(1, wsum));
       }
       if (flash > 0) tmp.lerp(tmp2.set('#eef2ff'), flash * 0.6);
+      // 四方玩法: a sandstorm on the caravan road browns the air; 瘴林's air is green and thick
+      const LP = (sim as any).lp;
+      const sand = LP?.sand ?? 0;
+      const zh = !indoor && inSwamp(p[0], p[2]) ? Math.max(0.35, Math.min(1, (LP?.zhang ?? 0) / 100)) : 0;
+      if (sand > 0.01) tmp.lerp(tmp2.set('#b08a55').lerp(FOG.night, nightK * 0.7), sand * 0.9);
+      if (zh > 0) tmp.lerp(tmp2.set('#6f7d4a').lerp(FOG.night, nightK * 0.75), zh * 0.7);
       fog.color.copy(tmp);
       const near = 240 - rain * 170 - storm * 200 - fogW * 225 - snow * 180 - nightK * 80;
       const far = 1500 - rain * 950 - storm * 1150 - fogW * 1330 - snow * 1050 - nightK * 500;
-      fog.near = Math.max(8, near);
-      fog.far = Math.max(fog.near + 60, far);
+      fog.near = Math.max(8, near - sand * 220 - zh * 150);
+      fog.far = Math.max(fog.near + 60, far - sand * (far - 110) - zh * (far - 160));
       // inside a room the haze would grey the walls
       if (indoor) {
         fog.near = 400;

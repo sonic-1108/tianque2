@@ -5,6 +5,7 @@ import { REGION_NAME } from '../game/outer';
 import { BOOK_NAME, BOOK_PAY, bookCount, bookList, ex, EXPLORE_PAY, explored, known, ZONE_NAME, type BookKind } from '../game/explore';
 import { breed, bondOf, chooseMount, curBreed, HOOVES, mt, SADDLES } from '../game/mounts';
 import { Online } from './Online';
+import { Dive, Gudou } from './LandGames';
 import { LunhuiPick } from './Lunhui';
 import { VillagePlay } from './VillagePlay';
 import { VILLAGE_GAMES, type VillageGame } from '../game/villagePlay';
@@ -108,6 +109,10 @@ export function Games({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       return <Bag sim={sim} onClose={close} />;
     case 'codex':
       return <Codex sim={sim} onClose={close} />;
+    case 'gudou':
+      return <Gudou sim={sim} onClose={close} />;
+    case 'dive':
+      return <Dive sim={sim} onClose={close} />;
     case 'forge':
       return <Atlas sim={sim} make onClose={close} />;
     case 'gear':

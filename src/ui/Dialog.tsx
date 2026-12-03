@@ -1,4 +1,5 @@
 // Talking to a villager (F): the elder gives and takes the story quests, the doctor heals, the storyteller gossips.
+import { giveFirstGu, guList, lp, startArchery, startCaravan, startRace } from '../game/landplay';
 import { regionAt } from '../game/outer';
 import { repGreeting, REP_TIERS, repTier } from '../game/rep';
 import { REGION_NAME } from '../game/outer';
@@ -93,7 +94,7 @@ function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () 
   const kinds = BUYERS[name];
   if (kinds) {
     const n = Object.entries(B).filter(([id, k]) => k > 0 && id !== 'hen' && kinds.includes(ITEMS[id]?.kind)).reduce((a, [, k]) => a + k, 0);
-    if (n) out.push({ label: kinds.includes('fish') ? `卖鱼（${n} 条）` : `卖药材（${n} 株）`, go: () => (sell(sim, kinds), changed()) });
+    if (n) out.push({ label: kinds.includes('pearl') ? `卖珍珠（${n} 颗）` : kinds.includes('fish') ? `卖鱼（${n} 条）` : `卖药材（${n} 株）`, go: () => (sell(sim, kinds), changed()) });
   }
   const w = wantOf(sim, name);
   if (w && (B[w.item] ?? 0) > 0) out.push({ label: `送上${ITEMS[w.item].name}`, hot: true, go: () => (give(sim, w), changed()) });
@@ -105,6 +106,18 @@ function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () 
   if (name === '书摊 · 老夫子' || (name === '灯笼匠 · 胡老爹' && c.festival?.name === '元宵灯会'))
     out.push({ label: D.riddle === c.day ? '猜灯谜（今天猜过了）' : '猜灯谜', go: play('riddle'), off: D.riddle === c.day });
   if (name === '赌客 · 钱八') out.push({ label: '掷骰子', go: play('dice') });
+  // 四方玩法 (landplay.ts)
+  if (name === '马贩 · 乌恩') {
+    out.push({ label: '赛马 · 报名 50 文', hot: true, go: () => (sim.dialog = -1, startRace(sim), changed()) });
+    out.push({ label: '骑射 · 一场 30 文', go: () => (sim.dialog = -1, startArchery(sim), changed()) });
+  }
+  if (name === '胡商 · 康萨保' && !lp(sim)?.caravan) out.push({ label: '护送驼队（去沙州南道尽头）', hot: true, go: () => (sim.dialog = -1, startCaravan(sim), changed()) });
+  if (name === '草医 · 吴婆' && !D.zhangGift)
+    out.push({ label: '讨一颗解瘴丹（进瘴林用）', hot: true, go: () => ((D.zhangGift = 1), (B.antidote = (B.antidote ?? 0) + 1), sim.toast('吴婆塞给你一颗解瘴丹：“进了瘴林觉着头昏就吃，别逞强。”'), changed()) });
+  if (name === '苗家姑娘 · 阿朵') {
+    if (!D.guGift) out.push({ label: '要一只蛊来养', hot: true, go: () => (giveFirstGu(sim), changed()) });
+    if (guList(P).length) out.push({ label: '斗蛊', hot: true, go: play('gudou') });
+  }
   if (name === '茶博士') out.push({ label: '投壶', go: play('touhu') });
   if (name === '礼部主事 · 孔方') {
     const took = D.exam === c.year;

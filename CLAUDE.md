@@ -506,3 +506,20 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   chests, then the fog (the 奇遇 mark, quest and you stay on top). `__T2_EX` for tests. Test: scratch ex/place.mts,
   ex/explore.mts, ex/wonders.mts (node), ex/exui.cjs (built game). Folk in the four lands greet you by 声望
   (`repGreeting` in ui/Dialog.tsx); the bag shows the four lands' standing.
+- 四方玩法 (owner: each land its own play; `src/game/landplay.ts`, panels `ui/LandGames.tsx`, things `render/LandPlay.tsx`,
+  HUD `LandLine`): places worked out once (`lpPlaces`: the race oval of 8 flags east of 敕勒川, the archery lane, the
+  caravan road 沙州南道, 16 herbs, 6 gu nests, 6 pearl beds). Bodies made last (`makeLandPlay`: three herders with
+  horses and a lent horse, two caravan camels, six 马匪), flagged `scripted` (sim think / physics / acts and animals.ts skip
+  them; Rig seats a `rider` at 1.05 and keeps him idle). 北境 (乌恩): 赛马 (50 文: 3 s count, flags in order within 11 m,
+  herders ride the smoothed line at your riding speed x0.91 / 0.97 / 1.02 with a little rubber band; 1st 300 文 + title
+  草原飞骑) and 骑射 (30 文: attack shoots the nearest standing target ahead within 40 m, 75 s; ten hits title 百步穿杨).
+  西域 (康萨保): 驼队护送 is a tagged escort (`EscortSpec.tag`, `noAmbush`; jianghu calls `escortArrived` through
+  `sim.escortArrived`), camels walk his breadcrumbs, a 45 s sandstorm (`lp.sand`, Climate browns and closes the fog)
+  and 马匪 at a third and two thirds; 260 文, 西域 +25, title 驼铃知己. 南疆: 瘴林 (`inSwamp`) fills `lp.zhang` 3.5/s
+  unless `buffs.zhang`; full, it bites 2.5%/s down to 15% (Climate greens the fog); 吴婆 gives one 解瘴丹 free; herbs
+  (F, back next day, kind catch, 吴婆 and 御医 buy), gu nests (F 捉蛊, `P.gu` up to six), 斗蛊 with 阿朵 (`GU_FOES`
+  ladder of five, bite > coil > venom > bite, a tell true two times in three, wins level your gu; title 蛊王). 东海: pearl
+  beds (F while swimming or from the boat: panel `dive`, breath 12 s or 36 with 避水珠, three shells a bed a day; 珍珠 /
+  大珍珠 / 南珠 sold to 阿蚌 and 陈三伯), squalls at sea (`lp.storm` every few minutes far out: weather storm, wind
+  shoves the boat, flood fills in about 90 s: land first and you're paid, title 踏浪; else she capsizes and is towed
+  home). Big map: 赛 射 珠. `__T2_LP` for tests. Test: scratch lp/lp.mts, lp/swamp.mts (node), lp/lpui.cjs (built game).

@@ -1,5 +1,6 @@
 // On-screen: health and inner strength, level and experience, the six-slot bar with cooldowns, the target, messages,
 // a minimap. Reads the sim ten times a second.
+import { lpLine } from '../game/landplay';
 import { EndBar } from './Endgame';
 import { look } from '../render/Scene';
 import { GATES, lit } from '../game/gates';
@@ -318,6 +319,24 @@ function EventTracker({ sim }: { sim: Sim }) {
   );
 }
 
+/** 四方玩法 (landplay.ts): a race, the archery, the caravan, a squall at sea, the swamp's air */
+function LandLine({ sim }: { sim: Sim }) {
+  const L = lpLine(sim);
+  if (!L) return null;
+  return (
+    <div className="quest ev-box land-box">
+      <div className="quest-title">{L.title}</div>
+      <div className="quest-what">{L.what}</div>
+      {L.bar !== undefined && (
+        <div className="codex-bar">
+          <i style={{ width: `${Math.round(L.bar)}%`, background: L.title === '瘴气' ? '#7fae4e' : '#5aa9d6' }} />
+        </div>
+      )}
+      {L.extra && <div className="quest-dist">{L.extra}</div>}
+    </div>
+  );
+}
+
 /** 轮回秘境 (lunhui.ts): the stage, the twist, the blessings carried */
 function LunhuiLine({ sim }: { sim: Sim }) {
   const run = sim.lh.run;
@@ -524,6 +543,7 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
         <QuestTracker sim={sim} />
         <EventTracker sim={sim} />
         <LunhuiLine sim={sim} />
+        <LandLine sim={sim} />
       </div>
       {sim.near >= 0 && sim.dialog < 0 && (
         <div className="talk-hint">

@@ -45,6 +45,9 @@ export interface EscortSpec {
   path: [number, number][];
   /** what he says when you reach him, when you fall behind, when the ambush comes */
   hello: string;
+  /** not a quest's: who to tell when he's there (landplay.ts escortArrived), and no road ambush of its own */
+  tag?: string;
+  noAmbush?: boolean;
 }
 export interface Escort extends EscortSpec {
   k: number;
@@ -1105,12 +1108,14 @@ function escortThink(s: Sim, f: Fighter, dt: number) {
     E.k++;
     if (E.k >= E.path.length - 1) {
       s.toast(`${E.name}平安到了！`);
-      s.questEvent('escort');
+      const tag = E.tag;
       endEscort(s);
+      if (tag) (s as any).escortArrived?.(s, tag);
+      else s.questEvent('escort');
       return;
     }
     // halfway along: they've been waiting for you
-    if (!E.ambushed && E.k >= Math.floor((E.path.length - 1) / 2)) {
+    if (!E.ambushed && !E.noAmbush && E.k >= Math.floor((E.path.length - 1) / 2)) {
       E.ambushed = 1;
       s.war.huntT = 0;
       s.say(f.pos[0], f.pos[1] + 2.2, f.pos[2], '有埋伏！');

@@ -648,3 +648,24 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .bag-rep-row b { color: #ffe0a0; font-weight: 600; }
 .bag-rep-row .codex-bar { margin: 0; }
 .bag-rep-row em { font-style: normal; color: #8f8670; text-align: right; }
+/* 四方玩法: 斗蛊, 潜水采珠 */
+.gu-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0; }
+.gu-cols h4 { margin: 0 0 4px; font-size: 13px; color: #e8d3a0; }
+.gu-pick { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-bottom: 4px; padding: 5px 8px; text-align: left; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); color: #d9cba8; border-radius: 4px; }
+.gu-pick span { font-size: 11px; color: #8f8670; }
+.gu-pick.on { border-color: #c9a25a; background: rgba(200, 160, 80, 0.2); }
+.gu-pick:disabled { opacity: 0.45; }
+.game-go { margin-top: 6px; padding: 6px 18px; }
+.gu-bars { display: grid; gap: 6px; margin: 6px 0; }
+.gu-bar { display: grid; grid-template-columns: 150px 1fr 64px; align-items: center; gap: 6px; font-size: 13px; color: #e0d2ae; }
+.gu-bar em { font-style: normal; color: #8f8670; text-align: right; }
+.gu-tell { margin: 6px 0; color: #b6d98f; font-size: 13px; }
+.gu-moves { display: flex; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
+.gu-moves button { padding: 6px 14px; }
+.gu-log { font-size: 12px; color: #a99a78; display: grid; gap: 2px; margin-top: 4px; }
+.dive-breath { display: grid; grid-template-columns: 22px 1fr 90px; align-items: center; gap: 6px; font-size: 13px; color: #cfe3f0; margin: 6px 0; }
+.dive-breath .codex-bar { margin: 0; }
+.dive-gauge { position: relative; height: 22px; background: linear-gradient(90deg, #0e2a3a, #12384d); border-radius: 4px; margin: 10px 0 4px; overflow: hidden; }
+.dive-mark { position: absolute; top: 0; bottom: 0; background: rgba(240, 200, 100, 0.55); }
+.dive-needle { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px #fff; }
+.dive-flash { height: 18px; font-size: 13px; color: #f0d48a; }

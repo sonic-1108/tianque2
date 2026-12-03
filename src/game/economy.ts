@@ -6,7 +6,7 @@ import { EL, GRADE_NAME, MATS } from './mats';
 import { SHOES, shoeLine } from './shoes';
 import { BREEDS, HOOVES, SADDLES, mountWare } from './mounts';
 
-export type ItemKind = 'food' | 'service' | 'keep' | 'tool' | 'fish' | 'catch' | 'mat' | 'game' | 'gear' | 'mount';
+export type ItemKind = 'food' | 'service' | 'keep' | 'tool' | 'fish' | 'catch' | 'mat' | 'game' | 'gear' | 'mount' | 'pearl';
 export interface Item {
   id: string;
   name: string;
@@ -62,6 +62,15 @@ export const ITEMS: Record<string, Item> = {
   tofu: { id: 'tofu', name: '豆花', price: 4, kind: 'food', desc: '嫩，回三成气血' },
   feast: { id: 'feast', name: '一桌酒席', price: 30, kind: 'food', desc: '回满气血，三分钟里慢慢回血' },
   herb: { id: 'herb', name: '血参', price: 24, kind: 'catch', desc: '野外长的红参，御医收' },
+  // 南疆's herbs (landplay.ts): 瘴林 and the hills round 银溪寨, back a day after picking
+  qiye: { id: 'qiye', name: '七叶一枝花', price: 30, kind: 'catch', desc: '瘴林里的蛇药，吴婆和御医收' },
+  jinxian: { id: 'jinxian', name: '金线莲', price: 36, kind: 'catch', desc: '叶脉金线，清热解毒，吴婆和御医收' },
+  lingzhi: { id: 'lingzhi', name: '灵芝', price: 60, kind: 'catch', desc: '长在烂木头上的仙草，吴婆和御医收' },
+  longdan: { id: 'longdan', name: '龙胆草', price: 24, kind: 'catch', desc: '苦得要命的草根，吴婆和御医收' },
+  // 东海's pearls (landplay.ts): dived from the beds off the isles and the bay
+  pearl: { id: 'pearl', name: '珍珠', price: 80, kind: 'pearl', desc: '圆润的海珠，阿蚌和陈三伯收' },
+  bigpearl: { id: 'bigpearl', name: '大珍珠', price: 240, kind: 'pearl', desc: '鸽子蛋那么大，阿蚌和陈三伯收' },
+  nanzhu: { id: 'nanzhu', name: '南珠', price: 900, kind: 'pearl', desc: '万里挑一的珠王，夜里自己发光' },
   glowlotus: { id: 'glowlotus', name: '夜光雪莲', price: 400, kind: 'keep', desc: '雪岭上夜里才开的那一朵。吃下回六成气血，气血上限永久多三分（最多吃五朵见效）' },
   lotus: { id: 'lotus', name: '天山雪莲', price: 70, kind: 'catch', desc: '雪岭高处才有，能续断骨；孙伯、御医和雪岭营地都收' },
   ginger: { id: 'ginger', name: '姜汤', price: 6, kind: 'food', desc: '雪岭营地的，一碗下肚好一阵不怕冷，回两成气血' },
@@ -114,6 +123,9 @@ export const BUYERS: Record<string, ItemKind[]> = {
   '渔翁 · 老钓': ['fish'],
   '面摊 · 胖大海': ['fish'],
   '御医 · 钱济生': ['catch'],
+  '草医 · 吴婆': ['catch'],
+  '采珠女 · 阿蚌': ['pearl'],
+  '渔老大 · 陈三伯': ['pearl'],
   '猎户 · 韩老三': ['game', 'mat'],
   '雪岭 · 老参客': ['catch', 'mat', 'game'],
   '酒楼 · 何掌柜': ['game', 'fish'],

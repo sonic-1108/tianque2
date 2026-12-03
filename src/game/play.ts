@@ -2,6 +2,7 @@
 // gifts for folk who wish for them (委托), catching a hen, picking herbs, riding the waystation horses, the notice
 // boards, the drum tower, sparring with the general's guards (演武), the morning court's counsel (朝议), and the
 // results of the little games (fishing, riddles, the exam, the cases, dice, pot throwing) the UI runs.
+import { bedNear, catchGu, herbNear, HERBS, lpPlaces, nestNear, pickHerb, shellsLeft, startDive } from './landplay';
 import { addRep, REP_TIERS, repTier } from './rep';
 import { REGION_NAME, regionAt } from './outer';
 import { kitOf } from './kit';
@@ -307,12 +308,17 @@ export function makeHerbs(): Herb[] {
 }
 export { BOARDS, DRUM };
 
-export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest'; id: number; label: string };
+export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed'; id: number; label: string };
 /** what's within reach to do something with (when nobody is there to talk to and no door) */
 export function touchable(s: Sim): Touch | null {
   const p = s.player.pos;
   if (s.riding >= 0) return { kind: 'dismount', id: s.riding, label: s.animals[s.riding]?.kind === 'camel' ? '下骆驼' : '下马' };
-  if (sailing(s)) return { kind: 'ashore', id: 0, label: shoreNear(s) ? '上岸' : '划近岸边才能上岸' };
+  if (sailing(s)) {
+    // over a pearl bed: dive from the boat
+    const pb = bedNear(s);
+    if (pb && !shoreNear(s)) return { kind: 'pearlbed', id: lpPlaces().beds.indexOf(pb), label: `潜水采珠（今天还剩 ${Math.max(0, shellsLeft(s, pb))} 只蚌）` };
+    return { kind: 'ashore', id: 0, label: shoreNear(s) ? '上岸' : '划近岸边才能上岸' };
+  }
   if (s.indoor >= 0) return null;
   let best: Touch | null = null, bd = 9;
   const offer = (t: Touch, d: number, r: number) => {
@@ -330,6 +336,13 @@ export function touchable(s: Sim): Touch | null {
     if (a.kind === 'camel' && isMine(a)) offer({ kind: 'horse', id: a.id, label: `骑上${curBreed(s.progress)?.name ?? '骆驼'}` }, d, 2.8);
   }
   if (boatNear(s)) offer({ kind: 'boat', id: 0, label: '上船' }, 2, 9);
+  // 四方玩法: herbs and gu nests in 南疆, pearl beds in 东海
+  const lh = herbNear(s);
+  if (lh) offer({ kind: 'lherb', id: lpPlaces().herbs.indexOf(lh), label: `采${HERBS[lh.kind]}` }, Math.hypot(lh.x - p[0], lh.z - p[2]), 2.4);
+  const gn = nestNear(s);
+  if (gn) offer({ kind: 'gunest', id: lpPlaces().nests.indexOf(gn), label: '捉蛊' }, Math.hypot(gn.x - p[0], gn.z - p[2]), 2.4);
+  const pb = bedNear(s);
+  if (pb) offer({ kind: 'pearlbed', id: lpPlaces().beds.indexOf(pb), label: `潜水采珠（今天还剩 ${Math.max(0, shellsLeft(s, pb))} 只蚌）` }, 0.5, 9);
   // 探索: a hidden chest
   const ch = chestNear(s);
   if (ch) offer({ kind: 'chest', id: placed().chests.indexOf(ch), label: '打开箱子' }, Math.hypot(ch.x - p[0], ch.z - p[2]), 2.4);
@@ -378,6 +391,15 @@ export function doTouch(s: Sim, t: Touch) {
       return;
     case 'chest':
       openChest(s, placed().chests[t.id]);
+      return;
+    case 'lherb':
+      pickHerb(s, lpPlaces().herbs[t.id]);
+      return;
+    case 'gunest':
+      catchGu(s, lpPlaces().nests[t.id]);
+      return;
+    case 'pearlbed':
+      startDive(s, lpPlaces().beds[t.id]);
       return;
     case 'ashore':
       ashore(s);

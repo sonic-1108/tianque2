@@ -22,6 +22,7 @@ import { EV_NAME } from '../game/events';
 import { snowRouteStatus } from '../game/snowRoute';
 import { cam } from '../render/Scene';
 import { ex, explored, FOG_N, fogBits, placed } from '../game/explore';
+import { lpPlaces } from '../game/landplay';
 
 const mapImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'terrain_color.jpg' }) : null;
 /** the whole 4 km (tools/worldmap.mts); the owner's painted map lies over its middle */
@@ -282,6 +283,14 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
             g.fillStyle = '#9a8460';
             g.fillRect(X(c.x) - 3 * u, Z(c.z) - 2 * u, 6 * u, 4 * u);
           }
+        // 四方玩法 (landplay.ts): where the race starts, the archery lane, the pearl beds
+        {
+          const LPP = lpPlaces();
+          const [rx, rz] = LPP.course.flags[0];
+          label('赛', X(rx), Z(rz) + 4 * u, 12, '#f0c870');
+          label('射', X(LPP.lane.a[0]), Z(LPP.lane.a[1]) + 4 * u, 12, '#f0c870');
+          for (const b of LPP.beds) label('珠', X(b.x), Z(b.z) + 4 * u, 11, '#cfe8ff');
+        }
         // the fog: a soft cut-out of the cells not yet seen
         const N = FOG_N, bits = fogBits(sim);
         fogCv.width = fogCv.height = N;

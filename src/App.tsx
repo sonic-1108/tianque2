@@ -1,6 +1,7 @@
 // The page: the start screen until a path is chosen, then the 3D view with the HUD over it.
 import { whistle } from './game/mounts';
 import { placed } from './game/explore';
+import * as LPT from './game/landplay';
 import { finish as finishEvent, startEvent } from './game/events';
 import { pickBless, startLunhui } from './game/lunhui';
 import { BREAKABLES } from './game/breakables';
@@ -40,6 +41,7 @@ export function App() {
   const wrap = useRef<HTMLDivElement>(null);
   (globalThis as any).__T2 = sim;
   (globalThis as any).__T2_EX = { placed }; // tests: where the chests, views, caves and wonders are
+  (globalThis as any).__T2_LP = LPT; // tests: the four lands' play
   (globalThis as any).__T2_SKILLS = SKILLS;
   (globalThis as any).__T2_GROUND = groundHeight;
   (globalThis as any).__T2_ROOMS = ROOMS;

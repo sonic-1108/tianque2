@@ -2,6 +2,7 @@
 // the ground and the little effects the renderer draws. Pure logic: no React, no three.js.
 import { addRep } from './rep';
 import { stepExplore } from './explore';
+import { makeLandPlay, stepLandPlay } from './landplay';
 import { freezes, regionAt } from './outer';
 import { REGION_FOLK } from './regions';
 import { LAND_SHOE } from './shoes';
@@ -428,6 +429,8 @@ export class Sim {
     DENS.forEach((d, di) => d.land && this.makeDen(d, di));
     // 坐骑 (mounts.ts): my horse and my camel, benched at their stables until whistled; the boat
     (this as any).mt = makeMounts(this);
+    // 四方玩法 (landplay.ts): the herders and their horses, the caravan's camels, the 马匪 for its ambushes
+    makeLandPlay(this);
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -1305,6 +1308,7 @@ export class Sim {
       }
       stepMounts(this, dt);
       stepExplore(this, dt);
+      stepLandPlay(this, dt, input);
       stepSpar(this, dt);
       stepArena(this, dt);
       stepRivals(this, dt);
@@ -1488,7 +1492,7 @@ export class Sim {
     }
     (f as any).wish = this.ultCharge !== null ? [0, 0] : [mx, mz];
     if (inp.interact && this.riding >= 0) doTouch(this, { kind: 'dismount', id: this.riding, label: '' });
-    else if (inp.interact && sailing(this)) ashore(this);
+    else if (inp.interact && sailing(this)) this.touch?.kind === 'pearlbed' ? doTouch(this, this.touch) : ashore(this);
     else if (inp.interact && this.near < 0 && this.door !== -1 && this.dialog < 0) this.useDoor();
     else if (inp.interact && this.near < 0 && this.touch && this.dialog < 0 && !this.game) {
       if (JH_TOUCH.includes(this.touch.kind)) doJhTouch(this, this.touch);
@@ -1706,7 +1710,7 @@ export class Sim {
 
   /** disciples and masters */
   private think(f: Fighter, dt: number) {
-    if ((f as any).ghost) return; // someone else online: net/world.ts walks them
+    if ((f as any).ghost || (f as any).scripted) return; // someone else online: net/world.ts walks them (scripted: landplay.ts does)
     if ((f as any).frozen) {
       (f as any).wish = [0, 0];
       return;
@@ -1847,7 +1851,7 @@ export class Sim {
   }
 
   private physics(f: Fighter, dt: number) {
-    if ((f as any).ghost) return;
+    if ((f as any).ghost || (f as any).scripted) return;
     const wish: [number, number] = (f as any).wish ?? [0, 0];
     // swimming (owner: in deep water you swim, not walk): out of your depth and afloat; the body glides on (slow to
     // start, slow to stop, slow to turn); Rig lays the body flat in a stroke, or treads water when still
@@ -1994,7 +1998,7 @@ export class Sim {
   }
 
   private acts(f: Fighter, dt: number) {
-    if ((f as any).ghost) return; // their blows land in their own world, not here
+    if ((f as any).ghost || (f as any).scripted) return; // their blows land in their own world, not here
     f.actT += dt;
     if (f.act === 'attack') {
       const c = CHAIN[f.combo];

@@ -40,6 +40,7 @@ import { VillageDress } from './VillageDress';
 import { Telegraphs } from './Telegraphs';
 import { Regions } from './Regions';
 import { ExploreThings } from './Explore';
+import { LandPlayThings } from './LandPlay';
 const propCache = new Map<string, Promise<THREE.Group>>();
 const propLoader = new GLTFLoader();
 propLoader.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
@@ -106,7 +107,9 @@ function MyBoat({ sim }: { sim: Sim }) {
     const sp = st.sailing ? Math.hypot(sim.player.vel[0], sim.player.vel[2]) : 0;
     r.position.set(st.boat.x, WATER_Y - 0.7 + g.lift + Math.sin(t * 1.3) * 0.07, st.boat.z);
     // the bow is the model's -x: turned so it leads where you row
-    r.rotation.set(Math.sin(t * 0.9) * 0.025 - Math.min(0.05, sp * 0.006), st.boat.yaw + Math.PI + g.turn, Math.sin(t * 1.1 + 1) * 0.04, 'YXZ');
+    const heave = (sim as any).lp?.storm ? 4 : 1; // a squall at sea (landplay.ts) throws her about
+    r.position.y += Math.sin(t * 1.7) * 0.18 * (heave - 1);
+    r.rotation.set(Math.sin(t * 0.9) * 0.025 * heave - Math.min(0.05, sp * 0.006), st.boat.yaw + Math.PI + g.turn, Math.sin(t * 1.1 + 1) * 0.04 * heave, 'YXZ');
   });
   return <group ref={ref}>{obj && <primitive object={obj} scale={g.scale} />}</group>;
 }
@@ -383,6 +386,7 @@ export function World({ sim }: { sim: Sim }) {
         <Animals sim={sim} />
         <MyBoat sim={sim} />
         <ExploreThings sim={sim} />
+        <LandPlayThings sim={sim} />
       </Outdoors>
       <Telegraphs sim={sim} />
       <Interiors sim={sim} />
