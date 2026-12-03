@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { BUILDINGS, groundHeight } from '../game/world';
+import { BUILDINGS, groundHeight, WATER_Y } from '../game/world';
 import { Landscape } from './Terrain';
 import { Tianque } from './Tianque';
 import { Gudao } from './Gudao';
@@ -83,6 +83,31 @@ export function Prop({ file, x, z, rot, scale, turn = 0, lift = -0.25 }: { file:
   }, [file, near]);
   if (!obj) return null;
   return <primitive ref={ref} object={obj} position={[x, groundHeight(x, z) + lift, z]} rotation={[0, rot + turn, 0]} scale={scale} />;
+}
+
+/** your own boat (mounts.ts): moored at 望潮镇's pier till you sail it, under you at sea, rocking on the swell */
+function MyBoat({ sim }: { sim: Sim }) {
+  const [obj, setObj] = useState<THREE.Object3D | null>(null);
+  const ref = useRef<THREE.Group>(null);
+  const g = useMemo(() => fit('dh-boat.glb', 8), []);
+  const own = () => !!(sim.progress as any).mt?.boat;
+  const asked = useRef(false);
+  useFrame(({ camera, clock }) => {
+    const st = (sim as any).mt;
+    const on = own() && st && sim.indoor < 0;
+    if (on && !asked.current && Math.hypot(camera.position.x - st.boat.x, camera.position.z - st.boat.z) < 500 && (asked.current = true))
+      loadProp('dh-boat.glb').then((o) => setObj(o.clone())).catch(() => {});
+    const r = ref.current;
+    if (!r) return;
+    r.visible = !!on && Math.hypot(camera.position.x - st.boat.x, camera.position.z - st.boat.z) < 600;
+    if (!r.visible) return;
+    const t = clock.elapsedTime;
+    const sp = st.sailing ? Math.hypot(sim.player.vel[0], sim.player.vel[2]) : 0;
+    r.position.set(st.boat.x, WATER_Y - 0.7 + g.lift + Math.sin(t * 1.3) * 0.07, st.boat.z);
+    // the bow is the model's -x: turned so it leads where you row
+    r.rotation.set(Math.sin(t * 0.9) * 0.025 - Math.min(0.05, sp * 0.006), st.boat.yaw + Math.PI + g.turn, Math.sin(t * 1.1 + 1) * 0.04, 'YXZ');
+  });
+  return <group ref={ref}>{obj && <primitive object={obj} scale={g.scale} />}</group>;
 }
 
 /** a seeded random in 0..1 */
@@ -355,6 +380,7 @@ export function World({ sim }: { sim: Sim }) {
         <Regions />
         <Dens />
         <Animals sim={sim} />
+        <MyBoat sim={sim} />
       </Outdoors>
       <Telegraphs sim={sim} />
       <Interiors sim={sim} />

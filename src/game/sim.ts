@@ -1,8 +1,10 @@
 // The whole game world, stepped once per frame: the player, the bandits in their dens, projectiles, zones on
 // the ground and the little effects the renderer draws. Pure logic: no React, no three.js.
-import { freezes } from './outer';
+import { addRep } from './rep';
+import { freezes, regionAt } from './outer';
 import { REGION_FOLK } from './regions';
 import { LAND_SHOE } from './shoes';
+import { ashore, makeMounts, mountWades, rideMul, sailBlocked, sailFloor, sailing, stepMounts } from './mounts';
 import { makeSnow, snowSpeed, stepSnow, type SnowState } from './snow';
 import { gateAt, stepGates } from './gates';
 import { ROAD_N, roadPoint } from './layout';
@@ -423,6 +425,8 @@ export class Sim {
       f.yaw = Math.atan2(n.x, n.z);
     });
     DENS.forEach((d, di) => d.land && this.makeDen(d, di));
+    // 坐骑 (mounts.ts): my horse and my camel, benched at their stables until whistled; the boat
+    (this as any).mt = makeMounts(this);
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -902,6 +906,11 @@ export class Sim {
         if (land) giveGear(this, LAND_SHOE[land], `${def.name.split(' · ')[1] ?? def.name}留下了一双靴子`);
       }
       if ((def as any).rival !== undefined) rivalBeaten(this, def);
+      // 声望: the four lands remember who rid them of their outlaws
+      {
+        const land = DENS[(def as any).den]?.land;
+        if (land) addRep(this, land, (def as any).boss ? 60 : (def as any).elite ? 6 : 2, (def as any).boss ? `击败${def.name}` : '');
+      }
       onEndKill(this, def);
       lhKill(this, def);
       wpnKill(this, att, def);
@@ -1058,6 +1067,7 @@ export class Sim {
     const P = this.progress;
     const ups = gainXp(P, q.xp);
     this.text(this.player, `经验 +${q.xp}`, '#a5f3fc');
+    if (q.v7) addRep(this, regionAt(this.player.pos[0], this.player.pos[2]), 25, q.title);
     earn(this, 20);
     if (ups > 0) {
       const p = this.player;
@@ -1272,7 +1282,7 @@ export class Sim {
       for (const k of ['speed', 'dmg', 'regen', 'haste'] as const) if (B[k] > 0) B[k] = Math.max(0, B[k] - dt);
       if (B.regen > 0 && pl.hp > 0) pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.012 * dt);
       const G = gearOf(this.progress);
-      const ride = this.riding >= 0 ? 2.3 * (policyNow(this)?.ride ?? 1) * (1 + G.ride) : 1;
+      const ride = this.riding >= 0 ? rideMul(this, this.animals[this.riding]) * (policyNow(this)?.ride ?? 1) * (1 + G.ride) : sailing(this) ? 1.75 : 1;
       // (a 糖葫芦 and a 神行符 don't add up: the stronger one counts; sure-footed boots on 雪岭 never slow)
       const boost = Math.max(B.speed > 0 ? 1.25 : 1, B.haste > 0 ? 1.4 : 1);
       (pl as any).spdMul = boost * ride * (1 + G.spd) * (1 + xwOf(this.progress).spd) * (lhMods(this)?.spd ?? 1) * kitSpeed(pl) * (this.riding >= 0 ? 1 : G.snow ? Math.max(1, snowSpeed(this, pl)) : snowSpeed(this, pl));
@@ -1291,6 +1301,7 @@ export class Sim {
           this.riding = -1;
         }
       }
+      stepMounts(this, dt);
       stepSpar(this, dt);
       stepArena(this, dt);
       stepRivals(this, dt);
@@ -1459,7 +1470,7 @@ export class Sim {
       }
       return;
     }
-    if (this.riding >= 0) inp = { ...inp, attack: false, dodge: false, ultHeld: false, skills: inp.skills.map(() => false) };
+    if (this.riding >= 0 || sailing(this)) inp = { ...inp, attack: false, dodge: false, jump: false, ultHeld: false, skills: inp.skills.map(() => false) };
     const cy = inp.camYaw;
     const fx = -Math.sin(cy);
     const fz = -Math.cos(cy);
@@ -1474,6 +1485,7 @@ export class Sim {
     }
     (f as any).wish = this.ultCharge !== null ? [0, 0] : [mx, mz];
     if (inp.interact && this.riding >= 0) doTouch(this, { kind: 'dismount', id: this.riding, label: '' });
+    else if (inp.interact && sailing(this)) ashore(this);
     else if (inp.interact && this.near < 0 && this.door !== -1 && this.dialog < 0) this.useDoor();
     else if (inp.interact && this.near < 0 && this.touch && this.dialog < 0 && !this.game) {
       if (JH_TOUCH.includes(this.touch.kind)) doJhTouch(this, this.touch);
@@ -1838,7 +1850,8 @@ export class Sim {
     // start, slow to stop, slow to turn); Rig lays the body flat in a stroke, or treads water when still
     const gh = groundHeight(f.pos[0], f.pos[2]);
     const iced = ICE.on && freezes(f.pos[0], f.pos[2]);
-    const swim = !iced && gh < WATER_Y - 1.2 && f.pos[1] < WATER_Y - 0.9 && f.hp > 0 && bodyR(f) === 0;
+    const deck = f.id === PLAYER ? sailFloor(this) : null;
+    const swim = deck === null && !iced && gh < WATER_Y - 1.2 && f.pos[1] < WATER_Y - 0.9 && f.hp > 0 && bodyR(f) === 0;
     (f as any).swim = swim ? 1 : 0;
     const canWalk = f.hp > 0 && f.st.root <= 0 && f.st.stun <= 0 && f.st.kneel <= 0 && (f.act === 'idle' || f.act === 'run' || f.act === 'jump' || (f.act === 'attack' && f.team === 'player' && f.actT > f.actDur * 0.7));
     const sk = f.run && !SKILLS[f.run.id]?.parallel ? SKILLS[f.run.id] : null;
@@ -1858,7 +1871,7 @@ export class Sim {
     if (sk?.move) sk.move(this, f, wish, dt);
     else if (canWalk) {
       // companions keep up with you (they used to trot at a bandit's pace and arrive when the fight was over)
-      let spd = (f.team === 'player' ? RUN : (f as any).comp ? RUN * ((f as any).dash ?? 1) : NPC_RUN) * (f.st.slow > 0 ? 0.5 : 1) * (f.st.daze > 0 ? 0.5 : 1) * (f.st.rage > 0 ? RAGE.move : 1) * (f.st.weak > 0 ? 0.8 : 1) * ((f as any).spdMul ?? 1) * (gh < WATER_Y - 0.5 && !iced && !(f as any).waterborne && !(f.id === PLAYER && (gearOf(this.progress).swim || (!swim && gearOf(this.progress).wade))) ? (swim ? 0.62 : 0.55) : 1); // wading slows you, swimming a little less (水寇 and the 蛟珠's wearer go as fast in water)
+      let spd = (f.team === 'player' ? RUN : (f as any).comp ? RUN * ((f as any).dash ?? 1) : NPC_RUN) * (f.st.slow > 0 ? 0.5 : 1) * (f.st.daze > 0 ? 0.5 : 1) * (f.st.rage > 0 ? RAGE.move : 1) * (f.st.weak > 0 ? 0.8 : 1) * ((f as any).spdMul ?? 1) * (gh < WATER_Y - 0.5 && deck === null && !iced && !(f as any).waterborne && !(f.id === PLAYER && (gearOf(this.progress).swim || (!swim && (gearOf(this.progress).wade || mountWades(this))))) ? (swim ? 0.62 : 0.55) : 1); // wading slows you, swimming a little less (水寇 and the 蛟珠's wearer go as fast in water)
       if (!f.aggro && f.team === 'sect' && Math.hypot(f.pos[0] - (f.home?.[0] ?? 0), f.pos[2] - (f.home?.[1] ?? 0)) < 6) spd *= 0.6; // strolling about at home
       const k = swim ? 2.6 : f.grounded ? 14 : 4;
       const tx = wish[0] * spd;
@@ -1925,8 +1938,14 @@ export class Sim {
       f.vel[0] = f.vel[2] = 0;
     }
     if (!roomAt(f.pos[0], f.pos[2])) clampWorld(f.pos);
+    // a boat stops at the shore (F there to step out)
+    if (deck !== null && sailBlocked(f.pos[0], f.pos[2])) {
+      f.pos[0] = ox;
+      f.pos[2] = oz;
+      f.vel[0] = f.vel[2] = 0;
+    }
     // too steep to walk up: slide along the slope if one way is easier, otherwise stop (mountains are walls)
-    if (f.grounded && groundHeight(ox, oz) > WATER_Y - 0.5) {
+    if (f.grounded && deck === null && groundHeight(ox, oz) > WATER_Y - 0.5) {
       // (out of the water you can always climb the bank)
       const steep = (x: number, z: number) => {
         const step = Math.hypot(x - ox, z - oz);
@@ -1951,7 +1970,7 @@ export class Sim {
         }
       } else (f as any).boxedT = 0;
     }
-    const g = floorAt(f.pos[0], f.pos[2], f.pos[1]);
+    const g = deck ?? floorAt(f.pos[0], f.pos[2], f.pos[1]);
     if (f.pos[1] <= g) {
       f.pos[1] = g;
       const vy = f.vel[1];

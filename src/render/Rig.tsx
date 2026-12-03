@@ -1,5 +1,6 @@
 // One fighter's body: the model (Tripo + Mixamo rig), its clips, the clip for what the sim says it's doing.
 // Every model shares the Mixamo skeleton, so a model without moves of its own borrows another's.
+import { sailing, saddleH } from '../game/mounts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
@@ -439,7 +440,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       }
     }
     // in the saddle: sat up on the horse's back
-    const saddle = f.id === 0 && sim.riding >= 0 ? 1.05 : 0;
+    const saddle = f.id === 0 && sim.riding >= 0 ? saddleH(sim) : 0;
     g.position.set(f.pos[0], f.pos[1] - (f.act === 'burrow' ? 1.3 : 0) + saddle, f.pos[2]);
     g.rotation.y = f.yaw + Math.PI;
     // what the player wears (wardrobe.ts): his outfit's body (loaded when it changes), the pieces put on when they
@@ -514,7 +515,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     }
     // which clip: the anim key, falling back to something close
     let key = f.anim;
-    if (f.id === 0 && sim.riding >= 0 && (key === 'run' || key === 'walk')) key = 'idle';
+    if (f.id === 0 && (sim.riding >= 0 || sailing(sim)) && (key === 'run' || key === 'walk')) key = 'idle';
     if (!actions[key]) key = /^(skill|kr_|aq_|fy_|yr_|tz_|jy_|dx_)/.test(key) ? 'skill_slash' : key === 'channel' ? 'skill_spell' : 'idle';
     if (!actions[key]) key = 'idle';
     // afloat: a stroke when moving, treading water (upright, low, bobbing) when still

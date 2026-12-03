@@ -434,6 +434,8 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .mseal.g2 { border-width: 2px; }
 .mseal.base { background: #5a4a38; color: #f1e2c0; border-color: #8a7050; }
 .bag-mats { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 8px 0; font-size: 13px; }
+.bag-mounts { margin: 8px 0; padding: 6px 8px; border: 1px solid rgba(200, 170, 110, 0.25); border-radius: 6px; }
+.bag-mt-head { font-size: 13px; color: #e8d3a0; margin-bottom: 4px; }
 .bag-mat { display: inline-flex; align-items: center; gap: 4px; background: #fff8e6; border: 1px solid #d8c08a; border-radius: 4px; padding: 2px 6px 2px 2px; }
 .ward-open { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 /* ---- 同伴 (ui/Party.tsx): two at your side, the roster below */

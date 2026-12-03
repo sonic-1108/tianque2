@@ -1,4 +1,5 @@
 // The page: the start screen until a path is chosen, then the 3D view with the HUD over it.
+import { whistle } from './game/mounts';
 import { finish as finishEvent, startEvent } from './game/events';
 import { pickBless, startLunhui } from './game/lunhui';
 import { BREAKABLES } from './game/breakables';
@@ -85,6 +86,7 @@ export function App() {
       if (e.code === 'KeyC' && (!sim.game || sim.game.kind === 'bag')) sim.game = { kind: 'ward' };
       else if (e.code === 'KeyC' && sim.game?.kind === 'ward') sim.game = null;
       if (e.code === 'KeyH' && !sim.game && sim.dialog < 0) use(sim, 'plaster') || sim.toast('包袱里没有金疮药（云游道人那里有卖）');
+      if (e.code === 'KeyX' && !sim.game && sim.dialog < 0) whistle(sim);
       if (e.code === 'Escape') {
         setTree(false);
         setBigMap(false);

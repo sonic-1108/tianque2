@@ -479,3 +479,14 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   kind `gear` (economy.ts; play.ts buy gives them, `giveGear`); the atlas shows who sells each. Gear running speed is
   capped at `SPD_CAP` 0.45. 神行符 `haste` (bag item): 60 s x1.4 (the stronger of it and 糖葫芦 counts). Test: scratch
   ow/shoes.mts (sellers, old save, speed, wading, a lord's boots) and ow/shoeui.cjs (bag and atlas lists).
+- 坐骑和船 (owner: a mount of your own; `src/game/mounts.ts`): `BREEDS` (four horses from 马贩 · 乌恩 at 敕勒川, two camels from
+  胡商 · 康萨保 at 月泉镇; the better ones need that land's 声望), `SADDLES`, `HOOVES` (铁蹄掌 wades unslowed, 踏雪 also sand
+  and snow), fodder / 豆饼 raise 亲密 (`bond`, up to +10%). Saved in `P.mt` (`have`, `cur`, `saddle`, `hoof`, `bond`,
+  `boat`). Two beasts made last in the Sim (`makeMounts`, `mine`, `away` while stabled); X whistles the chosen one in from
+  behind (`whistle`), left 320 m behind it goes home; `rideMul` (camels x1.4 on sand, horses slower there), `saddleH`
+  (camel 1.75). Bag shows them (换). The boat (陈三伯, 600 文): moored at `boatHome()` off 望潮镇's pier, F to board,
+  the deck is the floor (`sailFloor`), land stops it (`sailBlocked`), F near land to step ashore; drawn by World.tsx
+  `MyBoat`; towed home when you're 700 m off. Test: scratch ow/mounts.mts, ow/mountui.cjs.
+- 声望 (`src/game/rep.ts`): `P.rep` per land, tiers 陌生 / 友善 60 / 敬重 180 / 崇敬 400 (the land's title) / 传奇 800,
+  each tier 5% off that land's prices (`repOffHere` in play.ts priceOf). From the land's dens (2, elite 6, lord 60) and
+  第六章 hand-ins (25). rep.ts must not import play.ts (economy → mounts → rep → play → economy loop at load).

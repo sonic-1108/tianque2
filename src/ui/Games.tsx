@@ -1,5 +1,6 @@
 // The little games and panels of 玩法 (game/play.ts): the notice board, the bag, fishing, lantern riddles, the
 // imperial exam, the cases at the drum, the morning court, dice and pot throwing. Space or F plays; Esc leaves.
+import { breed, bondOf, chooseMount, curBreed, HOOVES, mt, SADDLES } from '../game/mounts';
 import { Online } from './Online';
 import { LunhuiPick } from './Lunhui';
 import { VillagePlay } from './VillagePlay';
@@ -267,6 +268,47 @@ function Board({ sim, court, onClose }: { sim: Sim; court: boolean; onClose: () 
 }
 
 // ---------------------------------------------------------------- 包袱
+/** the bag's 坐骑 line: your mounts (换), their tack, how close each is to you, the boat */
+function MountLine({ sim }: { sim: Sim }) {
+  const [, setN] = useState(0);
+  const P = sim.progress, m = mt(P);
+  if (!m.have.length && !m.boat) return null;
+  const cur = curBreed(P);
+  return (
+    <div className="bag-mounts">
+      <div className="bag-mt-head">
+        坐骑 · {SADDLES[m.saddle].name} · {HOOVES[m.hoof].name}
+        {m.boat && ' · 渔船（望潮镇码头）'}
+        <span className="bag-desc"> X 吹哨叫它来</span>
+      </div>
+      {m.have.map((id) => {
+        const b = breed(id)!;
+        return (
+          <div key={id} className="bag-item">
+            <div>
+              <b style={{ color: b.coat === '#2a2624' ? undefined : b.coat }}>{b.name}</b>
+              {cur?.id === id && ' · 骑着它'}
+              <div className="bag-desc">
+                {b.desc} · 亲密 {bondOf(P, id)}/100 · 快 {Math.round((b.spd - 1) * 100)}%{b.kind === 'camel' ? '（沙地更快）' : ''}
+              </div>
+            </div>
+            {cur?.id !== id && (
+              <button
+                onClick={() => {
+                  chooseMount(sim, id);
+                  setN((k) => k + 1);
+                }}
+              >
+                换
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Bag({ sim, onClose }: { sim: Sim; onClose: () => void }) {
   const [, setN] = useState(0);
   const P = sim.progress, B = bag(P);
@@ -282,6 +324,7 @@ function Bag({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         <button onClick={() => (sim.game = { kind: 'atlas' })}>兵器图谱 · 素材 (G)</button>
         <button onClick={() => (sim.game = { kind: 'party' })}>同伴 (P)</button>
       </div>
+      <MountLine sim={sim} />
       {items.some(([id]) => MATS[id]) && (
         <div className="bag-mats">
           {items.filter(([id]) => MATS[id]).map(([id, n]) => (

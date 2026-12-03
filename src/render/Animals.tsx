@@ -83,14 +83,14 @@ function Beast({ sim, a }: { sim: Sim; a: Animal }) {
       alive = false;
     };
   }, [near, body, s]);
-  const live = useMemo(() => ({ w: 0, hop: 0 }), []);
+  const live = useMemo(() => ({ w: 0, hop: 0, coat: '' }), []);
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
     const p = sim.player.pos;
     const d = Math.hypot(a.x - p[0], a.z - p[2]);
     if (!near && d < SHOW_R) setNear(true);
-    const vis = d < SHOW_R && sim.indoor < 0 && !(a as any).caught && !(a as any).dead;
+    const vis = d < SHOW_R && sim.indoor < 0 && !(a as any).caught && !(a as any).dead && !(a as any).away;
     g.visible = vis;
     if (!vis || !body) return;
     // a hare bounds, the rest keep to the ground
@@ -110,6 +110,22 @@ function Beast({ sim, a }: { sim: Sim; a: Animal }) {
       body.walk.setEffectiveTimeScale(Math.max(0.3, Math.min(4.5, pace)));
     }
     body.mixer.update(dt);
+    // your own mount wears its breed's coat (mounts.ts)
+    const coat = (a as any).coat as string | undefined;
+    if (coat && coat !== live.coat) {
+      live.coat = coat;
+      const c = new THREE.Color(coat);
+      body.obj.traverse((o: any) => {
+        if (!o.isMesh) return;
+        if (!o.userData.ownMat) {
+          o.material = o.material.clone();
+          o.userData.ownMat = true;
+          o.userData.base = o.material.color.clone();
+        }
+        // a tint that keeps the texture's markings: lighter coats lift it, darker ones press it down
+        o.material.color.copy(o.userData.base).multiply(new THREE.Color(Math.min(1.6, c.r * 1.9), Math.min(1.6, c.g * 1.9), Math.min(1.6, c.b * 1.9)));
+      });
+    }
     // breathing while it stands
     const br = 1 + Math.sin(sim.time * 2.1 + a.id) * 0.012 * (1 - live.w);
     body.obj.scale.set(body.kit.scale, body.kit.scale * br, body.kit.scale);

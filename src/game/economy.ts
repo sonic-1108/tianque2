@@ -3,8 +3,9 @@
 // Pure data; sim.ts carries it out, ui/Games.tsx and ui/Dialog.tsx show it.
 import { EL, GRADE_NAME, MATS } from './mats';
 import { SHOES, shoeLine } from './shoes';
+import { BREEDS, HOOVES, SADDLES, mountWare } from './mounts';
 
-export type ItemKind = 'food' | 'service' | 'keep' | 'tool' | 'fish' | 'catch' | 'mat' | 'game' | 'gear';
+export type ItemKind = 'food' | 'service' | 'keep' | 'tool' | 'fish' | 'catch' | 'mat' | 'game' | 'gear' | 'mount';
 export interface Item {
   id: string;
   name: string;
@@ -17,6 +18,8 @@ export const ITEMS: Record<string, Item> = {
   noodle: { id: 'noodle', name: '热汤面', price: 8, kind: 'food', desc: '一大碗，回六成气血' },
   peach: { id: 'peach', name: '鲜桃', price: 2, kind: 'keep', desc: '甜，回一点气血，也能送人' },
   tanghulu: { id: 'tanghulu', name: '糖葫芦', price: 3, kind: 'keep', desc: '吃了脚下生风（跑得快一阵），孩子们最爱' },
+  fodder: { id: 'fodder', name: '草料', price: 4, kind: 'keep', desc: '一捆干草，喂给自己的坐骑（亲密 +5）' },
+  beancake: { id: 'beancake', name: '豆饼', price: 14, kind: 'keep', desc: '马最爱的豆饼（亲密 +12）' },
   haste: { id: 'haste', name: '神行符', price: 30, kind: 'keep', desc: '贴在腿上，一分钟里跑得快四成（B 打开包袱用）' },
   tea: { id: 'tea', name: '清茶', price: 4, kind: 'food', desc: '回两成气血，顺便听一段书' },
   wine: { id: 'wine', name: '杏花酿', price: 12, kind: 'keep', desc: '喝了气血慢慢回，也是好礼' },
@@ -59,6 +62,11 @@ export const ITEMS: Record<string, Item> = {
 };
 
 /** who sells what (by the folk's name) */
+// 坐骑 (mounts.ts): horses, camels, tack and the boat, as wares (buying one gives it)
+for (const id of [...BREEDS.map((b) => 'm:' + b.id), ...SADDLES.slice(1).map((_, i) => 'saddle:' + (i + 1)), ...HOOVES.slice(1).map((_, i) => 'hoof:' + (i + 1)), 'boat']) {
+  const w = mountWare(id)!;
+  ITEMS[id] = { id, name: w.name, price: w.price, kind: 'mount', desc: w.desc };
+}
 // 鞋履 (shoes.ts): the pairs a seller has, as wares (buying one gives the gear)
 for (const sh of SHOES) if (sh.seller) ITEMS[sh.id] = { id: sh.id, name: sh.name, price: sh.coins, kind: 'gear', desc: shoeLine(sh) };
 export const SHOPS: Record<string, string[]> = {
@@ -79,14 +87,14 @@ export const SHOPS: Record<string, string[]> = {
   '跑堂 · 小六子': ['noodle', 'wine'],
   '猎户 · 韩老三': ['bow'],
   '豆腐坊 · 孙二娘': ['tofu'],
-  '货郎 · 钱小二': ['plaster', 'lantern', 'jar', 'b1', 'haste'],
+  '货郎 · 钱小二': ['plaster', 'lantern', 'jar', 'b1', 'haste', 'fodder'],
   '药铺 · 白掌柜': ['plaster'],
   '酒楼 · 何掌柜': ['feast', 'wine'],
   '绣娘 · 阿秀': ['silk', 'rouge', 'b2'],
   // 四方: each land's own shoes in its town (the 神行符 at the inns and the herb women too)
-  '马贩 · 乌恩': ['b5'],
-  '胡商 · 康萨保': ['b6', 'haste'],
-  '渔老大 · 陈三伯': ['b7'],
+  '马贩 · 乌恩': ['m:qingcong', 'm:zaohong', 'm:wuzhui', 'm:hanxue', 'saddle:1', 'saddle:2', 'saddle:3', 'hoof:1', 'hoof:2', 'fodder', 'beancake', 'b5'],
+  '胡商 · 康萨保': ['m:tuo', 'm:baituo', 'fodder', 'b6', 'haste'],
+  '渔老大 · 陈三伯': ['boat', 'b7'],
   '银匠': ['b8'],
   '草医 · 吴婆': ['haste'],
   '奶茶阿婆': ['haste'],

@@ -13,6 +13,8 @@ import { BOARDS, DRUM, ctWorld, CT_POS } from './court';
 import { FOE_KINDS } from './foes';
 import { POLICY_DREAD, shiftDread, warPrice } from './conflict';
 import { fullHp, giveGear, owned } from './jianghu';
+import { ashore, board, boatNear, curBreed, feed, giveMount, isMine, mountBlock, sailing, shoreNear } from './mounts';
+import { repOffHere } from './rep';
 import { GLOW_LOTUS, LOTUS, glowLotusNow, lotusNear, pickGlowLotus, pickLotus } from './snow';
 import { GATES, GATE_R, gateAt, lit } from './gates';
 import { fishMats } from './forge';
@@ -99,7 +101,7 @@ export function giveXp(s: Sim, n: number) {
 export const policyNow = (s: Sim) => (s.policy && s.policy.until > s.worldT ? POLICY[s.policy.id] : null);
 export const priceOf = (s: Sim, id: string) => {
   const base = ITEMS[id].price;
-  const k = (policyNow(s)?.price ?? 1) * warPrice(s);
+  const k = (policyNow(s)?.price ?? 1) * warPrice(s) * (1 - repOffHere(s));
   return Math.max(1, Math.round(base * k));
 };
 
@@ -111,12 +113,20 @@ export function buy(s: Sim, id: string): boolean {
     return false;
   }
   if (id === 'mooncake' && s.clock.festival?.name !== '中秋') return false;
+  if (it.kind === 'mount') {
+    const why = mountBlock(s, id);
+    if (why) {
+      s.toast(why);
+      return false;
+    }
+  }
   if (purse(P) < cost) {
     s.toast(`铜钱不够：${it.name}要 ${cost} 文，你只有 ${purse(P)} 文`);
     return false;
   }
   P.coins = purse(P) - cost;
   if (it.kind === 'gear') giveGear(s, id, '买了一双鞋');
+  else if (it.kind === 'mount') giveMount(s, id);
   else if (it.kind === 'service') {
     s.buffs.dmg = 180;
     s.toast('屠铁塔把你的兵器磨得雪亮：三分钟内伤害提高一成半');
@@ -160,6 +170,10 @@ export function use(s: Sim, id: string): boolean {
       s.buffs.speed = 90;
       s.toast('又酸又甜！脚下生风，跑得快了一阵。');
       break;
+    case 'fodder':
+    case 'beancake':
+      if (!feed(s, id)) return false;
+      break;
     case 'haste':
       s.buffs.haste = 60;
       s.toast('神行符往腿上一贴，两腿生风：一分钟里跑得快四成。');
@@ -196,7 +210,7 @@ export function use(s: Sim, id: string): boolean {
   save(P);
   return true;
 }
-export const usable = (id: string) => ['peach', 'tanghulu', 'haste', 'wine', 'plaster', 'book', 'glowlotus'].includes(id) || ITEMS[id]?.kind === 'food';
+export const usable = (id: string) => ['peach', 'tanghulu', 'haste', 'fodder', 'beancake', 'wine', 'plaster', 'book', 'glowlotus'].includes(id) || ITEMS[id]?.kind === 'food';
 /** sells everything of these kinds in the bag to a buyer (at half price) */
 export function sell(s: Sim, kinds: ItemKind[]): number {
   const P = s.progress, B = bag(P);
@@ -254,11 +268,12 @@ export function makeHerbs(): Herb[] {
 }
 export { BOARDS, DRUM };
 
-export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate'; id: number; label: string };
+export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore'; id: number; label: string };
 /** what's within reach to do something with (when nobody is there to talk to and no door) */
 export function touchable(s: Sim): Touch | null {
   const p = s.player.pos;
-  if (s.riding >= 0) return { kind: 'dismount', id: s.riding, label: '下马' };
+  if (s.riding >= 0) return { kind: 'dismount', id: s.riding, label: s.animals[s.riding]?.kind === 'camel' ? '下骆驼' : '下马' };
+  if (sailing(s)) return { kind: 'ashore', id: 0, label: shoreNear(s) ? '上岸' : '划近岸边才能上岸' };
   if (s.indoor >= 0) return null;
   let best: Touch | null = null, bd = 9;
   const offer = (t: Touch, d: number, r: number) => {
@@ -271,8 +286,11 @@ export function touchable(s: Sim): Touch | null {
     if ((a as any).caught) continue;
     const d = Math.hypot(a.x - p[0], a.z - p[2]);
     if (a.kind === 'hen') offer({ kind: 'hen', id: a.id, label: '抓鸡' }, d, 1.7);
-    if (a.kind === 'horse') offer({ kind: 'horse', id: a.id, label: '骑马' }, d, 2.4);
+    if ((a as any).away) continue;
+    if (a.kind === 'horse') offer({ kind: 'horse', id: a.id, label: isMine(a) ? `骑上${curBreed(s.progress)?.name ?? '马'}` : '骑马' }, d, 2.4);
+    if (a.kind === 'camel' && isMine(a)) offer({ kind: 'horse', id: a.id, label: `骑上${curBreed(s.progress)?.name ?? '骆驼'}` }, d, 2.8);
   }
+  if (boatNear(s)) offer({ kind: 'boat', id: 0, label: '上船' }, 2, 9);
   s.herbs.forEach((h, i) => h.back <= s.worldT && offer({ kind: 'herb', id: i, label: '采血参' }, Math.hypot(h.x - p[0], h.z - p[2]), 1.8));
   BOARDS.forEach(([x, z], i) => offer({ kind: 'board', id: i, label: '看告示' }, Math.hypot(x - p[0], z - p[2]), 2.6));
   offer({ kind: 'drum', id: 0, label: '擂鼓' }, Math.hypot(DRUM[0] - p[0], DRUM[1] - p[2]), 3.2);
@@ -310,9 +328,15 @@ export function doTouch(s: Sim, t: Touch) {
       (a as any).ridden = true;
       a.state = 'graze';
       p.pos = [a.x, groundHeight(a.x, a.z), a.z];
-      s.toast('骑上了驿马。跑起来快多了，F 下马（骑马时不能出招）');
+      s.toast(isMine(a) ? `骑上了${curBreed(P)?.name}。F 下来（骑着不能出招）` : '骑上了驿马。跑起来快多了，F 下马（骑马时不能出招）');
       return;
     }
+    case 'boat':
+      board(s);
+      return;
+    case 'ashore':
+      ashore(s);
+      return;
     case 'dismount': {
       const a = s.animals[s.riding];
       s.riding = -1;
@@ -320,7 +344,7 @@ export function doTouch(s: Sim, t: Touch) {
       a.speed = 0;
       a.home = [a.x, a.z];
       p.pos = [a.x + Math.cos(a.yaw) * 1.4, groundHeight(a.x, a.z), a.z - Math.sin(a.yaw) * 1.4];
-      s.toast('下了马。驿马会在原地等你。');
+      s.toast(isMine(a) ? `下来了。${curBreed(P)?.name}在这儿等你（走远了它会自己回家，X 吹哨再叫）` : '下了马。驿马会在原地等你。');
       return;
     }
     case 'board':
