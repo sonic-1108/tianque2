@@ -66,7 +66,7 @@ export interface Fighter {
   master?: boolean;
 }
 
-export type ShotLook = 'arrow' | 'rock' | 'talisman' | 'note' | 'orb' | 'crescent';
+export type ShotLook = 'arrow' | 'rock' | 'talisman' | 'note' | 'orb' | 'crescent' | 'sword' | 'notice' | 'hawk' | 'swarm' | 'worm';
 export interface Projectile {
   owner: number;
   skill: string;

@@ -40,7 +40,8 @@ import { BAR_KEYS, BAR_R, Progress, STORY_V, gainXp, load, playerMaxHp, pointsAt
 import { WANDERER, heroOf } from './heroes';
 import { SKILLS } from './skills';
 import './moves2';
-import { kitAfter, kitGuard, kitHidden, kitSpeed, kitStep, kitSwing } from './kit';
+import { houseCol, kitAfter, kitGuard, kitHidden, kitSpeed, kitStep, kitSwing } from './kit';
+import { LOOKS, LookCtx } from './looks';
 import { NPCS, QUESTS, fromStory, type NpcRole } from './quests';
 import { controlRemote, hostKill, makeCoopSlots } from '../net/coop';
 import { makeGhosts } from '../net/world';
@@ -741,7 +742,7 @@ export class Sim {
     }
     if (att.id === PLAYER) this.lastTarget = def.id;
     const heavy = !!(o.heavy || o.launch || o.down || (o.knock ?? 0) >= 6 || crit || dmg > def.maxHp * 0.12);
-    this.emit({ k: 'hit', x: def.pos[0], y: def.pos[1] + 1.1, z: def.pos[2], id: att.id, to: def.id, n: dmg, heavy, crit, color: o.color });
+    this.emit({ k: 'hit', x: def.pos[0], y: def.pos[1] + 1.1, z: def.pos[2], id: att.id, to: def.id, n: dmg, heavy, crit, color: o.color, skill: att.run?.id });
     if ((att.id === PLAYER || def.id === PLAYER) && !o.noScale) this.hitstop = Math.max(this.hitstop, heavy ? 0.12 : 0.07);
     // for the renderer: the body flashes and jolts back the way the blow came
     (def as any).hitAt = this.time;
@@ -1178,6 +1179,8 @@ export class Sim {
     // the player's moves hit by their level; foes by a flat share
     f.castMult = f.id === PLAYER ? skillPower(this.progress.skills[id] ?? 1) : 1;
     if (!sk.cast(this, f)) return false;
+    // an old move with a look of its own (game/looksOld.ts): drawn at the press (the kit's moves draw theirs)
+    if (!sk.kit && LOOKS[id]?.cast) LOOKS[id].cast!(new LookCtx(this, f, null, houseCol(f, sk.sect)));
     if (!sk.payOnFire) {
       f.mp -= sk.mp;
       f.cds[id] = sk.cd;

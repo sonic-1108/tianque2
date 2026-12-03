@@ -8,6 +8,8 @@ import type { HitOpts, Sim } from './sim';
 import { SKILLS, type SkillDef } from './skills';
 import { groundHeight, inBuilding, WATER_Y } from './world';
 import { WORLD_R } from './layout';
+import { LOOKS, LookCtx, type ActRes } from './looks';
+import { HOUSE_EL, type El } from './impacts';
 
 const gh = groundHeight;
 const P = (x: number, y: number, z: number): [number, number, number] => [x, y, z];
@@ -282,8 +284,8 @@ interface KitState {
   immune: number;
   marks: number;
   markT: number;
-  seed: { by: number; t: number; dmg: number; r: number } | null;
-  orbit: { n: number; r: number; t: number; dmg: number; every: number; cd: number; a: number } | null;
+  seed: { by: number; t: number; dmg: number; r: number; move?: string } | null;
+  orbit: { n: number; r: number; t: number; dmg: number; every: number; cd: number; a: number; by?: string } | null;
 }
 export const kitOf = (f: Fighter): KitState =>
   ((f as any).kit ??= { parry: 0, parryDmg: 0, absorb: 0, stored: 0, evade: 0, evadeP: 0, thorns: 0, thornsDps: 0, cheat: 0, regen: 0, regenP: 0, speed: 0, speedX: 1, bleedHits: 0, qiBlade: 0, focus: 0, hidden: 0, immune: 0, marks: 0, markT: 0, seed: null, orbit: null });
@@ -367,6 +369,8 @@ const HOUSE_LOOK: Record<string, ShotLook | undefined> = { gongshou: 'arrow', qi
 export function houseColor(house: string, player: string, foe: string) {
   sideCol[house] = [player, foe];
 }
+/** a house's colour on this fighter's side (the old moves' looks use it) */
+export const houseCol = (f: Fighter, house: string) => col(f, house);
 const col = (f: Fighter, house: string, c?: string) => c ?? (sideCol[house] ?? ['#fff', '#ddd'])[f.team === 'player' || f.team === 'ally' ? 0 : 1];
 function spot(s: Sim, f: Fighter, at: Where | undefined, d = 0): [number, number] {
   if (at === 'target') {
@@ -563,17 +567,48 @@ function strike(s: Sim, f: Fighter, o: Fighter, a: { dmg: number; o?: HitOpts; d
 }
 
 // ---------------------------------------------------------------- running an action
-function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
+/** every move by id (the kit's own states that outlive a move find their look through it) */
+const SPECS: Record<string, MoveSpec> = {};
+const ctxOf = (s: Sim, f: Fighter, m: MoveSpec) => new LookCtx(s, f, m, col(f, m.house, m.color));
+/** a foe struck by this move: its look's mark on them, else the house's */
+function struck(s: Sim, f: Fighter, m: MoveSpec, o: Fighter, a: Act | null, color: string, big: boolean) {
+  const L = LOOKS[m.id];
+  // a move with a look of its own marks them its own way (or not at all: the blow's bent air is drawn by Juice)
+  if (!L || (L.hit && L.hit(ctxOf(s, f, m), o, a) === false)) impact(s, o, color, big, m.house);
+}
+/** where a look draws a strike itself, the world still feels it (render/env: grass, dust, marks) */
+function shapeImpact(s: Sim, f: Fighter, m: MoveSpec, a: HitAct, cx: number, cz: number, heavy: boolean) {
+  if (!(a.dmg > 0 || a.r >= 0.6)) return;
+  const el = (LOOKS[m.id]?.el ?? HOUSE_EL[m.house] ?? 'blunt') as El;
+  const [fx, fz] = fwd(s, f), power = heavy ? 0.75 : 0.45;
+  if (a.shape === 'line') s.impact({ k: 'line', x: f.pos[0], y: f.pos[1], z: f.pos[2], x2: f.pos[0] + fx * a.r, z2: f.pos[2] + fz * a.r, r: Math.max(0.5, (a.w ?? 1.2) * 0.75), power, el, src: 'look' });
+  else if (a.shape === 'cone') s.impact({ k: 'arc', x: f.pos[0], y: f.pos[1] + 1, z: f.pos[2], yaw: yawOf(fx, fz), r: a.r, spread: Math.acos(Math.max(-0.95, Math.min(0.95, a.cos ?? 0.3))), power, el, src: 'look' });
+  else s.impact({ k: 'ring', x: cx, y: gh(cx, cz), z: cz, r: a.r, power: Math.min(0.9, 0.3 + a.r * 0.07), el, src: 'look' });
+}
+function run(s: Sim, f: Fighter, m: MoveSpec, a: Act, i = -1, k = 0) {
+  const L = LOOKS[m.id];
+  const own = !!L?.act && !L.keep?.includes(a.k);
+  const res: ActRes = {};
+  const n = runCore(s, f, m, a, own, res);
+  if (own) L!.act!(ctxOf(s, f, m), a, i, res, k);
+  return n;
+}
+function runCore(s: Sim, f: Fighter, m: MoveSpec, a: Act, own: boolean, res: ActRes) {
   const color = col(f, m.house, m.color);
+  const L = LOOKS[m.id];
   switch (a.k) {
     case 'hit': {
       const [cx, cz] = spot(s, f, a.at, a.d);
       const list = inShape(s, f, a, cx, cz);
+      res.list = list;
+      res.x = cx;
+      res.z = cz;
       const [fx, fz] = fwd(s, f);
       const kind = a.fx ?? HOUSE_FX[m.house];
       const real = a.dmg > 0 || a.r >= 0.6; // a 0.1 m, no-damage "hit" is only a cue for its fx
       const heavy = !!(a.o?.heavy || a.o?.launch || a.o?.down || m.ult);
-      if (a.shape === 'line') {
+      if (own) shapeImpact(s, f, m, a, cx, cz, heavy);
+      else if (a.shape === 'line') {
         if (real) s.vfx('kitBeam', P(f.pos[0] + fx * 0.3, f.pos[1] + 1.05, f.pos[2] + fz * 0.3), P(f.pos[0] + fx * a.r, f.pos[1] + 1.05, f.pos[2] + fz * a.r), (a.w ?? 1.2) * 1.5, color, heavy ? 0.4 : 0.28, m.house);
         fxAt(s, kind, f.pos[0] + fx * a.r * 0.5, f.pos[1], f.pos[2] + fz * a.r * 0.5, a.r, color, f);
       } else if (a.shape === 'cone') {
@@ -598,7 +633,7 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
       }
       for (const o of list) {
         strike(s, f, o, a);
-        impact(s, o, color, heavy, m.house);
+        struck(s, f, m, o, a, color, heavy);
       }
       return list.length;
     }
@@ -618,7 +653,8 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
         else go();
       }
       s.vfx('sound', 'throw');
-      {
+      res.t = t;
+      if (!own) {
         const [fx, fz] = fwd(s, f);
         const hand = P(f.pos[0] + fx * 0.7, f.pos[1] + 1.25, f.pos[2] + fz * 0.7);
         s.vfx('sparkBurst', hand, 10, a.color ?? color, 5, 0.07);
@@ -638,8 +674,12 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
         zn.x = f.pos[0];
         zn.z = f.pos[2];
       }
-      fxAt(s, a.fx, x, gh(x, z), z, a.r, a.color ?? color);
-      if (!a.line) s.vfx('ring', P(x, gh(x, z) + 0.06, z), a.r, a.color ?? color, 0.45, 0.16, 0.35);
+      res.x = x;
+      res.z = z;
+      if (!own) {
+        fxAt(s, a.fx, x, gh(x, z), z, a.r, a.color ?? color);
+        if (!a.line) s.vfx('ring', P(x, gh(x, z) + 0.06, z), a.r, a.color ?? color, 0.45, 0.16, 0.35);
+      }
       return 1;
     }
     case 'self': {
@@ -692,9 +732,11 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
       if (a.qiBlade) K.qiBlade = a.qiBlade;
       if (a.focus) K.focus = a.focus;
       if (a.immune) K.immune = a.immune;
-      fxAt(s, a.fx ?? 'qi', f.pos[0], f.pos[1], f.pos[2], 2, color);
-      s.vfx('kitSigil', P(f.pos[0], gh(f.pos[0], f.pos[2]), f.pos[2]), 2.2, color, 0.9, 1.6, m.house);
-      s.vfx('embers', P(f.pos[0], f.pos[1] + 0.3, f.pos[2]), 26, color, 0.7, 3.2, 0.08);
+      if (!own) {
+        fxAt(s, a.fx ?? 'qi', f.pos[0], f.pos[1], f.pos[2], 2, color);
+        s.vfx('kitSigil', P(f.pos[0], gh(f.pos[0], f.pos[2]), f.pos[2]), 2.2, color, 0.9, 1.6, m.house);
+        s.vfx('embers', P(f.pos[0], f.pos[1] + 0.3, f.pos[2]), 26, color, 0.7, 3.2, 0.08);
+      }
       return 1;
     }
     case 'allies': {
@@ -707,15 +749,18 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
           K.regen = a.regen[1];
         }
         if (a.cleanse) cleanse(o);
+        (res.list ??= []).push(o);
+        if (own) continue;
         fxAt(s, a.fx ?? 'holy', o.pos[0], o.pos[1], o.pos[2], 1.2, color);
         s.vfx('embers', P(o.pos[0], o.pos[1] + 0.3, o.pos[2]), 16, color, 0.6, 3, 0.07);
       }
-      s.vfx('kitSigil', P(f.pos[0], gh(f.pos[0], f.pos[2]), f.pos[2]), a.r, color, 0.9, 1, m.house);
+      if (!own) s.vfx('kitSigil', P(f.pos[0], gh(f.pos[0], f.pos[2]), f.pos[2]), a.r, color, 0.9, 1, m.house);
       return 1;
     }
     case 'blink': {
       const [fx, fz] = fwd(s, f);
       const from: [number, number, number] = [...f.pos];
+      res.from = from;
       if (a.to === 'ahead' || a.to === 'back') {
         const k = a.to === 'back' ? -1 : 1;
         for (let d = a.d; d > 1; d -= 1) if (stepTo(s, f, f.pos[0] + fx * d * k, f.pos[2] + fz * d * k)) break;
@@ -727,18 +772,22 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
           const tp: [number, number, number] = [...t.pos];
           t.pos = [...f.pos];
           f.pos = tp;
-          fxAt(s, 'earth', t.pos[0], t.pos[1], t.pos[2], 1.5, color);
+          res.t = t;
+          if (!own) fxAt(s, 'earth', t.pos[0], t.pos[1], t.pos[2], 1.5, color);
         } else {
           const ox = t.pos[0] - f.pos[0], oz = t.pos[2] - f.pos[2], L = Math.hypot(ox, oz) || 1;
           const k = a.to === 'behind' ? 1.4 : -1.4;
           stepTo(s, f, t.pos[0] + (ox / L) * k, t.pos[2] + (oz / L) * k) || stepTo(s, f, t.pos[0] - (ox / L) * 1.4, t.pos[2] - (oz / L) * 1.4);
           s.faceTo(f, t.pos[0], t.pos[2]);
+          res.t = t;
         }
       }
-      fxAt(s, 'shadow', from[0], from[1], from[2], 1.2, color);
-      fxAt(s, 'shadow', f.pos[0], f.pos[1], f.pos[2], 1.2, color);
-      s.vfx('kitBeam', P(from[0], from[1] + 1, from[2]), P(f.pos[0], f.pos[1] + 1, f.pos[2]), 0.9, color, 0.3);
-      s.vfx('sparkBurst', P(f.pos[0], f.pos[1] + 1, f.pos[2]), 14, color, 5, 0.07);
+      if (!own) {
+        fxAt(s, 'shadow', from[0], from[1], from[2], 1.2, color);
+        fxAt(s, 'shadow', f.pos[0], f.pos[1], f.pos[2], 1.2, color);
+        s.vfx('kitBeam', P(from[0], from[1] + 1, from[2]), P(f.pos[0], f.pos[1] + 1, f.pos[2]), 0.9, color, 0.3);
+        s.vfx('sparkBurst', P(f.pos[0], f.pos[1] + 1, f.pos[2]), 14, color, 5, 0.07);
+      }
       return 1;
     }
     case 'pull': {
@@ -748,15 +797,18 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
         o.vel[0] += ((f.pos[0] - o.pos[0]) / d) * a.power;
         o.vel[2] += ((f.pos[2] - o.pos[2]) / d) * a.power;
         s.hit(f, o, 10, { flinch: true });
-        s.vfx('chain', P(o.pos[0], o.pos[1] + 1.1, o.pos[2]), P(f.pos[0], f.pos[1] + 1.2, f.pos[2]), 0.45);
+        (res.list ??= []).push(o);
+        if (!own) s.vfx('chain', P(o.pos[0], o.pos[1] + 1.1, o.pos[2]), P(f.pos[0], f.pos[1] + 1.2, f.pos[2]), 0.45);
         if (a.mpDrain) {
           const t = Math.min(o.mp, a.mpDrain);
           o.mp -= t;
           f.mp = Math.min(f.maxMp, f.mp + t);
         }
       }
-      fxAt(s, 'wind', f.pos[0], f.pos[1], f.pos[2], a.r, color);
-      s.vfx('ring', P(f.pos[0], gh(f.pos[0], f.pos[2]) + 0.06, f.pos[2]), a.r, color, 0.5, 0.12, 0.2);
+      if (!own) {
+        fxAt(s, 'wind', f.pos[0], f.pos[1], f.pos[2], a.r, color);
+        s.vfx('ring', P(f.pos[0], gh(f.pos[0], f.pos[2]) + 0.06, f.pos[2]), a.r, color, 0.5, 0.12, 0.2);
+      }
       return 1;
     }
     case 'drain': {
@@ -766,7 +818,8 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
         const t = Math.min(o.mp, a.mp);
         o.mp -= t;
         got += t;
-        s.vfx('chain', P(o.pos[0], o.pos[1] + 1.2, o.pos[2]), P(f.pos[0], f.pos[1] + 1.2, f.pos[2]), 0.5);
+        (res.list ??= []).push(o);
+        if (!own) s.vfx('chain', P(o.pos[0], o.pos[1] + 1.2, o.pos[2]), P(f.pos[0], f.pos[1] + 1.2, f.pos[2]), 0.5);
       }
       f.mp = Math.min(f.maxMp, f.mp + got);
       if (f.team === 'player') s.text(f, `吸星 +${Math.round(got)}`, '#60a5fa');
@@ -775,16 +828,19 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
     case 'delay': {
       const n = a.n ?? 1;
       const t = a.at === 'target' ? target(s, f, a.d + 8) : null;
+      res.t = t;
       for (let k = 0; k < n; k++) {
         let [x, z] = t && k === 0 ? [t.pos[0], t.pos[2]] : spot(s, f, a.at === 'target' ? 'ahead' : a.at, a.d);
         if (a.spread && k > 0) {
           x += (Math.random() - 0.5) * a.spread * 2;
           z += (Math.random() - 0.5) * a.spread * 2;
         }
-        s.vfx('ring', P(x, gh(x, z) + 0.06, z), a.r, color, a.after + 0.1, 0.1, 0.15);
+        (res.spots ??= []).push([x, z]);
+        if (!own) s.vfx('ring', P(x, gh(x, z) + 0.06, z), a.r, color, a.after + 0.1, 0.1, 0.15);
         s.later(a.after + k * 0.12, () => {
           if (f.hp <= 0) return;
-          fxAt(s, a.fx, x, gh(x, z), z, a.r, color);
+          if (L?.fall) L.fall(ctxOf(s, f, m), x, z, a.r, k);
+          else fxAt(s, a.fx, x, gh(x, z), z, a.r, color);
           for (const o of inShape(s, f, { shape: 'circle', r: a.r, dy: 4 }, x, z)) strike(s, f, o, { dmg: a.dmg, o: a.o, dot: a.burn ? [a.burn[0], a.burn[1], 'burn'] : undefined });
         });
       }
@@ -806,9 +862,13 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
         if (!best) break;
         hit.add(best.id);
         const src = from, dst = best;
+        const kk = k;
         s.later(k * 0.09, () => {
-          s.vfx('bolt', P(src.pos[0], src.pos[1] + 1.3, src.pos[2]), P(dst.pos[0], dst.pos[1] + 1.2, dst.pos[2]), '#dbeafe', 0.05, 0.22, 1);
-          s.vfx('sparkBurst', P(dst.pos[0], dst.pos[1] + 1.2, dst.pos[2]), 10, '#e0ecff', 5, 0.06);
+          if (L?.jump) L.jump(ctxOf(s, f, m), src, dst, kk);
+          else {
+            s.vfx('bolt', P(src.pos[0], src.pos[1] + 1.3, src.pos[2]), P(dst.pos[0], dst.pos[1] + 1.2, dst.pos[2]), '#dbeafe', 0.05, 0.22, 1);
+            s.vfx('sparkBurst', P(dst.pos[0], dst.pos[1] + 1.2, dst.pos[2]), 10, '#e0ecff', 5, 0.06);
+          }
           strike(s, f, dst, { dmg: a.dmg * (kitOf(dst).marks > 0 ? 1.5 : 1), o: a.o });
         });
         from = best;
@@ -825,7 +885,8 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
       // over the shoulder: lands behind you
       t.pos = [f.pos[0] - fx * 1.6, t.pos[1], f.pos[2] - fz * 1.6];
       strike(s, f, t, { dmg: a.dmg, o: { heavy: true, down: 1.2, launch: 5, fromX: f.pos[0] + fx * 3, fromZ: f.pos[2] + fz * 3, ...(a.o ?? {}) } });
-      fxAt(s, 'slam', t.pos[0], t.pos[1], t.pos[2], 2, color);
+      res.t = t;
+      if (!own) fxAt(s, 'slam', t.pos[0], t.pos[1], t.pos[2], 2, color);
       return 1;
     }
     case 'pet': {
@@ -834,6 +895,8 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
         const ang = f.yaw + Math.PI + (k - (a.n - 1) / 2) * 0.9;
         const x = f.pos[0] - Math.sin(ang) * 1.8, z = f.pos[2] - Math.cos(ang) * 1.8;
         W.pets.push({ id: W.petSeq++, kind: a.kind, owner: f.id, x, y: gh(x, z), z, yaw: f.yaw, life: a.life, max: a.life, dmg: a.dmg * s.power(f) * mult(f), every: a.every, cd: 0.5 + k * 0.2, range: a.range, moving: false, rend: 0, wild: 0, phase: Math.random() * 6 });
+        (res.pets ??= []).push(W.pets[W.pets.length - 1]);
+        if (own) continue;
         fxAt(s, a.kind === 'turret' || a.kind === 'puppet' ? 'wood' : 'wind', x, gh(x, z), z, 1.2, color);
         s.vfx('kitSigil', P(x, gh(x, z), z), 1.6, color, 1.1, 2.2, m.house);
         s.vfx('embers', P(x, gh(x, z) + 0.2, z), 20, color, 0.6, 2.6, 0.08);
@@ -848,20 +911,25 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
       const [x, z] = spot(s, f, 'ahead', a.d);
       const zn = s.zone(f, m.id, x, z, a.r, a.life, color);
       zn.data.trap = a;
-      s.vfx('ring', P(x, gh(x, z) + 0.05, z), 0.6, color, 0.6, 0.1, 0.5);
-      s.vfx('kitSigil', P(x, gh(x, z), z), a.r, color, 0.7, 3, m.house);
+      res.x = x;
+      res.z = z;
+      if (!own) {
+        s.vfx('ring', P(x, gh(x, z) + 0.05, z), 0.6, color, 0.6, 0.1, 0.5);
+        s.vfx('kitSigil', P(x, gh(x, z), z), a.r, color, 0.7, 3, m.house);
+      }
       return 1;
     }
     case 'orbit': {
-      kitOf(f).orbit = { n: a.n, r: a.r, t: a.t, dmg: a.dmg, every: a.every, cd: 0, a: 0 };
-      s.vfx('ring', P(f.pos[0], f.pos[1] + 1.1, f.pos[2]), a.r, color, 0.5, 0.1, 0);
+      kitOf(f).orbit = { n: a.n, r: a.r, t: a.t, dmg: a.dmg, every: a.every, cd: 0, a: 0, by: m.id };
+      if (!own) s.vfx('ring', P(f.pos[0], f.pos[1] + 1.1, f.pos[2]), a.r, color, 0.5, 0.1, 0);
       return 1;
     }
     case 'seed': {
       const t = target(s, f, a.r);
       if (!t) return 0;
-      kitOf(t).seed = { by: f.id, t: a.after, dmg: a.dmg * s.power(f) * mult(f), r: 3 };
-      s.vfx('sparkBurst', P(t.pos[0], t.pos[1] + 1.2, t.pos[2]), 14, color, 3, 0.06);
+      kitOf(t).seed = { by: f.id, t: a.after, dmg: a.dmg * s.power(f) * mult(f), r: 3, move: m.id };
+      res.t = t;
+      if (!own) s.vfx('sparkBurst', P(t.pos[0], t.pos[1] + 1.2, t.pos[2]), 14, color, 3, 0.06);
       if (f.team === 'player') s.addFx({ kind: 'text', x: t.pos[0], y: t.pos[1] + 2.6, z: t.pos[2], max: 1, r: 1, color, text: '影种' });
       return 1;
     }
@@ -874,7 +942,8 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
         const left = ds.reduce((x, d) => x + d.dps * d.t, 0);
         for (const d of ds) d.t = 0;
         s.hit(f, o, left * a.mult, { noScale: true, heavy: true, crit: true });
-        fxAt(s, 'poison', o.pos[0], o.pos[1], o.pos[2], 2.5, '#7bd23a');
+        (res.list ??= []).push(o);
+        if (!own) fxAt(s, 'poison', o.pos[0], o.pos[1], o.pos[2], 2.5, '#7bd23a');
         n++;
       }
       if (!n && f.team === 'player') s.text(f, '没有中毒的人', '#9ca3af');
@@ -883,8 +952,9 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
     case 'pets': {
       const W = kitWorld(s);
       const mine = W.pets.filter((p) => p.owner === f.id);
+      res.pets = mine;
       // the call goes out to every beast and engine: a ring round each, a line from you
-      for (const p of mine) {
+      if (!own) for (const p of mine) {
         s.vfx('ring', P(p.x, p.y + 0.06, p.z), 1.4, color, 0.5, 0.16, 0.3);
         s.vfx('kitBeam', P(f.pos[0], f.pos[1] + 1.2, f.pos[2]), P(p.x, p.y + 0.8, p.z), 0.35, color, 0.3);
         if (a.cmd !== 'explode') s.vfx('embers', P(p.x, p.y + 0.3, p.z), 14, color, 0.5, 2.4, 0.08);
@@ -896,7 +966,7 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
         if (a.cmd === 'mend') p.life = Math.min(p.max, p.life + p.max * 0.5);
         if (a.cmd === 'explode') {
           p.life = 0;
-          fxAt(s, 'fire', p.x, p.y, p.z, 4, '#ff8a3a');
+          if (!own) fxAt(s, 'fire', p.x, p.y, p.z, 4, '#ff8a3a');
           for (const o of inShape(s, f, { shape: 'circle', r: 4, dy: 4 }, p.x, p.z)) strike(s, f, o, { dmg: a.dmg ?? 200, o: { heavy: true, launch: 6, fromX: p.x, fromZ: p.z } });
         }
       }
@@ -905,14 +975,16 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
     case 'strikes': {
       // on the nearest foes all round, one bolt each (五雷正法)
       const list = s.enemiesOf(f).filter((o) => o.hp > 0 && s.dist(f, o) < a.r).sort((x, y) => s.dist(f, x) - s.dist(f, y)).slice(0, a.n);
+      res.list = list;
       list.forEach((o, k) =>
         s.later(k * 0.18, () => {
-          fxAt(s, a.fx, o.pos[0], o.pos[1], o.pos[2], 2, color);
+          if (L?.strike) L.strike(ctxOf(s, f, m), o, k);
+          else fxAt(s, a.fx, o.pos[0], o.pos[1], o.pos[2], 2, color);
           strike(s, f, o, { dmg: a.dmg, o: a.o });
-          impact(s, o, color, true, m.house);
+          if (!L?.strike) impact(s, o, color, true, m.house);
         }),
       );
-      if (!list.length) fxAt(s, a.fx, ...spot(s, f, 'ahead', 5).flatMap((v, i) => (i === 0 ? [v, f.pos[1]] : [v])) as [number, number, number], 2, color);
+      if (!list.length && !own) fxAt(s, a.fx, ...spot(s, f, 'ahead', 5).flatMap((v, i) => (i === 0 ? [v, f.pos[1]] : [v])) as [number, number, number], 2, color);
       return list.length;
     }
     case 'turn':
@@ -923,9 +995,11 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act) {
       if (t) {
         const ox = t.pos[0] - f.pos[0], oz = t.pos[2] - f.pos[2], L = Math.hypot(ox, oz) || 1;
         const from = P(f.pos[0], f.pos[1] + 1, f.pos[2]);
+        res.from = P(f.pos[0], f.pos[1], f.pos[2]);
+        res.t = t;
         stepTo(s, f, t.pos[0] - (ox / L) * 1.3, t.pos[2] - (oz / L) * 1.3);
         s.faceTo(f, t.pos[0], t.pos[2]);
-        s.vfx('kitBeam', from, P(f.pos[0], f.pos[1] + 1, f.pos[2]), 0.8, color, 0.25);
+        if (!own) s.vfx('kitBeam', from, P(f.pos[0], f.pos[1] + 1, f.pos[2]), 0.8, color, 0.25);
       }
       return 1;
     }
@@ -949,8 +1023,10 @@ function stepTo(s: Sim, f: Fighter, x: number, z: number) {
 
 // ---------------------------------------------------------------- turning a spec into a move
 export function defineMove(m: MoveSpec) {
+  SPECS[m.id] = m;
   if (m.fly) KIT_FLY[m.id] = { ...m.fly, dur: m.dur, charge: m.charge ?? 0 };
   const d: SkillDef = {
+    kit: true,
     id: m.id,
     name: m.name,
     sect: m.house as any,
@@ -982,7 +1058,9 @@ export function defineMove(m: MoveSpec) {
         for (let w = 0, n = Math.max(2, Math.round(m.charge / 0.12)); w < n; w++)
           s.later((w * m.charge) / n, () => f.run?.id === m.id && s.vfx('gather', P(f.pos[0], f.pos[1] + 1.15, f.pos[2]), 7, col(f, m.house, m.color), 1.8, Math.min(0.35, m.charge! * 0.5)));
       s.vfx('sound', m.sound ?? (m.ult ? 'ultRise' : 'swing'));
-      {
+      const L = LOOKS[m.id];
+      if (L?.cast) L.cast(ctxOf(s, f, m));
+      else if (!L || m.ult) {
         const c = col(f, m.house, m.color), g = P(f.pos[0], gh(f.pos[0], f.pos[2]), f.pos[2]);
         s.vfx('kitSigil', g, m.ult ? 4 : 1.7, c, m.ult ? 1.6 + (m.charge ?? 0) : 0.55 + (m.charge ?? 0), m.ult ? 0.8 : 2.4, m.house);
         s.vfx('sparkBurst', P(f.pos[0], f.pos[1] + 1.1, f.pos[2]), m.ult ? 26 : 8, c, m.ult ? 6 : 3, 0.07, 'up', 0.8);
@@ -1012,10 +1090,12 @@ export function defineMove(m: MoveSpec) {
       if (mv?.walk) return steer(wish[0] * 6.8 * mv.walk, wish[1] * 6.8 * mv.walk, 8);
       steer(0, 0, 9);
     },
-    tick: (s, f) => {
+    tick: (s, f, dt) => {
       const r = f.run!, t = r.t - (m.charge ?? 0);
       if (t < 0) return;
       const color = col(f, m.house, m.color);
+      const L = LOOKS[m.id];
+      if (L?.tick) L.tick(ctxOf(s, f, m), t, dt);
       // a dash cuts whoever it passes
       if (m.move?.dash && t < m.move.dash[1] && m.move.dash[2]) {
         const hit: number[] = ((r.data as any).hit ??= []);
@@ -1023,12 +1103,13 @@ export function defineMove(m: MoveSpec) {
           if (!hit.includes(o.id)) {
             hit.push(o.id);
             strike(s, f, o, { dmg: m.move.dash[3] ?? 80, o: m.move.dash[4] ?? { knock: 6, launch: 3 } });
-            fxAt(s, 'slash', o.pos[0], o.pos[1], o.pos[2], 1.5, color);
+            if (L?.dashHit) L.dashHit(ctxOf(s, f, m), o);
+            else fxAt(s, 'slash', o.pos[0], o.pos[1], o.pos[2], 1.5, color);
           }
-        if (Math.random() < 0.5) s.vfx('dustPuff', P(f.pos[0], gh(f.pos[0], f.pos[2]), f.pos[2]), 2, 0.3, 1.5, 0.5);
+        if (!L?.tick && Math.random() < 0.5) s.vfx('dustPuff', P(f.pos[0], gh(f.pos[0], f.pos[2]), f.pos[2]), 2, 0.3, 1.5, 0.5);
       }
       const rushing = (m.move?.dash && t < m.move.dash[1]) || (m.move?.lunge && t < m.move.lunge[1]) || ((m.move?.leap || m.move?.back) && !f.grounded);
-      if (rushing && Math.random() < 0.6) {
+      if (rushing && !L?.tick && Math.random() < 0.6) {
         s.vfx('sparkBurst', P(f.pos[0], f.pos[1] + 0.6 + Math.random() * 1.0, f.pos[2]), 3, color, 1.2, 0.07);
         if (f.grounded) s.vfx('dustPuff', P(f.pos[0], gh(f.pos[0], f.pos[2]), f.pos[2]), 2, 0.3, 1.2, 0.45);
       }
@@ -1047,7 +1128,7 @@ export function defineMove(m: MoveSpec) {
           s.vfx('kitShow', S.kind, P(f.pos[0], f.pos[1], f.pos[2]), P(x, gh(x, z), z), Math.atan2(-fx, -fz), S.dur, S.color ?? color, f.id);
         }
       while (r.data.k < m.steps.length && m.steps[r.data.k].at <= t) {
-        run(s, f, m, m.steps[r.data.k].a);
+        run(s, f, m, m.steps[r.data.k].a, r.data.k);
         r.data.k++;
       }
       if (m.loop) {
@@ -1055,14 +1136,14 @@ export function defineMove(m: MoveSpec) {
         const k = Math.floor((t - from) / every);
         if (t >= from && t <= to && k > r.data.lp) {
           r.data.lp = k;
-          run(s, f, m, a);
+          run(s, f, m, a, -1, k);
         }
       }
       // a leap ends when it lands (the land hook), or if it never does
       const airborne = (m.move?.leap || m.move?.back) && !f.grounded && t < m.dur + 2.5;
       if (t >= m.dur && !airborne) {
         while (r.data.k < m.steps.length) {
-          run(s, f, m, m.steps[r.data.k].a);
+          run(s, f, m, m.steps[r.data.k].a, r.data.k);
           r.data.k++;
         }
         f.run = null;
@@ -1071,7 +1152,7 @@ export function defineMove(m: MoveSpec) {
     },
     zoneTick: (s, f, z, dt) => zoneTick(s, f, m, z, dt),
     projHit: (s, f, o, pr) => {
-      impact(s, o, pr.color, pr.radius >= 0.8 || (pr.knock ?? 0) >= 7, m.house);
+      struck(s, f, m, o, (pr as any).kit ?? null, pr.color, pr.radius >= 0.8 || (pr.knock ?? 0) >= 7);
       projHit(s, f, o, pr);
     },
     land: (s, f) => {
@@ -1079,13 +1160,15 @@ export function defineMove(m: MoveSpec) {
       const r = f.run!;
       if (!(m.move?.leap || m.move?.back)) return;
       if (r.t < 0.12) return; // still leaving the ground
-      {
+      const L = LOOKS[m.id];
+      if (L?.land) L.land(ctxOf(s, f, m));
+      else {
         const g = P(f.pos[0], gh(f.pos[0], f.pos[2]), f.pos[2]), c = col(f, m.house, m.color);
         s.vfx('dustPuff', g, 12, 1.2, 3, 0.8);
         s.vfx('ring', P(g[0], g[1] + 0.06, g[2]), 2.2, c, 0.4, 0.16, 0.25);
       }
       while (r.data.k < m.steps.length) {
-        run(s, f, m, m.steps[r.data.k].a);
+        run(s, f, m, m.steps[r.data.k].a, r.data.k);
         r.data.k++;
       }
       f.vel[0] = f.vel[2] = 0;
@@ -1098,13 +1181,20 @@ export function defineMove(m: MoveSpec) {
 
 function zoneTick(s: Sim, f: Fighter, m: MoveSpec, z: Zone, dt: number) {
   const trap = z.data.trap as Extract<Act, { k: 'trap' }> | undefined;
+  const L = LOOKS[m.id];
   if (trap) {
     const hits = inShape(s, f, { shape: 'circle', r: trap.r * 0.6, dy: 2.5 }, z.x, z.z);
     if (hits.length) {
       z.t = 0;
-      fxAt(s, 'fire', z.x, z.y, z.z, trap.r, '#ff9a3a');
+      if (L?.fall) L.fall(ctxOf(s, f, m), z.x, z.z, trap.r, 0);
+      else fxAt(s, 'fire', z.x, z.y, z.z, trap.r, '#ff9a3a');
       s.shake(0.4, z.x, z.z);
       for (const o of inShape(s, f, { shape: 'circle', r: trap.r, dy: 3 }, z.x, z.z)) strike(s, f, o, { dmg: trap.dmg, o: { heavy: true, fromX: z.x, fromZ: z.z, ...(trap.o ?? {}) } });
+    } else if (L?.zone) {
+      if ((z.data.cd = (z.data.cd ?? 0) - dt) <= 0) {
+        z.data.cd = 0.5;
+        L.zone(ctxOf(s, f, m), z, trap as any);
+      }
     } else if (Math.random() < dt * 2) s.vfx('sparkBurst', P(z.x, z.y + 0.1, z.z), 2, z.color, 1, 0.04);
     return;
   }
@@ -1156,7 +1246,8 @@ function zoneTick(s: Sim, f: Fighter, m: MoveSpec, z: Zone, dt: number) {
       const now = inside(o);
       if (was[o.id] !== undefined && was[o.id] !== now) {
         strike(s, f, o, { dmg: a.edge, o: { slow: 1.5, flinch: true } });
-        fxAt(s, 'slash', o.pos[0], o.pos[1], o.pos[2], 1.2, z.color);
+        if (L?.hit) L.hit(ctxOf(s, f, m), o, a);
+        else fxAt(s, 'slash', o.pos[0], o.pos[1], o.pos[2], 1.2, z.color);
       }
       was[o.id] = now;
     }
@@ -1182,13 +1273,14 @@ function zoneTick(s: Sim, f: Fighter, m: MoveSpec, z: Zone, dt: number) {
   if (a.every && z.data.cd <= 0) {
     z.data.cd = a.every;
     if (a.dmg && !a.once) for (const o of foes) strike(s, f, o, { dmg: a.dmg, o: a.o ?? { flinch: true } });
-    if (a.fx && Math.random() < 0.7) {
+    if (L?.zone) L.zone(ctxOf(s, f, m), z, a);
+    else if (a.fx && Math.random() < 0.7) {
       const ang = Math.random() * Math.PI * 2, rr = Math.random() * (a.line ? 0 : a.r);
       const x = a.line ? z.x + z.data.fx * Math.random() * a.line : z.x + Math.cos(ang) * rr;
       const zz = a.line ? z.z + z.data.fz * Math.random() * a.line : z.z + Math.sin(ang) * rr;
       fxAt(s, a.fx === 'slam' ? 'earth' : a.fx, x, gh(x, zz), zz, Math.min(2, a.r * 0.4), z.color);
     }
-    if (!a.line) s.vfx('ring', P(z.x, z.y + 0.05, z.z), a.r, z.color, (a.every ?? 0.5) + 0.1, 0.06, 0.08);
+    if (!a.line && !L?.zone) s.vfx('ring', P(z.x, z.y + 0.05, z.z), a.r, z.color, (a.every ?? 0.5) + 0.1, 0.06, 0.08);
   }
 }
 function projHit(s: Sim, f: Fighter, o: Fighter, pr: any) {
@@ -1233,8 +1325,14 @@ export function kitGuard(s: Sim, att: Fighter, def: Fighter, dmg: number): numbe
   if (K.parry > 0 && att !== def) {
     K.parry = 0;
     const cx = (att.pos[0] + def.pos[0]) / 2, cz = (att.pos[2] + def.pos[2]) / 2;
-    s.vfx('sparkBurst', P(cx, def.pos[1] + 1.3, cz), 24, '#e0f2fe', 8, 0.07);
-    s.vfx('flash', P(cx, def.pos[1] + 1.3, cz), '#e0f2fe', 5, 0.18, 8);
+    const L = LOOKS.willow_parry, M = SPECS.willow_parry;
+    if (L?.parry && M) {
+      s.faceTo(def, att.pos[0], att.pos[2]);
+      L.parry(ctxOf(s, def, M), att);
+    } else {
+      s.vfx('sparkBurst', P(cx, def.pos[1] + 1.3, cz), 24, '#e0f2fe', 8, 0.07);
+      s.vfx('flash', P(cx, def.pos[1] + 1.3, cz), '#e0f2fe', 5, 0.18, 8);
+    }
     s.vfx('sound', 'parry');
     s.faceTo(def, att.pos[0], att.pos[2]);
     s.later(0.05, () => s.hit(def, att, K.parryDmg, { heavy: true, crit: true, stun: 1, knock: 6 }));
@@ -1261,8 +1359,11 @@ export function kitAfter(s: Sim, def: Fighter) {
   K.cheat = 0;
   def.hp = Math.round(def.maxHp * 0.3);
   def.st.invuln = 1.5;
-  s.vfx('ring', P(def.pos[0], gh(def.pos[0], def.pos[2]) + 0.05, def.pos[2]), 3, '#ffd36a', 0.8, 0.2, 0.5);
-  s.vfx('sparkBurst', P(def.pos[0], def.pos[1] + 1.2, def.pos[2]), 30, '#ffd36a', 6, 0.08);
+  if (LOOKS.pardon?.revive && SPECS.pardon) LOOKS.pardon.revive(ctxOf(s, def, SPECS.pardon));
+  else {
+    s.vfx('ring', P(def.pos[0], gh(def.pos[0], def.pos[2]) + 0.05, def.pos[2]), 3, '#ffd36a', 0.8, 0.2, 0.5);
+    s.vfx('sparkBurst', P(def.pos[0], def.pos[1] + 1.2, def.pos[2]), 30, '#ffd36a', 6, 0.08);
+  }
   if (def.team === 'player') s.text(def, '免死金牌！', '#ffd36a');
   return true;
 }
@@ -1293,14 +1394,19 @@ export function kitStep(s: Sim, dt: number) {
     // 太极卸力: when the window shuts, what it took goes back out as a push
     if (K.absorb > 0 && (K.absorb -= dt) <= 0) {
       const n = K.stored;
-      fxAt(s, 'qi', f.pos[0], f.pos[1], f.pos[2], 4, '#fbbf24');
+      if (LOOKS.taiji_absorb?.release && SPECS.taiji_absorb) LOOKS.taiji_absorb.release(ctxOf(s, f, SPECS.taiji_absorb), n);
+      else fxAt(s, 'qi', f.pos[0], f.pos[1], f.pos[2], 4, '#fbbf24');
       for (const o of inShape(s, f, { shape: 'circle', r: 4 }, f.pos[0], f.pos[2])) s.hit(f, o, 60 + n * 1.5, { noScale: true, heavy: true, knock: 12, launch: 5 });
       K.stored = 0;
     }
     if (K.seed && (K.seed.t -= dt) <= 0) {
       const by = s.fighters[K.seed.by];
-      fxAt(s, 'shadow', f.pos[0], f.pos[1], f.pos[2], 3, '#a78bfa');
-      s.vfx('flash', P(f.pos[0], f.pos[1] + 1, f.pos[2]), '#a78bfa', 5, 0.25, 9);
+      const L = LOOKS[K.seed.move ?? ''], M = SPECS[K.seed.move ?? ''];
+      if (L?.burst && M && by) L.burst(ctxOf(s, by, M), f);
+      else {
+        fxAt(s, 'shadow', f.pos[0], f.pos[1], f.pos[2], 3, '#a78bfa');
+        s.vfx('flash', P(f.pos[0], f.pos[1] + 1, f.pos[2]), '#a78bfa', 5, 0.25, 9);
+      }
       if (by) for (const o of s.enemiesOf(by)) if (o.hp > 0 && s.dist(o, f) < K.seed.r) s.hit(by, o, K.seed.dmg, { noScale: true, heavy: true, crit: true, launch: 4 });
       K.seed = null;
     }
@@ -1309,7 +1415,15 @@ export function kitStep(s: Sim, dt: number) {
       O.t -= dt;
       O.a += dt * 6;
       O.cd -= dt;
-      if (Math.random() < dt * 20) {
+      const L = LOOKS[O.by ?? ''], M = SPECS[O.by ?? ''];
+      if (L?.orbit && M) {
+        const pts: [number, number, number][] = [];
+        for (let k = 0; k < O.n; k++) {
+          const ang = O.a + (k / O.n) * Math.PI * 2;
+          pts.push(P(f.pos[0] + Math.cos(ang) * O.r, f.pos[1] + 1.1 + Math.sin(ang * 3 + O.a) * 0.15, f.pos[2] + Math.sin(ang) * O.r));
+        }
+        L.orbit(ctxOf(s, f, M), pts);
+      } else if (Math.random() < dt * 20) {
         const k = Math.floor(Math.random() * O.n), ang = O.a + (k / O.n) * Math.PI * 2;
         s.vfx('sparkBurst', P(f.pos[0] + Math.cos(ang) * O.r, f.pos[1] + 1.1, f.pos[2] + Math.sin(ang) * O.r), 2, '#d1fae5', 1, 0.05);
       }

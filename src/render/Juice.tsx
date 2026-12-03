@@ -19,9 +19,10 @@ import type { Fx, Projectile } from '../game/types';
 import { questTarget } from '../game/quests';
 import { snowRouteStatus } from '../game/snowRoute';
 import { groundHeight } from '../game/world';
-import { animateShot, disposeShot, shotMesh } from './shotLook';
+import { animateShot, disposeShot, shotMesh, shotTrailStyle } from './shotLook';
 import { KitAuras } from './KitAuras';
 import { SKILLS } from '../game/skills';
+import { LOOKS } from '../game/looks';
 import { houseOf } from '../game/sects';
 import { heroOf } from '../game/heroes';
 
@@ -238,22 +239,37 @@ export function Juice({ sim }: { sim: Sim }) {
   /** darts, pins, knives and boomerangs: the old game's meshes; Rolexes; the mantra's words go to the monk effects */
   function shotTrail(pr: (typeof sim.proj)[number], dt: number, time: number) {
     if ((pr.delay ?? 0) > 0 || pr.stuck !== undefined || Math.abs(pr.pos[0] - sim.player.pos[0]) > 80) return;
+    // a ribbon only where the shot is a streak (a dart, an arrow, qi, a sword); a thing in flight trails its own
+    const st = shotTrailStyle(pr.look, pr.radius ?? 0.3);
+    shotMotes(pr);
+    if (!st) return;
     const id = pr.id ?? -1;
     let tr = shotTrails.find((x) => x.id === id);
     if (!tr) {
       tr = shotTrails.find((x) => x.id === -1);
       if (!tr) return;
       tr.id = id;
-      tr.t.setColor(pr.color, 1.7);
+      tr.t.setColor(pr.color, st.boost);
     }
     tr.seen = true;
     // a ribbon across the flight, turned to face the camera (a shot flies away from it, so a flat one is seen edge on)
-    const w = Math.max(0.13, (pr.radius ?? 0.3) * 0.5);
+    const w = st.w;
     v.a.set(pr.vel[0], pr.vel[1], pr.vel[2]).cross(v.b.set(camera.position.x - pr.pos[0], camera.position.y - pr.pos[1], camera.position.z - pr.pos[2]));
     if (v.a.lengthSq() < 1e-8) v.a.set(-pr.vel[2], 0, pr.vel[0]);
     v.a.normalize().multiplyScalar(w);
     tr.t.emitting = true;
     tr.t.update(dt, v.c.set(pr.pos[0] + v.a.x, pr.pos[1] + v.a.y, pr.pos[2] + v.a.z), v.d.set(pr.pos[0] - v.a.x, pr.pos[1] - v.a.y, pr.pos[2] - v.a.z), time);
+  }
+  /** what a move's shot sheds as it flies: beetles round a swarm, feathers off the hawk, a fuse's sparks, a worm's blood */
+  function shotMotes(pr: (typeof sim.proj)[number]) {
+    if (Math.abs(pr.pos[0] - sim.player.pos[0]) > 60 || Math.random() > 0.5) return;
+    v.a.set(pr.pos[0], pr.pos[1], pr.pos[2]);
+    if (pr.look === 'swarm') vfx.motes('bug', 'hover', v.a, 1, { r: 0.4, life: 0.5 });
+    else if (pr.look === 'hawk') Math.random() < 0.3 && vfx.motes('feather', 'hover', v.a, 1, { r: 0.2, life: 1.2, size: 0.1 });
+    else if (pr.look === 'worm') Math.random() < 0.4 && vfx.motes('drop', 'hover', v.a, 1, { r: 0.1, life: 0.5, color: '#6e0a10', g: 9.8 });
+    else if (pr.skill === 'explosive_arrow') vfx.motes('spark', 'hover', v.a, 2, { r: 0.1, life: 0.25, color: '#ffb060', g: 4 });
+    else if (pr.skill === 'whistle_arrow') Math.random() < 0.3 && vfx.motes('ripple', 'hover', v.a, 1, { size: 0.45, life: 0.3, color: '#fef3c7', a: 0.4 });
+    else if (pr.skill === 'hawk_dive' || pr.skill === 'gu_swarm') void 0;
   }
   function drawProjectiles(time: number, dt = 1 / 60) {
     const live = new Set<number>();
@@ -280,7 +296,7 @@ export function Juice({ sim }: { sim: Sim }) {
         o.position.set(pr.pos[0], pr.pos[1], pr.pos[2]);
         if (pr.vel[0] * pr.vel[0] + pr.vel[1] * pr.vel[1] + pr.vel[2] * pr.vel[2] > 0.01) o.lookAt(v.c.set(pr.pos[0] - pr.vel[0], pr.pos[1] - pr.vel[1], pr.pos[2] - pr.vel[2]));
         animateShot(o, pr.look, time, id);
-        if (pr.look !== 'arrow' && pr.look !== 'rock' && Math.random() < 0.5 && Math.abs(pr.pos[0] - sim.player.pos[0]) < 60) vfx.dartTrail(v.a.set(pr.pos[0], pr.pos[1], pr.pos[2]), pr.color);
+        if ((pr.look === 'orb' || pr.look === 'note' || pr.look === 'crescent') && Math.random() < 0.5 && Math.abs(pr.pos[0] - sim.player.pos[0]) < 60) vfx.dartTrail(v.a.set(pr.pos[0], pr.pos[1], pr.pos[2]), pr.color);
         continue;
       }
       if (pr.shape === 'glyph') {
@@ -342,7 +358,9 @@ export function Juice({ sim }: { sim: Sim }) {
     const a = c.a;
     const vec = (x: any, out = new THREE.Vector3()) => (Array.isArray(x) && x.length === 3 ? out.set(x[0], x[1], x[2]) : x === 'up' ? UP.clone() : x);
     // far from the player: nothing to see (but the emperor's things keep their bookkeeping)
-    const pos0 = Array.isArray(a[0]) && a[0].length === 3 ? a[0] : Array.isArray(a[1]) && a[1].length === 3 ? a[1] : null;
+    const pos0 =
+      c.n === 'motes' ? a[2] : c.n === 'stroke' ? a[1]?.c ?? a[1]?.a ?? (a[1]?.p ? a[1].p.slice(0, 3) : null)
+      : Array.isArray(a[0]) && a[0].length === 3 ? a[0] : Array.isArray(a[1]) && a[1].length === 3 ? a[1] : null;
     const far = !!pos0 && (Math.abs(pos0[0] - sim.player.pos[0]) > 80 || Math.abs(pos0[2] - sim.player.pos[2]) > 80);
     switch (c.n) {
       case 'shake':
@@ -454,7 +472,7 @@ export function Juice({ sim }: { sim: Sim }) {
         if (!close) return;
         const att = sim.fighters[e.id ?? -1];
         v.b.set(e.x - (att?.pos[0] ?? e.x), 0, e.z - (att?.pos[2] ?? e.z)).normalize();
-        vfx.hitImpact(v.a, v.b, !!e.heavy, e.to === PLAYER ? '#ff3b2b' : e.color ?? '#ffb347');
+        vfx.hitImpact(v.a, v.b, !!e.heavy, e.to === PLAYER ? '#ff3b2b' : e.color ?? '#ffb347', !!(e.skill && LOOKS[e.skill]));
         sfx(e.heavy ? 'hitHeavy' : 'hitLight');
         if (e.to === PLAYER) juice.trauma = Math.min(1, juice.trauma + (e.heavy ? 0.45 : 0.2));
         else if (e.id === PLAYER) {

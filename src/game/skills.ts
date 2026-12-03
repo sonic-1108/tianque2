@@ -27,6 +27,7 @@ export interface SkillDef {
   float?: (s: Sim, f: Fighter) => boolean; // no gravity right now
   fallCap?: number; // falls no faster than this (the vest)
   parallel?: boolean; // runs alongside walking and other acts
+  kit?: boolean; // a move of the kit (kit.ts draws its own look as it plays)
   ult?: boolean; // an ultimate: R, held to charge, from level 30
   noCancel?: boolean; // a roll can't cut out of it
   payOnFire?: boolean; // mana and cooldown are spent when it fires, not when it's raised (穿云狙)

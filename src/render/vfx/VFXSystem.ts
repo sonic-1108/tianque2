@@ -8,6 +8,10 @@ import * as THREE from 'three';
 import { HAZE } from './haze';
 import { SLOT_IDS } from './constants';
 import { iceSpikeGeometry } from '../iceHeap';
+import { Strokes } from './strokes';
+import { Motes } from './motes';
+import { WATER_U } from '../season';
+import type { MoteKind, MoteMode, MoteOpts, StrokeOpts, StrokePath, StrokeStyle } from '../../game/lookTypes';
 
 /**
  * 天阙 VFX System
@@ -884,6 +888,23 @@ export class VFXSystem {
   });
   bolts = new Bolts();
   flames = new Flames();
+  /** lines a move draws through the air, and things it throws (vfx/strokes.ts, vfx/motes.ts) */
+  strokes = new Strokes();
+  motesFx = new Motes();
+  stroke(style: StrokeStyle, path: StrokePath, opts?: StrokeOpts) {
+    this.strokes.draw(style, path, opts);
+  }
+  motes(kind: MoteKind, mode: MoteMode, at: THREE.Vector3, n: number, opts?: MoteOpts) {
+    this.motesFx.emit(kind, mode, at, n, opts);
+  }
+  /** the air bending (vfx/haze.ts) for a move that asks for it by name (an arc's yaw as the sim's) */
+  haze(kind: 'sphere' | 'ring' | 'arc' | 'tube' | 'heat', ...a: any[]) {
+    if (kind === 'sphere') HAZE.sphere(a[0], a[1], a[2], a[3], a[4]);
+    else if (kind === 'ring') HAZE.ring(a[0], a[1], a[2], a[3], a[4], a[5]);
+    else if (kind === 'arc') HAZE.arc(a[0], (a[1] ?? 0) + Math.PI, a[2], a[3], a[4], a[5], a[6]);
+    else if (kind === 'tube') HAZE.tube(a[0], a[1], a[2], a[3], a[4]);
+    else HAZE.heat(a[0], a[1], a[2], a[3], a[4]);
+  }
   /** lightning from `from` to `to` (vfx/bolts.ts): jagged, forked, struck in flickers */
   bolt(from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation = '#cfe0ff', width = 0.07, life = 0.26, branches = 3) {
     this.bolts.strike(from, to, color, width, life, branches);
@@ -920,6 +941,8 @@ export class VFXSystem {
     this.root.add(this.kit.root);
     this.root.add(this.bolts.mesh);
     this.root.add(this.flames.mesh);
+    this.root.add(this.strokes.root, this.motesFx.root);
+    this.motesFx.floor = (x, z) => PARTICLE_FLOOR.at(x, z);
     // a burning flame trails smoke: dark, soft, rising
     this.flames.smoke = (x, y, z, h) => this.dustPuff(tmpV3.set(x, y, z), 1, 0.15 * h, 0.5, 0.5 + h * 0.35, '#67625c');
     this.show = new ShowFX(this);
@@ -1470,8 +1493,10 @@ export class VFXSystem {
     }
   }
 
-  dustPuff(posIn: THREE.Vector3, count: number, radius = 0.5, speed = 2.5, size = 0.7, color: THREE.ColorRepresentation = '#9a8a78') {
+  dustPuff(posIn: THREE.Vector3, count: number, radius = 0.5, speed = 2.5, size = 0.7, colorIn?: THREE.ColorRepresentation) {
     const pos = origin.copy(posIn);
+    // (no colour given: the ground's own dust where it is, else a plain earth grey)
+    const color = colorIn ?? PARTICLE_FLOOR.dust?.(pos.x, pos.z) ?? '#8e887c';
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       // (at the ground under the puff: it used to rise from the world's y = 0, under the hills, floating over the hollows)
@@ -1617,8 +1642,15 @@ export class VFXSystem {
   }
 
   // ---------------- composite skill effects ----------------
-  hitImpact(posIn: THREE.Vector3, dir: THREE.Vector3, heavy: boolean, color: THREE.ColorRepresentation = '#ff4a1c') {
+  hitImpact(posIn: THREE.Vector3, dir: THREE.Vector3, heavy: boolean, color: THREE.ColorRepresentation = '#ff4a1c', lite = false) {
     const pos = posIn.clone();
+    if (lite) {
+      // the move draws its own mark on them (game/looksKit.ts): only the bend of the air and a few sparks here
+      this.sparkBurst(pos, heavy ? 8 : 4, '#ffd9a0', heavy ? 7 : 5, 0.07, dir, 0.9);
+      this.flash(pos, '#ffd6a8', heavy ? 10 : 5, 0.08, 4);
+      HAZE.sphere(pos, heavy ? 1.4 : 0.85, heavy ? 0.3 : 0.2, heavy ? 1 : 0.7);
+      return;
+    }
     // (燕云-like: a blow shows as a burst of bent air where it lands and a few hot sparks off the steel; the old
     // coloured hoops round his feet are gone)
     this.sparkBurst(pos, heavy ? 16 : 8, Math.random() < 0.5 ? '#ffd9a0' : color, heavy ? 9 : 6.5, heavy ? 0.1 : 0.08, dir, 0.9);
@@ -1820,6 +1852,10 @@ export class VFXSystem {
     this.kit.update(dt);
     this.bolts.cam.copy(this.kit.cam);
     this.bolts.update(dt);
+    this.strokes.cam.copy(this.kit.cam);
+    this.strokes.uni.uDay.value = WATER_U.uDay.value;
+    this.strokes.update(dt);
+    this.motesFx.update(dt);
     this.flames.update(dt);
     this.show.update(dt, this.time);
     for (const t of this.tracers)

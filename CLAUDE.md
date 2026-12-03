@@ -224,6 +224,29 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   opens as soon as 伪帝 falls (`roomOpen`: storyDone), not only at the sequel's end. Beaten early, the sequel's 下天魔窟
   hands itself in. Made on the cave's floor (it used to fall 148 m from the land's height). Scratch tm/tm.mts walks in.
 
+- 一招一相 (owner: every move must look its own; before, every move of a house drew the same sweep, strip and circle):
+  each move of the second book has a Look (`src/game/looksKit.ts`, hooks defined in `src/game/looks.ts`): cast, act
+  (after each action runs, with what it did: foes struck, spots, the blink's start, pets), hit, zone ticks, delayed
+  falls, every frame, dash hits, landing, chain jumps, strikes, and the kit's kept states (orbit, parry, absorb release,
+  seed burst, revive). Where a look draws an action, kit.ts leaves out the house's generic drawing for it and sends the
+  impact itself (`shapeImpact`, so grass and dust still react); `keep` lists actions left to the generic. A look draws
+  with `LookCtx` (`at` / `ga` points round the caster, `cut`, `thrust`, `cracks`, `slam` (stone, dust, cracks, bent air,
+  no rings of light), `stroke`, `motes`, `haze`, any vfx call). Two new renderers: `render/vfx/strokes.ts` (lines
+  through the air: blade, gold, qi, wind, string, frost, spirit, jade, ember glow; ink, smoke, blood, vine, chain, water,
+  shadow, sand, rope, paint things; paths arc / line / helix / spiral / circle / rise / zig / pts; a head that runs along
+  and a tail that follows; glows also drawn faintly with normal blending underneath so they show on snow) and
+  `render/vfx/motes.ts` (one painted atlas: petals, lotus, leaves, feathers, coins, banknotes, talismans, paper, notes,
+  glints, shards, drops, ash, butterflies, gu beetles, snow, blossom, fur, gears, bone, ink, sand, puffs, ripples, scales,
+  sparks, embers, chips, gold leaf, a paper doll, and 31 written characters `GLYPHS`; modes burst / fan / fall / rise /
+  swirl / stream / ring / hover / line; things tumble and settle on the ground). Types shared in `game/lookTypes.ts`.
+  The hit event carries the move (`skill`); Juice draws a lighter hitImpact (no slash mark) for a move with a look.
+  New shot looks: sword (御剑), notice (停牌), hawk (鹰击), swarm (蛊虫), worm (噬魂蛊); shot ribbons only where the shot
+  is a streak (`shotTrailStyle`), swarms / hawks / fuses shed their own motes (Juice `shotMotes`). The old seven
+  houses' thin moves got a touch at the press (`game/looksOld.ts`, sim.cast calls `cast` for non-kit moves).
+  Check: `npx tsx tools/fxunique.ts` (no two moves may draw the same: before 145 identical pairs, now 0, none 75%+
+  alike); pictures of every move at three moments in the scratch viewer zz-fx.html `set=move&at=auto` (real sim,
+  plain field, haze on, `view=back` for the game's camera).
+
 ## Code
 - `src/game/`: pure logic, no React/three. `sim.ts` (Sim.step), `skills.ts` (all 35 moves as data + hooks, ported
   from 天阙 1: same timings, reach, damage, statuses; its `vfx.*` calls become `s.vfx(name, ...args)` commands in

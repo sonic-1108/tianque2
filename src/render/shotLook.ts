@@ -55,6 +55,65 @@ function charTex(ch: string, paper: boolean) {
   glyphTex.set(k, t);
   return t;
 }
+let noticeTexture: THREE.Texture | null = null;
+function noticeTex() {
+  if (noticeTexture) return noticeTexture;
+  const c = document.createElement('canvas');
+  c.width = 96;
+  c.height = 128;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#c42a22';
+  x.fillRect(0, 0, 96, 128);
+  x.strokeStyle = '#f6e7c8';
+  x.lineWidth = 4;
+  x.strokeRect(6, 6, 84, 116);
+  x.fillStyle = '#f6e7c8';
+  x.font = '700 50px "KaiTi","STKaiti","Noto Serif CJK SC","Noto Serif SC",serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText('停', 48, 44);
+  x.fillText('牌', 48, 92);
+  noticeTexture = new THREE.CanvasTexture(c);
+  noticeTexture.colorSpace = THREE.SRGBColorSpace;
+  return noticeTexture;
+}
+let dotTexture: THREE.Texture | null = null;
+function dotTex() {
+  if (dotTexture) return dotTexture;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#1d170e';
+  x.beginPath();
+  x.ellipse(16, 16, 7, 10, 0, 0, Math.PI * 2);
+  x.fill();
+  x.strokeStyle = '#1d170e';
+  x.lineWidth = 1.5;
+  for (const sx of [-1, 1]) for (const y of [10, 16, 22]) {
+    x.beginPath();
+    x.moveTo(16, y);
+    x.lineTo(16 + sx * 13, y + (y < 16 ? -4 : 4));
+    x.stroke();
+  }
+  dotTexture = new THREE.CanvasTexture(c);
+  return dotTexture;
+}
+/** how a shot's ribbon is drawn behind it (Juice, and the scratch viewer): its half width and brightness, or none
+ * for shots that are a thing in flight (a stone, a charm, a bird, a swarm) */
+export function shotTrailStyle(look: ShotLook | undefined, radius: number): { w: number; boost: number } | null {
+  switch (look) {
+    case undefined:
+      return { w: Math.max(0.05, radius * 0.16), boost: 1.1 };
+    case 'arrow':
+      return { w: 0.035, boost: 0.8 };
+    case 'orb':
+      return { w: Math.max(0.08, radius * 0.35), boost: 1 };
+    case 'sword':
+      return { w: 0.05, boost: 1.2 };
+    default:
+      return null;
+  }
+}
 // (燕云-like: a shot is the thing itself, an arrow, a dart, a paper charm; its glow only a breath round it)
 const add = (c: THREE.ColorRepresentation, o = 1) =>
   new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o * 0.7, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
@@ -154,6 +213,75 @@ export function shotMesh(look: ShotLook, color: string, radius: number): THREE.O
       g.add(tilt, glow(color, R * 1.6, 0.45));
       break;
     }
+    case 'sword': {
+      // 御剑: a slim jian flying point first, pale steel catching the light, a breath of glow along the edge
+      const steel = new THREE.MeshStandardMaterial({ color: '#dfe7ef', metalness: 0.9, roughness: 0.22, emissive: '#3a4a5a', emissiveIntensity: 0.4 });
+      const dark = new THREE.MeshStandardMaterial({ color: '#2a2622', roughness: 0.7 });
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.012, 0.82).translate(0, 0, -0.18), steel);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.023, 0.12, 4).rotateX(-Math.PI / 2).translate(0, 0, -0.65), steel);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.03).translate(0, 0, 0.24), dark);
+      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.2, 6).rotateX(Math.PI / 2).translate(0, 0, 0.36), dark);
+      const sheen = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.9).rotateX(Math.PI / 2).translate(0, 0, -0.2), add(color, 0.35));
+      g.add(blade, tip, guard, hilt, sheen);
+      break;
+    }
+    case 'notice': {
+      // 停牌: a red notice slapped through the air
+      const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), new THREE.MeshBasicMaterial({ map: noticeTex(), side: THREE.DoubleSide, fog: false, transparent: true }));
+      paper.name = 'flutter';
+      g.add(paper);
+      break;
+    }
+    case 'hawk': {
+      // 鹰击: a hawk stooping, wings half folded, beating
+      const plume = new THREE.MeshStandardMaterial({ color: '#5a4636', roughness: 0.9, side: THREE.DoubleSide });
+      const pale = new THREE.MeshStandardMaterial({ color: '#d8cfc0', roughness: 0.9 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8).scale(0.8, 0.7, 2.2), plume);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6).translate(0, 0.03, -0.27), pale);
+      const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.22).rotateX(-Math.PI / 2).translate(0, 0, 0.32), plume);
+      g.add(body, head, tail);
+      for (const sx of [-1, 1]) {
+        const wing = new THREE.Group();
+        wing.name = sx < 0 ? 'wingL' : 'wingR';
+        const sh = new THREE.Shape();
+        sh.moveTo(0, -0.06);
+        sh.lineTo(sx * 0.55, 0.12);
+        sh.lineTo(sx * 0.48, 0.2);
+        sh.lineTo(0, 0.14);
+        const w = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), plume);
+        wing.add(w);
+        g.add(wing);
+      }
+      break;
+    }
+    case 'swarm': {
+      // 蛊虫: a buzzing knot of black beetles
+      const mat = new THREE.SpriteMaterial({ map: dotTex(), transparent: true, depthWrite: false, fog: false });
+      const sw = new THREE.Group();
+      sw.name = 'swarm';
+      for (let k = 0; k < 14; k++) {
+        const b = new THREE.Sprite(mat);
+        b.scale.setScalar(0.09 + Math.random() * 0.05);
+        b.userData.ph = Math.random() * 10;
+        b.userData.r = 0.1 + Math.random() * 0.25;
+        sw.add(b);
+      }
+      g.add(sw);
+      break;
+    }
+    case 'worm': {
+      // 噬魂蛊: a red worm, its segments writhing
+      const flesh = new THREE.MeshStandardMaterial({ color: '#8f1a1a', roughness: 0.5, emissive: '#3a0606', emissiveIntensity: 0.6 });
+      const wr = new THREE.Group();
+      wr.name = 'worm';
+      for (let k = 0; k < 7; k++) {
+        const seg = new THREE.Mesh(new THREE.SphereGeometry(0.05 - k * 0.004, 8, 6), flesh);
+        seg.position.z = k * 0.07 - 0.2;
+        wr.add(seg);
+      }
+      g.add(wr);
+      break;
+    }
   }
   return g;
 }
@@ -168,6 +296,20 @@ export function animateShot(o: THREE.Object3D, look: ShotLook, time: number, id:
   if (bob) bob.position.y = Math.sin(time * 14 + id) * 0.12;
   const pulse = o.getObjectByName('pulse');
   if (pulse) pulse.scale.setScalar(1 + Math.sin(time * 30 + id) * 0.12);
+  const wl = o.getObjectByName('wingL'), wrr = o.getObjectByName('wingR');
+  if (wl && wrr) {
+    const b = Math.sin(time * 24 + id) * 0.6;
+    wl.rotation.z = -b;
+    wrr.rotation.z = b;
+  }
+  const sw = o.getObjectByName('swarm');
+  if (sw)
+    for (const b of sw.children) {
+      const p = b.userData.ph as number, r = b.userData.r as number;
+      b.position.set(Math.sin(time * 13 + p) * r, Math.sin(time * 17 + p * 2) * r * 0.7, Math.cos(time * 11 + p * 3) * r * 1.4);
+    }
+  const wm = o.getObjectByName('worm');
+  if (wm) wm.children.forEach((c, k) => (c.position.x = Math.sin(time * 16 - k * 0.9 + id) * 0.06));
   void look;
 }
 

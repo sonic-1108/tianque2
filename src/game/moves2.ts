@@ -122,7 +122,7 @@ M({ id: 'leverage', name: '加杠杆', house: 'jiaoyi', icon: '📈', mp: 15, cd
   steps: [{ at: 0.15, a: { k: 'self', buffAtk: 6, crit: true, fx: 'gold' } }] });
 M({ id: 'halt_trading', name: '停牌', house: 'jiaoyi', icon: '⛔', mp: 22, cd: 12, ai: 12, anim: 'jy_point', dur: 0.45,
   desc: '对一个对手宣布停牌：一张红色公告飞出（60），打中的人定身又封招 2.5 秒。',
-  steps: [{ at: 0.2, a: { k: 'shot', speed: 28, life: 0.7, dmg: 60, shape: 'watch', root: 2.5, silence: 2.5, radius: 0.55, color: '#ef4444' } }] });
+  steps: [{ at: 0.2, a: { k: 'shot', look: 'notice', speed: 28, life: 0.7, dmg: 60, shape: 'watch', root: 2.5, silence: 2.5, radius: 0.55, color: '#ef4444' } }] });
 M({ id: 'cash_out', name: '套现', house: 'jiaoyi', icon: '💵', mp: 0, cd: 15, ai: 3, anim: 'jy_cash', dur: 0.5,
   desc: '落袋为安：把一半内力变成三倍的生命回复。',
   steps: [{ at: 0.2, a: { k: 'self', mpToHp: 0.5, fx: 'gold' } }] });
@@ -163,7 +163,7 @@ M({ id: 'willow_parry', name: '回风拂柳', house: 'jianke', icon: '🍃', mp:
   steps: [{ at: 0, a: { k: 'self', parry: [0.8, 200] } }] });
 M({ id: 'flying_sword', name: '御剑', house: 'jianke', icon: '🗡️', mp: 24, cd: 9, ai: 16, anim: 'skill_point', dur: 0.6,
   desc: '剑诀一引，三柄飞剑先后追向对手，每柄 100。',
-  steps: [{ at: 0.25, a: { k: 'shot', n: 3, seq: 0.12, speed: 22, life: 1.2, dmg: 100, shape: 'knife', homing: 6, radius: 0.6, spread: 0.6 } }] });
+  steps: [{ at: 0.25, a: { k: 'shot', look: 'sword', n: 3, seq: 0.12, speed: 22, life: 1.2, dmg: 100, shape: 'knife', homing: 6, radius: 0.6, spread: 0.6 } }] });
 M({ id: 'ten_thousand_swords', fly: { h: 1.6, to: 2.1 }, show: [{ at: 0.1, kind: 'swordRain', dur: 2.0, aim: 'ahead', d: 6 }], name: '万剑归宗', house: 'jianke', icon: '⚜️', mp: 50, cd: 24, ai: 8, ult: true, anim: 'skill_raise', dur: 2.4, armor: true,
   desc: '万剑归宗：前方 6 米半径 7 米的天上落下剑雨，2 秒里每 0.15 秒落一阵（每阵 45），最后一柄巨剑插地 300。',
   loop: [0.15, 0.3, 2.0, { k: 'hit', shape: 'circle', at: 'ahead', d: 6, r: 7, dmg: 45, o: { flinch: true }, fx: 'slash' }],
@@ -331,7 +331,7 @@ M({ id: 'wolf_call', name: '狼啸', house: 'yushou', icon: '🐺', mp: 18, cd: 
   steps: [{ at: 0.3, a: { k: 'pet', kind: 'wolf', n: 1, life: 18, dmg: 45, every: 0.9, range: 14 } }] });
 M({ id: 'hawk_dive', name: '鹰击', house: 'yushou', icon: '🦅', mp: 14, cd: 5, ai: 16, anim: 'skill_point', dur: 0.45,
   desc: '海东青从天上扑向对手：140 伤害，抓得他发懵 0.5 秒。',
-  steps: [{ at: 0.18, a: { k: 'shot', look: 'orb', speed: 26, life: 0.9, dmg: 140, shape: 'dart', homing: 5, radius: 0.7, daze: 0.5, color: '#f1f5f9' } }] });
+  steps: [{ at: 0.18, a: { k: 'shot', look: 'hawk', speed: 26, life: 0.9, dmg: 140, shape: 'dart', homing: 5, radius: 0.7, daze: 0.5, color: '#f1f5f9' } }] });
 M({ id: 'bone_strike', name: '兽骨杖击', house: 'yushou', icon: '🦴', mp: 12, cd: 4, ai: 3, anim: 'skill_slash', dur: 0.5,
   desc: '狼头骨杖砸下：前方 2.8 米 120 伤害，减速 2 秒。',
   steps: [{ at: 0.25, a: { k: 'hit', shape: 'cone', r: 2.8, cos: 0.4, dmg: 120, o: { slow: 2, knock: 3 }, fx: 'earth' } }] });
@@ -368,7 +368,7 @@ M({ id: 'poison_fog', name: '毒雾', house: 'duzong', icon: '☁️', mp: 18, c
   steps: [{ at: 0.2, a: { k: 'zone', at: 'ahead', d: 6, r: 4, t: 6, dot: [22, 5, 'poison'], slow: 0.5, every: 0.5, fx: 'poison', color: '#65a30d' } }] });
 M({ id: 'gu_swarm', name: '蛊虫', house: 'duzong', icon: '🪲', mp: 16, cd: 6, ai: 14, anim: 'skill_throw', dur: 0.45,
   desc: '放出三群蛊虫自己去找人，每群 50，钻进身体每秒 15（5 秒）。',
-  steps: [{ at: 0.18, a: { k: 'shot', n: 3, spread: 0.9, speed: 14, life: 1.6, dmg: 50, shape: 'pin', homing: 5, radius: 0.6, dot: [15, 5, 'poison'], color: '#84cc16' } }] });
+  steps: [{ at: 0.18, a: { k: 'shot', look: 'swarm', n: 3, spread: 0.9, speed: 14, life: 1.6, dmg: 50, shape: 'pin', homing: 5, radius: 0.6, dot: [15, 5, 'poison'], color: '#84cc16' } }] });
 M({ id: 'venom_burst', name: '万毒噬心', house: 'duzong', icon: '☠️', mp: 26, cd: 12, ai: 12, anim: 'skill_spell', dur: 0.6,
   desc: '催动 12 米内所有中了你毒的人体内的毒，一口气全发出来：剩下的毒伤一倍半，立刻打完。',
   steps: [{ at: 0.3, a: { k: 'detonate', r: 12, mult: 1.5 } }] });
@@ -384,7 +384,7 @@ M({ id: 'antidote', name: '解毒丹', house: 'duzong', icon: '💊', mp: 15, cd
   steps: [{ at: 0.15, a: { k: 'self', heal: 0.2, cleanse: true, immune: 6, fx: 'holy' } }] });
 M({ id: 'soul_gu', name: '噬魂蛊', house: 'duzong', icon: '🪱', mp: 18, cd: 10, ai: 12, anim: 'skill_point', dur: 0.45,
   desc: '一只噬魂蛊钻进对手身体（60），8 秒里每秒吸 25，吸到的一半变成你的血。',
-  steps: [{ at: 0.18, a: { k: 'shot', speed: 22, life: 0.8, dmg: 60, shape: 'pin', homing: 6, radius: 0.5, color: '#b91c1c' } }, { at: 0.5, a: { k: 'hit', shape: 'cone', r: 16, cos: 0.85, dmg: 0, dot: [25, 8, 'poison'] } }] });
+  steps: [{ at: 0.18, a: { k: 'shot', look: 'worm', speed: 22, life: 0.8, dmg: 60, shape: 'pin', homing: 6, radius: 0.5, color: '#b91c1c' } }, { at: 0.5, a: { k: 'hit', shape: 'cone', r: 16, cos: 0.85, dmg: 0, dot: [25, 8, 'poison'] } }] });
 M({ id: 'toxic_blood', name: '毒血', house: 'duzong', icon: '🧪', mp: 16, cd: 18, ai: 4, anim: 'skill_spell', dur: 0.4,
   desc: '以身饲毒 8 秒：近身打你的人沾上毒血（每秒 25，4 秒）。',
   steps: [{ at: 0.15, a: { k: 'self', thorns: [25, 8], fx: 'poison' } }] });
@@ -526,3 +526,5 @@ M({ id: 'repair', name: '修理', house: 'jiguan', icon: '🔧', mp: 16, cd: 14,
 M({ id: 'overload', name: '超载', house: 'jiguan', icon: '🔥', mp: 20, cd: 14, ai: 8, anim: 'skill_point', dur: 0.4,
   desc: '机关超载：你的木人和弩塔全部炸开，各自 4 米内 250。',
   steps: [{ at: 0.15, a: { k: 'pets', cmd: 'explode', dmg: 250 } }] });
+import './looksKit';
+import './looksOld';
