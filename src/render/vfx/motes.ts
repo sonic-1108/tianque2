@@ -860,7 +860,8 @@ export class Motes {
       m.life = (o.life ?? look.life) * (exact ? 1 : 0.75 + Math.random() * 0.5);
       m.col.set(o.color ?? '#ffffff');
       m.a = o.a ?? 1;
-      m.flutter = look.flutter * (0.6 + Math.random() * 0.8);
+      // (hung things only stir; falling ones rock side to side)
+      m.flutter = look.flutter * (0.6 + Math.random() * 0.8) * (mode === 'hover' ? 0.12 : 1);
       m.ph = Math.random() * 10;
       m.landed = 0;
       m.mode = mode;
