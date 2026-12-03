@@ -1,6 +1,8 @@
 // The rooms you can walk into (game/interiors.ts): floor, walls, beams, glowing paper windows, hanging lanterns and
 // each room's furniture, built from shapes and merged per material. Only the room the player is in is drawn, with its
 // own warm lamps. Every piece of furniture here has the footprint FURN gives it (that's what blocks).
+import { dgById } from '../game/dungeonLayout';
+import { DungeonScene } from './Dungeons';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
@@ -443,8 +445,10 @@ export function Interiors({ sim }: { sim: Sim }) {
     }
   });
   const r = room >= 0 ? ROOMS[room] : null;
-  const parts = useMemo(() => (r && !r.realm ? buildRoom(r) : null), [r]);
+  const dungeon = !!r && !!dgById(r.theme);
+  const parts = useMemo(() => (r && !r.realm && !dungeon ? buildRoom(r) : null), [r, dungeon]);
   if (r?.realm) return <RealmScene room={r} sim={sim} />;
+  if (r && dungeon) return <DungeonScene room={r} sim={sim} />;
   if (!r || !parts) return null;
   const lamps: [number, number][] = [
     [-r.w / 4, 0],

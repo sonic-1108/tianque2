@@ -17,6 +17,7 @@ import { DENS, DEN_R } from './foes';
 import { CT_POS } from './court';
 import { SUMMIT } from './snow';
 import { FISH, ITEMS } from './economy';
+import { DUNGEONS } from './dungeonLayout';
 import { addRep } from './rep';
 import { addTitle, earn, giveXp } from './play';
 import { giveMats } from './forge';
@@ -343,6 +344,7 @@ export function placed() {
   HEADLANDS.forEach((h, i) => site('head-' + i, h.name, h.x, h.z, h.r, 'wild'));
   const isleNames = ['蓬莱屿', '鹰嘴礁', '月牙屿', '大鲸岛'];
   ISLES.forEach((s, i) => site('isle-' + i, isleNames[i] ?? '无名岛', s.x, s.z, s.r + 12, 'wild'));
+  for (const d of DUNGEONS) site('dg-' + d.id, d.name, d.door[0], d.door[1], 14);
   for (const v of views) site('view-' + v.id, v.name, v.x, v.z, 8, 'view');
   for (const c of caves) site('cave-' + c.id, c.name, c.x, c.z, 9, 'cave');
   // drop duplicates by name (a SPOT and a PLACE can name the same place)
@@ -397,7 +399,7 @@ export function bookList(kind: BookKind): { id: string; name: string; hint: stri
   if (kind === 'b') return BEASTS.map(([id, name]) => ({ id, name, hint: id === 'wolf' ? '雪岭' : id === 'camel' ? '西域、北境' : id === 'sheep' ? '北境草原' : id === 'crane' ? '永安城的宫苑' : '' }));
   if (kind === 'f') return FISH.map(([id]) => ({ id, name: ITEMS[id]?.name ?? id, hint: '渔翁那里钓' }));
   if (kind === 'p') return P.sites.map((x) => ({ id: x.id, name: x.name, hint: ZONE_NAME[x.zone], zone: x.zone }));
-  if (kind === 't') return P.chests.map((c) => ({ id: c.curio, name: curioName(c.curio), hint: `${ZONE_NAME[c.zone]}${c.cave !== undefined ? '的秘洞里' : '的荒野里'}`, zone: c.zone }));
+  if (kind === 't') return [...P.chests.map((c) => ({ id: c.curio, name: curioName(c.curio), hint: `${ZONE_NAME[c.zone]}${c.cave !== undefined ? '的秘洞里' : '的荒野里'}`, zone: c.zone as Zone })), ...DUNGEONS.map((d) => ({ id: d.curio[0], name: d.curio[1], hint: `${d.name}的最深处`, zone: d.land as Zone }))];
   return P.wonders.map((w) => ({ id: w.id, name: w.name, hint: w.hint, zone: w.zone }));
 }
 export const known = (P: Progress, kind: BookKind, id: string) => !!ex(P).seen[kind + ':' + id];

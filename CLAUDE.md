@@ -523,3 +523,18 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   大珍珠 / 南珠 sold to 阿蚌 and 陈三伯), squalls at sea (`lp.storm` every few minutes far out: weather storm, wind
   shoves the boat, flood fills in about 90 s: land first and you're paid, title 踏浪; else she capsizes and is towed
   home). Big map: 赛 射 珠. `__T2_LP` for tests. Test: scratch lp/lp.mts, lp/swamp.mts (node), lp/lpui.cjs (built game).
+- 副本 (owner: three dungeons; layout `src/game/dungeonLayout.ts` (a leaf), logic `src/game/dungeon.ts`, drawn by
+  `render/Dungeons.tsx` through Interiors, doors drawn in render/LandPlay.tsx `DungeonDoors`): 流沙故城地宫 (door by the
+  stupa in 流沙故城, the west lord's den), 海底沉船 (door in the sea south of the fourth isle: swim to it, or F from the
+  boat), 万蛊窟 (door by 蛊母's den in 瘴林). Each is a room after every other (`at` 6600 / 6750 / 6900, 6200), 22 x 96 m,
+  four chambers of 24 m with cross walls (`Room.walls`, solid in world.ts through roomSolids) and a gate in each (closed
+  gates push bodies back in `stepDungeon`). A run starts when you're inside and ends when you leave or fall
+  (`DG(s).run`); each chamber's men (benched in `makeDungeons`, mode `tower`) are called up as you step in. Chambers:
+  tomb: kill / plates in the mural's order (`order`, wrong: a volley) with spike rows (`spikeUp`) and darts (`dartX`) /
+  two levers (F) with quicksand pits / 守陵将军; wreck: kill / crank thrice (F) against rising water / kill under falling
+  crates / 鬼鲨; gucave: kill in poison mist (解瘴丹 wards) / break five eggs (swings, each bursts a swarm) / two braziers
+  (F) by a poison pool / 阿蛮. Traps never take the last of you (`trapHit`). The chest: once a day the full haul (coins,
+  the land's 精 x3 and 极, standing +10, first time +30, the 宝物 for the book and a title 摸金校尉 / 翻江龙 / 百毒不侵), a
+  rope out at the end. HUD `dgLine`, big map 墓 船 窟 once found, the book's 地方 and 宝物 lists include them. A shove while
+  sailing can no longer run the boat aground (stepMounts), and no 追杀 band comes for you at sea. Test: scratch dg/dg.mts
+  (node, every chamber of all three), dg/dgui.cjs (built game, scenes and pictures).

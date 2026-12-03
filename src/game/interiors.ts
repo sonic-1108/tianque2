@@ -3,6 +3,7 @@
 // drawn only while you are in it. A room is a floor, four walls and its furniture: all of them block like buildings
 // (world.ts adds them to BUILDINGS), so the camera stops at the walls and a bench is a step. Pure data: no imports
 // from world.ts (it imports this).
+import { DUNGEONS, DG_D, DG_W, gateZ, type DgId } from './dungeonLayout';
 import { REGION_FOLK } from './regions';
 import { TOWER, ABYSS, END_ROOMS_AT } from './endLayout';
 import { ROADS } from './layout';
@@ -56,7 +57,7 @@ export interface Furn {
   z: number;
   ry?: number;
 }
-export type RoomTheme = 'elder' | 'hunter' | 'weaver' | 'herbalist' | 'carpenter' | 'scholar' | 'elders' | 'tavern' | 'inn' | 'shrine' | 'teahouse' | 'throne' | 'home' | 'realm' | 'trial' | 'abyss' | 'lunhui';
+export type RoomTheme = 'elder' | 'hunter' | 'weaver' | 'herbalist' | 'carpenter' | 'scholar' | 'elders' | 'tavern' | 'inn' | 'shrine' | 'teahouse' | 'throne' | 'home' | 'realm' | 'trial' | 'abyss' | 'lunhui' | DgId;
 export interface Room {
   id: number;
   name: string;
@@ -76,6 +77,8 @@ export interface Room {
   wall: 'wall' | 'plank';
   /** a 秘境 (realms.ts): no walls or furniture, a splat to see and a grid to stand on */
   realm?: string;
+  /** 副本 (dungeonLayout.ts): walls inside the room (room-local centre, half sizes, height) */
+  walls?: { x: number; z: number; hx: number; hz: number; h: number }[];
 }
 
 export const ROOM_Y = 0;
@@ -94,6 +97,10 @@ const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'p
       { k: 'lamp', x: -6, z: -18.6 }, { k: 'lamp', x: 6, z: -18.6 }, { k: 'altar', x: 0, z: -18.4 },
     ],
   },
+  // 副本 (dungeonLayout.ts): drawn by render/Dungeons.tsx, no furniture of the houses' kind
+  tomb: { w: DG_W, d: DG_D, furn: [], floor: 'stone' },
+  wreck: { w: DG_W, d: DG_D, furn: [], floor: 'plank', wall: 'plank' },
+  gucave: { w: DG_W, d: DG_D, furn: [], floor: 'stone' },
   // 轮回秘境: the hall of your 命盘 (lunhui.ts): a ring of pillars, braziers, a statue at the far end
   lunhui: {
     w: 38, d: 38, floor: 'stone',
@@ -237,7 +244,7 @@ const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'p
 const HOUSE_THEMES: RoomTheme[] = ['hunter', 'weaver', 'herbalist', 'carpenter', 'scholar', 'elders'];
 const HOUSE_NAMES: Record<RoomTheme, string> = {
   elder: '石伯家', hunter: '猎户韩家', weaver: '织娘柳家', herbalist: '药农孙家', carpenter: '木匠鲁家', scholar: '书生顾家', elders: '王家老两口',
-  tavern: '杏花酒肆', inn: '驿站', shrine: '土地庙', teahouse: '清风茶楼', throne: '金銮殿', home: '你的家', realm: '秘境', trial: '天阙试炼塔', abyss: '天魔窟', lunhui: '轮回秘境',
+  tavern: '杏花酒肆', inn: '驿站', shrine: '土地庙', teahouse: '清风茶楼', throne: '金銮殿', home: '你的家', realm: '秘境', trial: '天阙试炼塔', abyss: '天魔窟', lunhui: '轮回秘境', tomb: '流沙故城地宫', wreck: '海底沉船', gucave: '万蛊窟',
 };
 function villageHouses() {
   const out: { x: number; z: number; rot: number }[] = [];
@@ -323,6 +330,12 @@ export const ROOMS: Room[] = (() => {
     const L = LAYOUT[theme], [ox, oz] = END_ROOMS_AT[theme];
     out.push({ id: out.length, name, theme, ox, oz, w: L.w, d: L.d, h, door: [...door] as [number, number], doorYaw, furn: L.furn, floor: 'stone', wall: 'wall' });
   }
+  // 副本: the three dungeons, last of all; a cross wall with a gate gap between every two chambers
+  for (const D of DUNGEONS) {
+    const walls: NonNullable<Room['walls']> = [];
+    for (let k = 0; k < 3; k++) for (const sx of [-1, 1]) walls.push({ x: sx * (D.w / 2 + 2.2) / 2, z: gateZ(k), hx: (D.w / 2 - 2.2) / 2, hz: 0.5, h: D.h });
+    out.push({ id: out.length, name: D.name, theme: D.id, ox: D.at[0], oz: D.at[1], w: D.w, d: D.d, h: D.h, door: [...D.door] as [number, number], doorYaw: D.doorYaw, furn: [], floor: D.floor, wall: D.floor === 'plank' ? 'plank' : 'wall', walls });
+  }
   return out;
 })();
 
@@ -356,6 +369,7 @@ export function roomSolids() {
     out.push({ x: r.ox, z: r.oz + r.d / 2 + 1, rot: 0, hx: r.w / 2 + 2, hz: 1, h: H });
     out.push({ x: r.ox - r.w / 2 - 1, z: r.oz, rot: 0, hx: 1, hz: r.d / 2 + 2, h: H });
     out.push({ x: r.ox + r.w / 2 + 1, z: r.oz, rot: 0, hx: 1, hz: r.d / 2 + 2, h: H });
+    for (const w of r.walls ?? []) out.push({ x: r.ox + w.x, z: r.oz + w.z, rot: 0, hx: w.hx, hz: w.hz, h: w.h + 0.4 });
     for (const f of r.furn) {
       if (f.k === 'map' || f.k === 'carpet') continue; // on the wall, on the floor
       const [hx, hz, h] = FURN[f.k];

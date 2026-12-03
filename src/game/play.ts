@@ -2,6 +2,7 @@
 // gifts for folk who wish for them (委托), catching a hen, picking herbs, riding the waystation horses, the notice
 // boards, the drum tower, sparring with the general's guards (演武), the morning court's counsel (朝议), and the
 // results of the little games (fishing, riddles, the exam, the cases, dice, pot throwing) the UI runs.
+import { dgDo, dgTouch } from './dungeon';
 import { bedNear, catchGu, herbNear, HERBS, lpPlaces, nestNear, pickHerb, shellsLeft, startDive } from './landplay';
 import { addRep, REP_TIERS, repTier } from './rep';
 import { REGION_NAME, regionAt } from './outer';
@@ -308,7 +309,7 @@ export function makeHerbs(): Herb[] {
 }
 export { BOARDS, DRUM };
 
-export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed'; id: number; label: string };
+export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit'; id: number; label: string };
 /** what's within reach to do something with (when nobody is there to talk to and no door) */
 export function touchable(s: Sim): Touch | null {
   const p = s.player.pos;
@@ -319,6 +320,9 @@ export function touchable(s: Sim): Touch | null {
     if (pb && !shoreNear(s)) return { kind: 'pearlbed', id: lpPlaces().beds.indexOf(pb), label: `潜水采珠（今天还剩 ${Math.max(0, shellsLeft(s, pb))} 只蚌）` };
     return { kind: 'ashore', id: 0, label: shoreNear(s) ? '上岸' : '划近岸边才能上岸' };
   }
+  // 副本: levers, cranks, braziers, the chest, the rope out
+  const dt0 = dgTouch(s);
+  if (dt0) return { kind: dt0.kind, id: dt0.id, label: dt0.label };
   if (s.indoor >= 0) return null;
   let best: Touch | null = null, bd = 9;
   const offer = (t: Touch, d: number, r: number) => {
@@ -400,6 +404,13 @@ export function doTouch(s: Sim, t: Touch) {
       return;
     case 'pearlbed':
       startDive(s, lpPlaces().beds[t.id]);
+      return;
+    case 'dglever':
+    case 'dgcrank':
+    case 'dgfire':
+    case 'dgchest':
+    case 'dgexit':
+      dgDo(s, { ...t, kind: t.kind, d: 0 });
       return;
     case 'ashore':
       ashore(s);

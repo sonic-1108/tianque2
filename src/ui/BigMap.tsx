@@ -23,6 +23,7 @@ import { snowRouteStatus } from '../game/snowRoute';
 import { cam } from '../render/Scene';
 import { ex, explored, FOG_N, fogBits, placed } from '../game/explore';
 import { lpPlaces } from '../game/landplay';
+import { DUNGEONS } from '../game/dungeonLayout';
 
 const mapImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'terrain_color.jpg' }) : null;
 /** the whole 4 km (tools/worldmap.mts); the owner's painted map lies over its middle */
@@ -290,6 +291,7 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
           label('赛', X(rx), Z(rz) + 4 * u, 12, '#f0c870');
           label('射', X(LPP.lane.a[0]), Z(LPP.lane.a[1]) + 4 * u, 12, '#f0c870');
           for (const b of LPP.beds) label('珠', X(b.x), Z(b.z) + 4 * u, 11, '#cfe8ff');
+          for (const d of DUNGEONS) if (ex(sim.progress).seen['p:dg-' + d.id]) label(d.id === 'tomb' ? '墓' : d.id === 'wreck' ? '船' : '窟', X(d.door[0]), Z(d.door[1]) + 4 * u, 13, '#ff9b7a');
         }
         // the fog: a soft cut-out of the cells not yet seen
         const N = FOG_N, bits = fogBits(sim);

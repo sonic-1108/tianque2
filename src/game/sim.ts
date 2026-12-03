@@ -3,6 +3,7 @@
 import { addRep } from './rep';
 import { stepExplore } from './explore';
 import { makeLandPlay, stepLandPlay } from './landplay';
+import { makeDungeons, stepDungeon } from './dungeon';
 import { freezes, regionAt } from './outer';
 import { REGION_FOLK } from './regions';
 import { LAND_SHOE } from './shoes';
@@ -431,6 +432,8 @@ export class Sim {
     (this as any).mt = makeMounts(this);
     // 四方玩法 (landplay.ts): the herders and their horses, the caravan's camels, the 马匪 for its ambushes
     makeLandPlay(this);
+    // 副本 (dungeon.ts): each dungeon's men, benched in its room
+    makeDungeons(this);
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -1309,6 +1312,7 @@ export class Sim {
       stepMounts(this, dt);
       stepExplore(this, dt);
       stepLandPlay(this, dt, input);
+      stepDungeon(this, dt);
       stepSpar(this, dt);
       stepArena(this, dt);
       stepRivals(this, dt);
@@ -1492,7 +1496,13 @@ export class Sim {
     }
     (f as any).wish = this.ultCharge !== null ? [0, 0] : [mx, mz];
     if (inp.interact && this.riding >= 0) doTouch(this, { kind: 'dismount', id: this.riding, label: '' });
-    else if (inp.interact && sailing(this)) this.touch?.kind === 'pearlbed' ? doTouch(this, this.touch) : ashore(this);
+    else if (inp.interact && sailing(this)) {
+      if (this.door >= 0) {
+        (this as any).mt.sailing = false; // the boat waits where you left it
+        this.useDoor();
+      } else if (this.touch?.kind === 'pearlbed') doTouch(this, this.touch);
+      else ashore(this);
+    }
     else if (inp.interact && this.near < 0 && this.door !== -1 && this.dialog < 0) this.useDoor();
     else if (inp.interact && this.near < 0 && this.touch && this.dialog < 0 && !this.game) {
       if (JH_TOUCH.includes(this.touch.kind)) doJhTouch(this, this.touch);

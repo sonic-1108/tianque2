@@ -8,6 +8,7 @@ import type { Sim } from '../game/sim';
 import { lp, lpPlaces, type Spot } from '../game/landplay';
 import { groundHeight, WATER_Y } from '../game/world';
 import { done } from '../game/play';
+import { DUNGEONS } from '../game/dungeonLayout';
 
 const near = (cam: THREE.Vector3, x: number, z: number, r: number) => Math.hypot(cam.x - x, cam.z - z) < r;
 const GLOW = (() => {
@@ -211,6 +212,76 @@ function Beds({ sim }: { sim: Sim }) {
     </>
   );
 }
+/** the ways down into the three 副本: a stair cut under 流沙故城's stupa, a broken mast off the isle, a rock mouth by the 蛊母's lair */
+function DungeonDoors() {
+  return (
+    <>
+      {DUNGEONS.map((d) => {
+        const [x, z] = d.door, y = d.id === 'wreck' ? WATER_Y : groundHeight(x, z);
+        const back = d.doorYaw + Math.PI; // into the door
+        return (
+          <group key={d.id} position={[x - Math.sin(d.doorYaw) * 1.6, y, z - Math.cos(d.doorYaw) * 1.6]} rotation={[0, back, 0]}>
+            {d.id === 'wreck' ? (
+              <>
+                <mesh position={[0, 2.4, 0]} rotation={[0.25, 0, 0.18]}>
+                  <cylinderGeometry args={[0.16, 0.22, 6, 8]} />
+                  <meshStandardMaterial color="#4a3a28" roughness={1} />
+                </mesh>
+                <mesh position={[0.9, 4.4, 0.6]} rotation={[0.25, 0, 0.18 + Math.PI / 2]}>
+                  <cylinderGeometry args={[0.08, 0.08, 2.6, 6]} />
+                  <meshStandardMaterial color="#4a3a28" roughness={1} />
+                </mesh>
+                <mesh position={[0.6, 3.6, 0.8]} rotation={[0.2, 0.4, 0.1]}>
+                  <planeGeometry args={[1.6, 1.4]} />
+                  <meshStandardMaterial color="#cfc3a0" side={THREE.DoubleSide} transparent opacity={0.8} />
+                </mesh>
+              </>
+            ) : d.id === 'tomb' ? (
+              <>
+                {[0, 1, 2].map((k) => (
+                  <mesh key={k} position={[0, 0.25 - k * 0.3, -k * 0.6]}>
+                    <boxGeometry args={[2.6, 0.3, 0.6]} />
+                    <meshStandardMaterial color="#b8a888" roughness={1} />
+                  </mesh>
+                ))}
+                <mesh position={[0, 0.6, -1.9]}>
+                  <boxGeometry args={[2.6, 2.4, 0.2]} />
+                  <meshStandardMaterial color="#0c0a08" />
+                </mesh>
+                {[-1, 1].map((s) => (
+                  <mesh key={s} position={[s * 1.6, 1.1, -1.4]}>
+                    <boxGeometry args={[0.5, 2.6, 1.6]} />
+                    <meshStandardMaterial color="#c2b08a" roughness={1} />
+                  </mesh>
+                ))}
+                <mesh position={[0, 2.55, -1.4]}>
+                  <boxGeometry args={[3.8, 0.4, 1.7]} />
+                  <meshStandardMaterial color="#c2b08a" roughness={1} />
+                </mesh>
+              </>
+            ) : (
+              <>
+                {[0, 1, 2, 3, 4, 5, 6].map((k) => {
+                  const a = (k / 6) * Math.PI;
+                  return (
+                    <mesh key={k} position={[Math.cos(a) * 2.2, Math.sin(a) * 2.4 + 0.3, -0.6]} rotation={[k, k * 2, 0]}>
+                      <dodecahedronGeometry args={[0.9, 0]} />
+                      <meshStandardMaterial color="#4f4a3a" roughness={1} />
+                    </mesh>
+                  );
+                })}
+                <mesh position={[0, 1.2, -1.4]}>
+                  <boxGeometry args={[3.2, 2.6, 0.3]} />
+                  <meshStandardMaterial color="#0b0d08" />
+                </mesh>
+              </>
+            )}
+          </group>
+        );
+      })}
+    </>
+  );
+}
 export function LandPlayThings({ sim }: { sim: Sim }) {
   const P = useMemo(() => lpPlaces(), []);
   return (
@@ -220,6 +291,7 @@ export function LandPlayThings({ sim }: { sim: Sim }) {
       <Herbs sim={sim} list={P.herbs} kind="herb" />
       <Herbs sim={sim} list={P.nests} kind="nest" />
       <Beds sim={sim} />
+      <DungeonDoors />
     </>
   );
 }

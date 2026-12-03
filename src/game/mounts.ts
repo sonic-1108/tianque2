@@ -182,6 +182,11 @@ export function stepMounts(s: Sim, dt: number) {
     st.boat.yaw = Math.PI / 2;
   }
   if (st.sailing) {
+    // whatever shoved you (a blow, a crowd) never runs the boat aground: back to where she last floated
+    if (sailBlocked(p.pos[0], p.pos[2])) {
+      p.pos[0] = st.boat.x;
+      p.pos[2] = st.boat.z;
+    }
     st.boat.x = p.pos[0];
     st.boat.z = p.pos[2];
     if (Math.hypot(p.vel[0], p.vel[2]) > 0.3) st.boat.yaw = p.yaw;

@@ -1,6 +1,7 @@
 // On-screen: health and inner strength, level and experience, the six-slot bar with cooldowns, the target, messages,
 // a minimap. Reads the sim ten times a second.
 import { lpLine } from '../game/landplay';
+import { dgLine } from '../game/dungeon';
 import { EndBar } from './Endgame';
 import { look } from '../render/Scene';
 import { GATES, lit } from '../game/gates';
@@ -321,7 +322,7 @@ function EventTracker({ sim }: { sim: Sim }) {
 
 /** 四方玩法 (landplay.ts): a race, the archery, the caravan, a squall at sea, the swamp's air */
 function LandLine({ sim }: { sim: Sim }) {
-  const L = lpLine(sim);
+  const L = dgLine(sim) ?? lpLine(sim);
   if (!L) return null;
   return (
     <div className="quest ev-box land-box">
