@@ -472,6 +472,8 @@ export function Juice({ sim }: { sim: Sim }) {
         if (!close) return;
         const att = sim.fighters[e.id ?? -1];
         v.b.set(e.x - (att?.pos[0] ?? e.x), 0, e.z - (att?.pos[2] ?? e.z)).normalize();
+        // (poison, bleeding and burning tick on them as their own motes: no blow, thud or shake for a tick)
+        if (e.skill?.startsWith('dot:')) return;
         vfx.hitImpact(v.a, v.b, !!e.heavy, e.to === PLAYER ? '#ff3b2b' : e.color ?? '#ffb347', !!(e.skill && LOOKS[e.skill]));
         sfx(e.heavy ? 'hitHeavy' : 'hitLight');
         if (e.to === PLAYER) juice.trauma = Math.min(1, juice.trauma + (e.heavy ? 0.45 : 0.2));

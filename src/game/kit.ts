@@ -541,6 +541,9 @@ export const bleeding = (s: Sim, f: Fighter) => kitWorld(s).dots.some((d) => d.t
 const poisoned = (s: Sim, f: Fighter) => kitWorld(s).dots.filter((d) => d.tgt === f.id && d.kind === 'poison' && d.t > 0);
 
 /** one blow on one foe, with the kit's extras */
+/** the move whose blow this is (a zone's tick or a delayed blow lands after its caster has moved on): the hit event
+ * carries it, so the blow is drawn as that move's (Juice) */
+let strikeSkill: string | undefined;
 function strike(s: Sim, f: Fighter, o: Fighter, a: { dmg: number; o?: HitOpts; dot?: HitAct['dot']; weak?: number; exec?: boolean; mpGain?: number; strip?: boolean; mark?: boolean; vsMark?: number; vsBleed?: number }) {
   let dmg = a.dmg;
   const K = kitOf(o);
@@ -552,7 +555,7 @@ function strike(s: Sim, f: Fighter, o: Fighter, a: { dmg: number; o?: HitOpts; d
     o.st.armor = 0;
     kitOf(o).absorb = 0;
   }
-  const got = s.hit(f, o, dmg, { ...(a.o ?? {}), breakArmor: a.o?.breakArmor || a.strip });
+  const got = s.hit(f, o, dmg, { ...(a.o ?? {}), breakArmor: a.o?.breakArmor || a.strip, skill: strikeSkill ?? f.run?.id });
   if (got > 0) {
     if (a.dot) addDot(s, f, o, a.dot[0], a.dot[1], a.dot[2]);
     if (kitOf(f).bleedHits > 0) addDot(s, f, o, 18, 4, 'bleed');
@@ -595,6 +598,7 @@ function run(s: Sim, f: Fighter, m: MoveSpec, a: Act, i = -1, k = 0) {
 }
 function runCore(s: Sim, f: Fighter, m: MoveSpec, a: Act, own: boolean, res: ActRes) {
   const color = col(f, m.house, m.color);
+  strikeSkill = m.id;
   const L = LOOKS[m.id];
   switch (a.k) {
     case 'hit': {
@@ -839,6 +843,7 @@ function runCore(s: Sim, f: Fighter, m: MoveSpec, a: Act, own: boolean, res: Act
         if (!own) s.vfx('ring', P(x, gh(x, z) + 0.06, z), a.r, color, a.after + 0.1, 0.1, 0.15);
         s.later(a.after + k * 0.12, () => {
           if (f.hp <= 0) return;
+          strikeSkill = m.id;
           if (L?.fall) L.fall(ctxOf(s, f, m), x, z, a.r, k);
           else fxAt(s, a.fx, x, gh(x, z), z, a.r, color);
           for (const o of inShape(s, f, { shape: 'circle', r: a.r, dy: 4 }, x, z)) strike(s, f, o, { dmg: a.dmg, o: a.o, dot: a.burn ? [a.burn[0], a.burn[1], 'burn'] : undefined });
@@ -864,6 +869,7 @@ function runCore(s: Sim, f: Fighter, m: MoveSpec, a: Act, own: boolean, res: Act
         const src = from, dst = best;
         const kk = k;
         s.later(k * 0.09, () => {
+          strikeSkill = m.id;
           if (L?.jump) L.jump(ctxOf(s, f, m), src, dst, kk);
           else {
             s.vfx('bolt', P(src.pos[0], src.pos[1] + 1.3, src.pos[2]), P(dst.pos[0], dst.pos[1] + 1.2, dst.pos[2]), '#dbeafe', 0.05, 0.22, 1);
@@ -978,6 +984,7 @@ function runCore(s: Sim, f: Fighter, m: MoveSpec, a: Act, own: boolean, res: Act
       res.list = list;
       list.forEach((o, k) =>
         s.later(k * 0.18, () => {
+          strikeSkill = m.id;
           if (L?.strike) L.strike(ctxOf(s, f, m), o, k);
           else fxAt(s, a.fx, o.pos[0], o.pos[1], o.pos[2], 2, color);
           strike(s, f, o, { dmg: a.dmg, o: a.o });
@@ -1095,6 +1102,7 @@ export function defineMove(m: MoveSpec) {
       if (t < 0) return;
       const color = col(f, m.house, m.color);
       const L = LOOKS[m.id];
+      strikeSkill = m.id;
       if (L?.tick) L.tick(ctxOf(s, f, m), t, dt);
       // a dash cuts whoever it passes
       if (m.move?.dash && t < m.move.dash[1] && m.move.dash[2]) {
@@ -1152,6 +1160,7 @@ export function defineMove(m: MoveSpec) {
     },
     zoneTick: (s, f, z, dt) => zoneTick(s, f, m, z, dt),
     projHit: (s, f, o, pr) => {
+      strikeSkill = m.id;
       struck(s, f, m, o, (pr as any).kit ?? null, pr.color, pr.radius >= 0.8 || (pr.knock ?? 0) >= 7);
       projHit(s, f, o, pr);
     },
@@ -1181,6 +1190,7 @@ export function defineMove(m: MoveSpec) {
 
 function zoneTick(s: Sim, f: Fighter, m: MoveSpec, z: Zone, dt: number) {
   const trap = z.data.trap as Extract<Act, { k: 'trap' }> | undefined;
+  strikeSkill = m.id;
   const L = LOOKS[m.id];
   if (trap) {
     const hits = inShape(s, f, { shape: 'circle', r: trap.r * 0.6, dy: 2.5 }, z.x, z.z);
@@ -1396,7 +1406,7 @@ export function kitStep(s: Sim, dt: number) {
       const n = K.stored;
       if (LOOKS.taiji_absorb?.release && SPECS.taiji_absorb) LOOKS.taiji_absorb.release(ctxOf(s, f, SPECS.taiji_absorb), n);
       else fxAt(s, 'qi', f.pos[0], f.pos[1], f.pos[2], 4, '#fbbf24');
-      for (const o of inShape(s, f, { shape: 'circle', r: 4 }, f.pos[0], f.pos[2])) s.hit(f, o, 60 + n * 1.5, { noScale: true, heavy: true, knock: 12, launch: 5 });
+      for (const o of inShape(s, f, { shape: 'circle', r: 4 }, f.pos[0], f.pos[2])) s.hit(f, o, 60 + n * 1.5, { noScale: true, heavy: true, knock: 12, launch: 5, skill: 'taiji_absorb' });
       K.stored = 0;
     }
     if (K.seed && (K.seed.t -= dt) <= 0) {
@@ -1407,7 +1417,7 @@ export function kitStep(s: Sim, dt: number) {
         fxAt(s, 'shadow', f.pos[0], f.pos[1], f.pos[2], 3, '#a78bfa');
         s.vfx('flash', P(f.pos[0], f.pos[1] + 1, f.pos[2]), '#a78bfa', 5, 0.25, 9);
       }
-      if (by) for (const o of s.enemiesOf(by)) if (o.hp > 0 && s.dist(o, f) < K.seed.r) s.hit(by, o, K.seed.dmg, { noScale: true, heavy: true, crit: true, launch: 4 });
+      if (by) for (const o of s.enemiesOf(by)) if (o.hp > 0 && s.dist(o, f) < K.seed.r) s.hit(by, o, K.seed.dmg, { noScale: true, heavy: true, crit: true, launch: 4, skill: K.seed.move });
       K.seed = null;
     }
     if (K.orbit) {
@@ -1429,7 +1439,7 @@ export function kitStep(s: Sim, dt: number) {
       }
       if (O.cd <= 0) {
         O.cd = O.every;
-        for (const o of inShape(s, f, { shape: 'circle', r: O.r + 0.6 }, f.pos[0], f.pos[2])) s.hit(f, o, O.dmg, { flinch: true });
+        for (const o of inShape(s, f, { shape: 'circle', r: O.r + 0.6 }, f.pos[0], f.pos[2])) s.hit(f, o, O.dmg, { flinch: true, skill: O.by });
       }
       if (O.t <= 0) K.orbit = null;
     }
@@ -1448,7 +1458,7 @@ export function kitStep(s: Sim, dt: number) {
       const n = Math.round(d.acc);
       d.acc = 0;
       if (n > 0) {
-        s.hit(src, tgt, n, { noScale: true, stagger: false, color: d.kind === 'poison' ? '#7bd23a' : d.kind === 'burn' ? '#ff9a3a' : '#e11d48' });
+        s.hit(src, tgt, n, { noScale: true, stagger: false, color: d.kind === 'poison' ? '#7bd23a' : d.kind === 'burn' ? '#ff9a3a' : '#e11d48', skill: 'dot:' + d.kind });
         if (d.heal && src.hp > 0) src.hp = Math.min(src.maxHp, src.hp + n * d.heal);
       }
       if (Math.random() < 0.5) s.vfx('embers', P(tgt.pos[0], tgt.pos[1] + 1, tgt.pos[2]), 3, d.kind === 'poison' ? '#7bd23a' : d.kind === 'burn' ? '#ff9a3a' : '#b3121f', 0.4, 1.2, 0.07);

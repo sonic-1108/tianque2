@@ -97,6 +97,7 @@ export interface HitOpts {
   silence?: number;
   bury?: number; // 钉地斩: nailed into the ground
   reflected?: boolean;
+  skill?: string; // the move it came from (a shot's, after its thrower has moved on): the hit event carries it
   launch?: number; // up into the air and down
   stun?: number;
   root?: number;
@@ -742,7 +743,7 @@ export class Sim {
     }
     if (att.id === PLAYER) this.lastTarget = def.id;
     const heavy = !!(o.heavy || o.launch || o.down || (o.knock ?? 0) >= 6 || crit || dmg > def.maxHp * 0.12);
-    this.emit({ k: 'hit', x: def.pos[0], y: def.pos[1] + 1.1, z: def.pos[2], id: att.id, to: def.id, n: dmg, heavy, crit, color: o.color, skill: att.run?.id });
+    this.emit({ k: 'hit', x: def.pos[0], y: def.pos[1] + 1.1, z: def.pos[2], id: att.id, to: def.id, n: dmg, heavy, crit, color: o.color, skill: o.skill ?? att.run?.id });
     if ((att.id === PLAYER || def.id === PLAYER) && !o.noScale) this.hitstop = Math.max(this.hitstop, heavy ? 0.12 : 0.07);
     // for the renderer: the body flashes and jolts back the way the blow came
     (def as any).hitAt = this.time;
@@ -2062,7 +2063,7 @@ export class Sim {
       if (t.st.invuln > 0 || t.act === 'dodge') return void this.text(t, '闪', '#e5e7eb');
       // the kit's homing shots (talismans, notes, qi, the thrown stone) hit for their own damage and riders
       if ((pr as any).kit) {
-        const done = this.hit(owner, t, pr.dmg, { knock: pr.knock ?? 3, dur: pr.hitDur ?? 0.3, ranged: true, heavy: true, mult: pr.mult ?? 1, color: pr.color, fromX: pr.pos[0] - pr.vel[0], fromZ: pr.pos[2] - pr.vel[2] });
+        const done = this.hit(owner, t, pr.dmg, { knock: pr.knock ?? 3, dur: pr.hitDur ?? 0.3, ranged: true, heavy: true, mult: pr.mult ?? 1, color: pr.color, fromX: pr.pos[0] - pr.vel[0], fromZ: pr.pos[2] - pr.vel[2], skill: pr.skill });
         if (done && SKILLS[pr.skill]?.projHit) SKILLS[pr.skill].projHit!(this, owner, t, pr);
         this.vfx('sparkBurst', [tx, ty, tz], 14, pr.color, 6, 0.06);
         return;
@@ -2146,6 +2147,7 @@ export class Sim {
         crit: pr.shape === 'watch',
       };
       if ((pr as any).wpn) opts.noProc = true;
+      opts.skill = pr.skill;
       if (pr.noStop) opts.stagger = false;
       else if (pr.onHit !== 'stagger' && (pr.shape === 'dart' || pr.shape === 'knife')) opts.flinch = true;
       if (pr.noStop || opts.flinch) opts.knock = pr.noStop ? 0 : opts.knock;
