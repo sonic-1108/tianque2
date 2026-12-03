@@ -1,6 +1,7 @@
 // The things to do in the village and at court, as data: money (铜钱), what each stall sells, what folk wish for
 // (委托: bring it, get paid), fish, lantern riddles, the imperial exam, the cases at the drum, and the court debates.
 // Pure data; sim.ts carries it out, ui/Games.tsx and ui/Dialog.tsx show it.
+import type { Region } from './outer';
 import { EL, GRADE_NAME, MATS } from './mats';
 import { SHOES, shoeLine } from './shoes';
 import { BREEDS, HOOVES, SADDLES, mountWare } from './mounts';
@@ -13,6 +14,8 @@ export interface Item {
   price: number;
   kind: ItemKind;
   desc: string;
+  /** 声望: sold only to who stands this well with the land (rep.ts tier) */
+  rep?: [Region, number];
 }
 export const ITEMS: Record<string, Item> = {
   noodle: { id: 'noodle', name: '热汤面', price: 8, kind: 'food', desc: '一大碗，回六成气血' },
@@ -20,6 +23,12 @@ export const ITEMS: Record<string, Item> = {
   tanghulu: { id: 'tanghulu', name: '糖葫芦', price: 3, kind: 'keep', desc: '吃了脚下生风（跑得快一阵），孩子们最爱' },
   fodder: { id: 'fodder', name: '草料', price: 4, kind: 'keep', desc: '一捆干草，喂给自己的坐骑（亲密 +5）' },
   beancake: { id: 'beancake', name: '豆饼', price: 14, kind: 'keep', desc: '马最爱的豆饼（亲密 +12）' },
+  // 声望 wares: each land keeps its best for its friends
+  kumis: { id: 'kumis', name: '马奶酒', price: 18, kind: 'keep', desc: '草原的酒，回四成气血，两分钟里出手更重', rep: ['north', 1] },
+  grapewine: { id: 'grapewine', name: '葡萄美酒', price: 22, kind: 'keep', desc: '夜光杯里的西域酒，回六成气血，一分钟里慢慢回血', rep: ['west', 1] },
+  antidote: { id: 'antidote', name: '解瘴丹', price: 26, kind: 'keep', desc: '吴婆的秘方：解身上的毒，五分钟里不怕瘴气', rep: ['south', 1] },
+  bishui: { id: 'bishui', name: '避水珠', price: 260, kind: 'tool', desc: '含在嘴里，在水下憋气久三倍（采珠用）', rep: ['east', 2] },
+  wolfteeth: { id: 'wolfteeth', name: '狼牙符', price: 120, kind: 'keep', desc: '草原勇士的护身符：十分钟里少受一成伤', rep: ['north', 3] },
   haste: { id: 'haste', name: '神行符', price: 30, kind: 'keep', desc: '贴在腿上，一分钟里跑得快四成（B 打开包袱用）' },
   tea: { id: 'tea', name: '清茶', price: 4, kind: 'food', desc: '回两成气血，顺便听一段书' },
   wine: { id: 'wine', name: '杏花酿', price: 12, kind: 'keep', desc: '喝了气血慢慢回，也是好礼' },
@@ -92,12 +101,13 @@ export const SHOPS: Record<string, string[]> = {
   '酒楼 · 何掌柜': ['feast', 'wine'],
   '绣娘 · 阿秀': ['silk', 'rouge', 'b2'],
   // 四方: each land's own shoes in its town (the 神行符 at the inns and the herb women too)
-  '马贩 · 乌恩': ['m:qingcong', 'm:zaohong', 'm:wuzhui', 'm:hanxue', 'saddle:1', 'saddle:2', 'saddle:3', 'hoof:1', 'hoof:2', 'fodder', 'beancake', 'b5'],
+  '马贩 · 乌恩': ['m:qingcong', 'm:zaohong', 'm:wuzhui', 'm:hanxue', 'saddle:1', 'saddle:2', 'saddle:3', 'hoof:1', 'hoof:2', 'fodder', 'beancake', 'b5', 'wolfteeth'],
   '胡商 · 康萨保': ['m:tuo', 'm:baituo', 'fodder', 'b6', 'haste'],
-  '渔老大 · 陈三伯': ['boat', 'b7'],
+  '客栈老板娘 · 金娘': ['grapewine'],
+  '渔老大 · 陈三伯': ['boat', 'b7', 'bishui'],
   '银匠': ['b8'],
-  '草医 · 吴婆': ['haste'],
-  '奶茶阿婆': ['haste'],
+  '草医 · 吴婆': ['haste', 'antidote'],
+  '奶茶阿婆': ['haste', 'kumis'],
 };
 /** who buys your catch, and of what kinds */
 export const BUYERS: Record<string, ItemKind[]> = {

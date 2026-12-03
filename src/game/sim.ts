@@ -213,7 +213,7 @@ export class Sim {
   private goreAt = -9;
   /** 玩法 (play.ts): short boosts (seconds left), the little game on screen, the court's counsel standing, the sparring
    *  bouts, the horse you're on, the herbs in the wild, what's in reach to touch, words floating over things */
-  buffs = { speed: 0, dmg: 0, regen: 0, haste: 0 };
+  buffs = { speed: 0, dmg: 0, regen: 0, haste: 0, zhang: 0 };
   /** whom you last struck and who last struck you (and when): companions go for them first */
   pTgt = -1;
   pTgtT = -99;
@@ -735,7 +735,7 @@ export class Sim {
       if (cp.crit) crit = true;
     }
     if (def.st.shield > 0) dmg *= 0.35;
-    if (def.id === PLAYER && !o.noScale) dmg *= (1 - gearOf(this.progress).def) * (1 - xwOf(this.progress).def) * (lhMods(this)?.taken ?? 1);
+    if (def.id === PLAYER && !o.noScale) dmg *= (1 - gearOf(this.progress).def) * (1 - xwOf(this.progress).def) * (lhMods(this)?.taken ?? 1) * ((this as any).wolfT > 0 ? 0.9 : 1);
     if ((def as any).remote && !o.noScale) dmg *= 1 - ((def as any).remoteDef ?? 0);
     // 鹤羽护 soaks what it can
     if ((def.ward ?? 0) > 0 && def.st.wardT > 0) {
@@ -1280,7 +1280,8 @@ export class Sim {
     // 玩法: boosts run out, the horse carries you, the bouts go on, what's in reach
     {
       const pl = this.player, B = this.buffs;
-      for (const k of ['speed', 'dmg', 'regen', 'haste'] as const) if (B[k] > 0) B[k] = Math.max(0, B[k] - dt);
+      for (const k of ['speed', 'dmg', 'regen', 'haste', 'zhang'] as const) if (B[k] > 0) B[k] = Math.max(0, B[k] - dt);
+      if ((this as any).wolfT > 0) (this as any).wolfT -= dt;
       if (B.regen > 0 && pl.hp > 0) pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.012 * dt);
       const G = gearOf(this.progress);
       const ride = this.riding >= 0 ? rideMul(this, this.animals[this.riding]) * (policyNow(this)?.ride ?? 1) * (1 + G.ride) : sailing(this) ? 1.75 : 1;

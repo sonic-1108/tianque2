@@ -2,6 +2,9 @@
 // gifts for folk who wish for them (委托), catching a hen, picking herbs, riding the waystation horses, the notice
 // boards, the drum tower, sparring with the general's guards (演武), the morning court's counsel (朝议), and the
 // results of the little games (fishing, riddles, the exam, the cases, dice, pot throwing) the UI runs.
+import { addRep, REP_TIERS, repTier } from './rep';
+import { REGION_NAME, regionAt } from './outer';
+import { kitOf } from './kit';
 import { chestNear, noteFish, openChest, placed } from './explore';
 import type { Sim } from './sim';
 import { BUYERS, CASES, DEBATES, EXAM_RANKS, FISH, HERB_N, ITEMS, POLICY, SHOPS, WANTS, type ItemKind, type Want } from './economy';
@@ -114,6 +117,10 @@ export function buy(s: Sim, id: string): boolean {
     return false;
   }
   if (id === 'mooncake' && s.clock.festival?.name !== '中秋') return false;
+  if (it.rep && repTier(P, it.rep[0]) < it.rep[1]) {
+    s.toast(`${it.name}只卖给${REGION_NAME[it.rep[0]]}的朋友：要${REGION_NAME[it.rep[0]]}声望「${REP_TIERS[it.rep[1]].name}」（现在是「${REP_TIERS[repTier(P, it.rep[0])].name}」）`);
+    return false;
+  }
   if (it.kind === 'mount') {
     const why = mountBlock(s, id);
     if (why) {
@@ -126,6 +133,16 @@ export function buy(s: Sim, id: string): boolean {
     return false;
   }
   P.coins = purse(P) - cost;
+  // trading in a land: a little standing, a few times a day
+  {
+    const land = regionAt(s.player.pos[0], s.player.pos[2]);
+    const D = (P.done ??= {}) as Record<string, number>;
+    const k = 'repbuy:' + land + ':' + s.clock.day;
+    if (land && (D[k] ?? 0) < 5) {
+      D[k] = (D[k] ?? 0) + 1;
+      addRep(s, land, 1);
+    }
+  }
   if (it.kind === 'gear') giveGear(s, id, '买了一双鞋');
   else if (it.kind === 'mount') giveMount(s, id);
   else if (it.kind === 'service') {
@@ -179,6 +196,27 @@ export function use(s: Sim, id: string): boolean {
       s.buffs.haste = 60;
       s.toast('神行符往腿上一贴，两腿生风：一分钟里跑得快四成。');
       break;
+    case 'kumis':
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.4);
+      s.buffs.dmg = Math.max(s.buffs.dmg, 120);
+      s.toast('一大口马奶酒，酸里带甜，浑身热起来：两分钟里出手更重。');
+      break;
+    case 'grapewine':
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.6);
+      s.buffs.regen = Math.max(s.buffs.regen, 60);
+      s.toast('葡萄美酒夜光杯。气血回上来了。');
+      break;
+    case 'antidote': {
+      const K = kitOf(p);
+      (K as any).dots = ((K as any).dots ?? []).filter((d: any) => d.kind !== 'poison');
+      s.buffs.zhang = 300;
+      s.toast('解瘴丹一入口，苦得皱眉：身上的毒解了，五分钟里不怕瘴气。');
+      break;
+    }
+    case 'wolfteeth':
+      (s as any).wolfT = 600;
+      s.toast('狼牙符挂上脖子：十分钟里少受一成伤。');
+      break;
     case 'wine':
       s.buffs.regen = 60;
       s.toast('一口杏花酿下肚，气血慢慢回上来了。');
@@ -211,7 +249,7 @@ export function use(s: Sim, id: string): boolean {
   save(P);
   return true;
 }
-export const usable = (id: string) => ['peach', 'tanghulu', 'haste', 'fodder', 'beancake', 'wine', 'plaster', 'book', 'glowlotus'].includes(id) || ITEMS[id]?.kind === 'food';
+export const usable = (id: string) => ['peach', 'tanghulu', 'haste', 'fodder', 'beancake', 'wine', 'plaster', 'book', 'glowlotus', 'kumis', 'grapewine', 'antidote', 'wolfteeth'].includes(id) || ITEMS[id]?.kind === 'food';
 /** sells everything of these kinds in the bag to a buyer (at half price) */
 export function sell(s: Sim, kinds: ItemKind[]): number {
   const P = s.progress, B = bag(P);

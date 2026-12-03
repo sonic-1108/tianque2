@@ -17,6 +17,7 @@ import { DENS, DEN_R } from './foes';
 import { CT_POS } from './court';
 import { SUMMIT } from './snow';
 import { FISH, ITEMS } from './economy';
+import { addRep } from './rep';
 import { addTitle, earn, giveXp } from './play';
 import { giveMats } from './forge';
 import type { El } from './mats';
@@ -484,6 +485,7 @@ export function stepExplore(s: Sim, dt: number) {
     if (E.seen['p:' + site.id] || Math.hypot(x - site.x, z - site.z) > site.r) continue;
     note(s, 'p', site.id, true);
     s.toast(`发现：${site.name}${site.kind === 'view' ? '（登高望远，四周的地图都亮了）' : site.kind === 'cave' ? '（洞里好像有东西）' : ''}`);
+    if (site.zone !== 'mid') addRep(s, site.zone, site.kind === 'town' ? 10 : site.kind === 'view' || site.kind === 'cave' ? 6 : 4);
     if (site.kind === 'view') {
       reveal(s, site.x, site.z, VIEW_R);
       giveXp(s, 150 + 10 * P.level);
@@ -503,6 +505,7 @@ export function stepExplore(s: Sim, dt: number) {
       note(s, 'w', w.id, true);
       s.pushNote?.({ title: `奇景 · ${w.name}`, text: w.text });
       s.chron(`你在${ZONE_NAME[w.zone]}看见了${w.name}。`);
+      if (w.zone !== 'mid') addRep(s, w.zone, 15);
       giveXp(s, 300 + 15 * P.level);
     }
   }
@@ -543,6 +546,7 @@ export function openChest(s: Sim, c: Chest) {
   const el = els[Math.floor(Math.random() * els.length)];
   giveMats(s, [[`${el}_c`, deep ? 3 : 2], ...(deep || lv > 1 ? [[`${el}_r`, 1] as [string, number]] : [])]);
   note(s, 't', c.curio, true);
+  if (c.zone !== 'mid') addRep(s, c.zone, deep ? 10 : 5);
   s.toast(`打开了箱子：得到宝物「${curioName(c.curio)}」（N 图鉴）`);
   s.chron(`你在${ZONE_NAME[c.zone]}${deep ? '的秘洞里' : '的荒野里'}找到了${curioName(c.curio)}。`);
   save(P);

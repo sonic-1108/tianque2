@@ -1,6 +1,7 @@
 // Talking to a villager (F): the elder gives and takes the story quests, the doctor heals, the storyteller gossips.
 import { regionAt } from '../game/outer';
-import { repGreeting } from '../game/rep';
+import { repGreeting, REP_TIERS, repTier } from '../game/rep';
+import { REGION_NAME } from '../game/outer';
 import { useEffect, useRef, useState } from 'react';
 import type { Sim } from '../game/sim';
 import { NPCS, QUESTS, TELLER_LINES } from '../game/quests';
@@ -85,7 +86,8 @@ function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () 
   }
   for (const id of SHOPS[name] ?? []) {
     const it = ITEMS[id];
-    out.push({ label: `买${it.name} · ${priceOf(sim, id)}文`, go: () => (buy(sim, id), changed()), off: it.kind === 'tool' && (B[id] ?? 0) > 0 });
+    const lock = it.rep && repTier(sim.progress, it.rep[0]) < it.rep[1] ? `（要${REGION_NAME[it.rep[0]]}${REP_TIERS[it.rep[1]].name}）` : '';
+    out.push({ label: `买${it.name} · ${priceOf(sim, id)}文${lock}`, go: () => (buy(sim, id), changed()), off: (it.kind === 'tool' && (B[id] ?? 0) > 0) || !!lock });
   }
   if (name === '面摊 · 胖大海' && c.festival?.name === '中秋') out.push({ label: `买月饼 · ${priceOf(sim, 'mooncake')}文`, go: () => (buy(sim, 'mooncake'), changed()) });
   const kinds = BUYERS[name];

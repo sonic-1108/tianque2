@@ -489,7 +489,11 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   `MyBoat`; towed home when you're 700 m off. Test: scratch ow/mounts.mts, ow/mountui.cjs.
 - 声望 (`src/game/rep.ts`): `P.rep` per land, tiers 陌生 / 友善 60 / 敬重 180 / 崇敬 400 (the land's title) / 传奇 800,
   each tier 5% off that land's prices (`repOffHere` in play.ts priceOf). From the land's dens (2, elite 6, lord 60) and
-  第六章 hand-ins (25). rep.ts must not import play.ts (economy → mounts → rep → play → economy loop at load).
+  第六章 hand-ins (25), finds in the land (town 10, 望景 / 秘洞 6, places 4, chests 5 / 10, 奇景 15), buying there (1, five a
+  day). Wares a land keeps for friends: `Item.rep` [land, tier] (马奶酒 北境友善, 葡萄美酒 西域友善 at 金娘, 解瘴丹 南疆友善 at
+  吴婆: clears poison, `buffs.zhang` 5 min, 避水珠 东海敬重 at 陈三伯 (for diving), 狼牙符 北境崇敬: 10 min -10% taken, `wolfT`);
+  the shop list marks them (要南疆友善). rep.ts must not import play.ts (economy → mounts → rep → play → economy loop at
+  load). Test: scratch rep/rep.mts, rep/repui.cjs.
 - 探索和图鉴 (owner: things to find on the 4 km land; `src/game/explore.ts`, drawn by `render/Explore.tsx`): fog over the
   big map, 80 x 80 cells of 50 m, bits in `P.ex.fog` (packed every 8 s), lifted 110 m round you, 480 m from a 望景;
   `explored` is the share of land cells seen (pays at 25 / 50 / 75 / 100%, titles 行脚四方 / 天下行走). Old hands (Lv 30
