@@ -248,9 +248,11 @@ if (bSand > 0.003) {
 }
 // the sea's beaches: pale sand, wet and dark at the water's edge, shells and wrack up close
 if (bBeach > 0.003) {
-  vec3 bs = mix(vec3(0.72, 0.65, 0.50), vec3(0.84, 0.78, 0.62), small) * (0.92 + 0.08 * tiny);
-  bs = mix(bs, bs * 0.62, 1.0 - smoothstep(uWater + 0.15, uWater + 0.9, vWP.y));
-  bs = mix(bs, vec3(0.30, 0.27, 0.18), step(0.985, h21(floor(vWP.xz * 4.0))) * fine * 0.6);
+  vec3 bs = mix(vec3(0.58, 0.52, 0.40), vec3(0.68, 0.62, 0.49), small) * (0.9 + 0.1 * tiny) * (0.94 + 0.12 * mid);
+  // wet and dark where the waves reach, a line of wrack along the top of the wet
+  float wetB = 1.0 - smoothstep(uWater + 0.15, uWater + 0.9, vWP.y);
+  bs = mix(bs, bs * 0.6, wetB);
+  bs = mix(bs, vec3(0.30, 0.28, 0.20), smoothstep(0.55, 0.85, vn(vWP.xz * vec2(0.4, 2.2))) * (1.0 - smoothstep(0.0, 0.25, abs(vWP.y - uWater - 0.95))) * fine * 0.45);
   col = mix(col, bs, bBeach * (1.0 - rockW));
 }
 // wet and dark just above the water line
