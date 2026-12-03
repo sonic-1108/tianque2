@@ -3,7 +3,7 @@
 // all agree on where the ground is. Slopes steeper than MAX_SLOPE can't be walked up (the mountains are walls).
 import { STELE, TOWER } from './endLayout';
 import { DENS, DEN_R } from './foes';
-import { ROADS, nearTq, TQ_POS, TQ_ROT, TQ_TOP, tqWorld, TQ_Y, VILLAGE_R, WORLD_R, TQ_ROAD, GD_ARCH_R, GD_PAV, GD_PAV_R, onGudao, roadFrame, roadPoint } from './layout';
+import { INNER_R, ROADS, nearTq, TQ_POS, TQ_ROT, TQ_TOP, tqWorld, TQ_Y, VILLAGE_R, WORLD_R, TQ_ROAD, GD_ARCH_R, GD_PAV, GD_PAV_R, onGudao, roadFrame, roadPoint } from './layout';
 import { BASIN, CAVE, PADS, PEAK_SLOPE, ROAD_EASE, ROAD_HALF, SNOW_BOX, SNOW_PARTS, SNOW_ROAD, SUMMIT_H, SUMMIT_PATH, SUMMIT_TOP, inSnowBox, nearOnLine, padById } from './snowmap';
 import { mapBig, mapRough, mapSnow, mapWater } from './mapsample';
 import { FISH_SPOT, IN_TOWN, PLACES, PLACE_PARTS, innHouses, nearPlace, placeAt } from './places';
@@ -12,7 +12,9 @@ import { MILL_FILE, PROP_DIMS, STALLS, TEAHOUSE, fit, modelPoint } from './props
 import { GATE_TOWERS, HOME, HOME_D, HOME_W, VILLAGE_PROPS, WALL_RUNS } from './village';
 import { BOARDS, COURT_PIECES, CT_PAD, CT_POS, CT_ROT, CT_Y, ctWorld, nearCourt } from './court';
 import { DRESS_SOLIDS } from './dress';
-export { WORLD_R, VILLAGE_R } from './layout';
+import { OUTER_ROADS, TOWNS, outerLand, seamRange } from './outer';
+import { BRIDGE, OUTER_PIECES, OUTER_SOLIDS } from './regions';
+export { WORLD_R, VILLAGE_R, INNER_R } from './layout';
 
 export const WATER_Y = -2; // lakes fill the ground below this
 /** the river frozen over in deep winter (jianghu.ts steps it): on, you walk on the water's surface; amt eases the look */
@@ -25,40 +27,8 @@ const smooth = (e0: number, e1: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// ---------------------------------------------------------------- 2D gradient noise (deterministic)
-const PERM = (() => {
-  const p = new Uint8Array(512);
-  let s = 1337;
-  const a = Array.from({ length: 256 }, (_, i) => i);
-  for (let i = 255; i > 0; i--) {
-    s = (s * 16807) % 2147483647;
-    const j = s % (i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  for (let i = 0; i < 512; i++) p[i] = a[i & 255];
-  return p;
-})();
-const GX = [1, -1, 1, -1, 1, -1, 0, 0];
-const GZ = [1, 1, -1, -1, 0, 0, 1, -1];
-function grad(h: number, x: number, z: number) {
-  const g = h & 7;
-  return GX[g] * x + GZ[g] * z;
-}
-/** Perlin noise, about -1..1 */
-export function noise(x: number, z: number) {
-  const xi = Math.floor(x);
-  const zi = Math.floor(z);
-  const xf = x - xi;
-  const zf = z - zi;
-  const X = xi & 255;
-  const Z = zi & 255;
-  const u = xf * xf * xf * (xf * (xf * 6 - 15) + 10);
-  const v = zf * zf * zf * (zf * (zf * 6 - 15) + 10);
-  const aa = PERM[PERM[X] + Z], ab = PERM[PERM[X] + Z + 1], ba = PERM[PERM[X + 1] + Z], bb = PERM[PERM[X + 1] + Z + 1];
-  const x1 = grad(aa, xf, zf) + u * (grad(ba, xf - 1, zf) - grad(aa, xf, zf));
-  const x2 = grad(ab, xf, zf - 1) + u * (grad(bb, xf - 1, zf - 1) - grad(ab, xf, zf - 1));
-  return (x1 + v * (x2 - x1)) * 1.4;
-}
+import { noise } from './noise';
+export { noise } from './noise';
 
 /** the raw mountains: rolling ground plus ridged peaks that grow taller away from the village */
 function mountains(x: number, z: number) {
@@ -93,7 +63,7 @@ const g2w = (i: number) => i * G - WORLD_R;
 const ROAD_D = (() => {
   const d = new Float32Array(GN * GN).fill(999);
   const reach = 90;
-  for (const road of ROADS)
+  for (const road of [...ROADS, ...OUTER_ROADS.map((r) => r.pts)])
     for (let k = 1; k < road.length; k++) {
       const [ax, az] = road[k - 1];
       const [bx, bz] = road[k];
@@ -124,11 +94,14 @@ function bilinear(grid: Float32Array, x: number, z: number) {
 }
 export const pathDist = (x: number, z: number) => bilinear(ROAD_D, x, z);
 
-const CAMPS = DENS.filter((d) => !d.peak).map((d) => [d.x, d.z] as [number, number]);
+const inOld = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < INNER_R - 40;
+const CAMPS = DENS.filter((d) => !d.peak && inOld(d.x, d.z)).map((d) => [d.x, d.z] as [number, number]);
+const OUTER_CAMPS = DENS.filter((d) => !d.peak && !inOld(d.x, d.z)).map((d) => [d.x, d.z] as [number, number]);
 
 /** set by rawHeight: this point is open ground of 雪岭 or outside its layout (the pit filling starts from these) */
 let snowSeed = true;
-function rawHeight(x: number, z: number): number {
+/** the old 2 km map's ground (inside INNER_R; its rim of mountains is seamRange, added in rawHeight) */
+function innerRaw(x: number, z: number): number {
   const r = Math.hypot(x, z);
   // the owner's map: its broad shape, its rugged parts (mountains in the west, the rim) and its painted snow
   const rough = smooth(0.16, 0.55, mapRough(x, z));
@@ -160,7 +133,7 @@ function rawHeight(x: number, z: number): number {
   // the workshops and waystations stand on levelled yards
   for (const p of PLACES) {
     const dd = Math.hypot(x - p.x, z - p.z);
-    if (dd > p.pad + 26) continue;
+    if (dd > p.pad + 26 || !inOld(p.x, p.z)) continue;
     const ph = IN_TOWN(p.kind) ? 1.5 : padHeight(p.x, p.z);
     h += (ph - h) * (1 - smooth(p.pad, p.pad + 26, dd));
   }
@@ -186,9 +159,49 @@ function rawHeight(x: number, z: number): number {
     const dd = Math.hypot(x - CT_POS[0], z - CT_POS[1]);
     if (dd < CT_PAD + 40) h += (CT_Y - h) * (1 - smooth(CT_PAD, CT_PAD + 40, dd));
   }
-  // the edge of the map: a wall of peaks
+  return h;
+}
+/** what the ground is made of beyond the old map, kept per grid point while the heights are worked out (sand, lush,
+ * steppe, beach: 0..255 each), for the ground's shader and the plants */
+let biomeOut: [number, number, number, number] = [0, 0, 0, 0];
+/** the four towns' levelled grounds */
+const TOWN_PADS = Object.values(TOWNS).map((t) => ({ ...t, y: 0 }));
+const OUTER_PLACES = PLACES.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) >= INNER_R);
+function rawHeight(x: number, z: number): number {
   const e = Math.max(Math.abs(x), Math.abs(z));
-  h += smooth(WORLD_R - 70, WORLD_R + 10, e) * 150;
+  const pd = pathDist(x, z);
+  let h: number;
+  biomeOut = [0, 0, 0, 0];
+  if (e < INNER_R - 40) h = innerRaw(x, z);
+  else {
+    const o = outerLand(x, z, pd);
+    biomeOut = [o.sand, o.lush, o.steppe, o.beach];
+    if (e > INNER_R + 40) {
+      h = o.h;
+      snowSeed = true;
+    } else {
+      const hi = innerRaw(x, z);
+      h = hi + (o.h - hi) * smooth(INNER_R - 40, INNER_R + 40, e);
+    }
+    // the towns, and the dens out here (the old map's are levelled in innerRaw)
+    for (const t of TOWN_PADS) {
+      const dd = Math.hypot(x - t.x, z - t.z);
+      if (dd > t.pad + 40) continue;
+      h += (t.y - h) * (1 - smooth(t.pad, t.pad + 40, dd));
+    }
+    for (const [cx, cz] of OUTER_CAMPS) {
+      const dd = Math.hypot(x - cx, z - cz);
+      if (dd > DEN_R + 40) continue;
+      h += (padHeight(cx, cz) - h) * (1 - smooth(DEN_R, DEN_R + 40, dd));
+    }
+    for (const p of OUTER_PLACES) {
+      const dd = Math.hypot(x - p.x, z - p.z);
+      if (dd > p.pad + 26) continue;
+      h += (padHeight(p.x, p.z) - h) * (1 - smooth(p.pad, p.pad + 26, dd));
+    }
+  }
+  // the old map's rim of mountains, cut through where the roads go out (the passes)
+  h += seamRange(x, z) * smooth(8, 40, pd);
   return h;
 }
 const padCache = new Map<string, number>();
@@ -196,8 +209,8 @@ function padHeight(cx: number, cz: number) {
   const k = cx + ',' + cz;
   let v = padCache.get(k);
   if (v === undefined) {
-    // the den sits on the valley floor height
-    v = Math.max(WATER_Y + 1.5, (mapBig(cx, cz) - 0.45) * 30 + noise(cx * 0.004, cz * 0.004) * 4 + 1);
+    // the den sits on the valley floor height (out beyond the old map: the land's road bed there)
+    v = Math.max(Math.abs(cx), Math.abs(cz)) > INNER_R - 40 ? Math.max(WATER_Y + 1.5, outerLand(cx, cz, 999).floor + 0.5) : Math.max(WATER_Y + 1.5, (mapBig(cx, cz) - 0.45) * 30 + noise(cx * 0.004, cz * 0.004) * 4 + 1);
     padCache.set(k, v);
   }
   return v;
@@ -308,13 +321,17 @@ export const snowTrailDist = (x: number, z: number) => (inSnowBox(x, z) ? Math.m
 export const onSnowPad = (x: number, z: number, pad = 0) => inSnowBox(x, z) && PADS.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + pad);
 
 /** the ground, precomputed on the 4 m grid and read back smoothly (the full formula is far too slow per query) */
+const BIOME = new Uint8Array(GN * GN * 4);
 const HEIGHT = (() => {
+  for (const t of TOWN_PADS) t.y = Math.max(WATER_Y + 1.5, outerLand(t.x, t.z, 999).floor + 0.6);
   const h = new Float32Array(GN * GN);
   const seed = new Uint8Array(GN * GN);
   for (let i = 0; i < GN; i++)
     for (let j = 0; j < GN; j++) {
-      h[i * GN + j] = rawHeight(g2w(i), g2w(j));
-      seed[i * GN + j] = snowSeed ? 1 : 0;
+      const k = i * GN + j;
+      h[k] = rawHeight(g2w(i), g2w(j));
+      seed[k] = snowSeed ? 1 : 0;
+      if (biomeOut[0] + biomeOut[1] + biomeOut[2] + biomeOut[3] > 0) for (let c = 0; c < 4; c++) BIOME[k * 4 + c] = Math.round(biomeOut[c] * 255);
     }
   fillSnowPits(h, seed);
   return h;
@@ -391,6 +408,16 @@ function tri(grid: Float32Array, x: number, z: number) {
   return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
 }
 export const groundHeight = (x: number, z: number) => tri(HEIGHT, x, z);
+/** what the ground is made of beyond the old map (sand, lush, steppe, beach; 0..1 each; all 0 in the old map), read off
+ * the nearest grid point */
+export function biomeAt(x: number, z: number, out: [number, number, number, number] = [0, 0, 0, 0]) {
+  const i = Math.min(GN - 1, Math.max(0, Math.round((x + WORLD_R) / G))), j = Math.min(GN - 1, Math.max(0, Math.round((z + WORLD_R) / G)));
+  const k = (i * GN + j) * 4;
+  for (let c = 0; c < 4; c++) out[c] = BIOME[k + c] / 255;
+  return out;
+}
+/** the height of a town's levelled ground */
+export const townY = (t: { x: number; z: number }) => TOWN_PADS.find((p) => p.x === t.x && p.z === t.z)?.y ?? groundHeight(t.x, t.z);
 /** the ground grid's spacing and origin (the mesh's near chunks are laid on it) */
 export const GROUND_CELL = G;
 
@@ -622,6 +649,30 @@ export const BUILDINGS: Building[] = (() => {
   // 雪岭 (snowmap.ts, drawn by render/Snow.tsx): the gate's pillars, the pavilion's posts, the camp's tents and stakes,
   // the stupas and the temple's broken gate before the ice cave, the summit's stele, the rock shelters
   for (const p of SNOW_PARTS) out.push({ x: p.x, z: p.z, rot: p.rot, hx: p.hx, hz: p.hz, h: p.h, model: '', scale: 1, posts: p.posts, y0: p.y0 });
+  // 四方 (regions.ts): the four lands' towns and landmarks (Tripo models), and what's made in code (walls, fences, piers)
+  for (const p of OUTER_PIECES) {
+    if (!(p.file in PROP_DIMS)) continue;
+    const b = propBuilding(p.file, p.x, p.z, p.rot, p.size);
+    if (p.ghost) b.posts = [];
+    if (p.float) {
+      // afloat: its keel just under the water, not on the bottom
+      const g = groundHeight(p.x, p.z), up = Math.max(0, WATER_Y - 0.7 - g);
+      b.lift = (b.lift ?? 0) + up;
+      b.y0 = g + up;
+    }
+    out.push(b);
+  }
+  for (const w of OUTER_SOLIDS) out.push({ x: w.x, z: w.z, rot: w.rot, hx: w.hx, hz: w.hz, h: w.h, model: '', scale: 1, y0: w.y0 });
+  // 风雨桥: the model stands so its deck is level with the banks; the deck is what you walk on
+  if (BRIDGE.len && 'nj-bridge.glb' in PROP_DIMS) {
+    const g = fit('nj-bridge.glb', BRIDGE.len);
+    const y0 = groundHeight(BRIDGE.x, BRIDGE.z);
+    const bank = Math.max(...BRIDGE.ends.map(([x, z]) => groundHeight(x, z)));
+    const deck = Math.max(bank, WATER_Y + 0.6) + 0.25;
+    const bottom = deck - 0.33 * g.h;
+    out.push({ x: BRIDGE.x, z: BRIDGE.z, rot: BRIDGE.rot, hx: g.hx, hz: g.hz, h: g.h, model: 'nj-bridge.glb', scale: g.scale, turn: g.turn, lift: g.lift + 0.12 + bottom - y0, posts: [] });
+    out.push({ x: BRIDGE.x, z: BRIDGE.z, rot: BRIDGE.rot, hx: g.hx + 1.5, hz: Math.min(1.9, g.hz * 0.55), h: deck - Math.min(y0, WATER_Y - 2), model: '', scale: 1, y0: Math.min(y0, WATER_Y - 2) });
+  }
   return out;
 })();
 /** a point inside a building footprint (and below its roof)? */
@@ -698,6 +749,13 @@ export interface Tree {
   s: number;
   kind: 0 | 1 | 2; // pine, broadleaf, dead
 }
+/** a building within its own size and `pad` of (x, z) (looked up in the building grid round the point) */
+function nearAnyBuilding(x: number, z: number, pad: number) {
+  for (let a = -1; a <= 1; a++)
+    for (let c = -1; c <= 1; c++)
+      for (const bd of nearBuildings(x + a * BC, z + c * BC)) if (Math.hypot(bd.x - x, bd.z - z) < Math.max(bd.hx, bd.hz) + pad) return true;
+  return false;
+}
 const CELL = 10;
 const grid = new Map<number, Tree[]>();
 const cellKey = (cx: number, cz: number) => (cx + 500) * 1000 + (cz + 500);
@@ -705,17 +763,18 @@ export const TREES: Tree[] = (() => {
   const out: Tree[] = [];
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // the old map's (as they always were: the same seed over the same 2 km square)
   for (let i = 0; i < 60000 && out.length < 7000; i++) {
-    const x = (rnd() * 2 - 1) * WORLD_R;
-    const z = (rnd() * 2 - 1) * WORLD_R;
+    const x = (rnd() * 2 - 1) * INNER_R;
+    const z = (rnd() * 2 - 1) * INNER_R;
     const k1 = rnd(), k2 = rnd(), s1 = rnd();
     const r = Math.hypot(x, z);
-    if (Math.max(Math.abs(x), Math.abs(z)) > WORLD_R - 30 || r < VILLAGE_R + 15) continue;
+    if (Math.max(Math.abs(x), Math.abs(z)) > INNER_R - 30 || r < VILLAGE_R + 15) continue;
     if (mapWater(x, z) > 0.02) continue;
     // forests come in patches
     if (noise(x * 0.008 + 9, z * 0.008 - 4) < -0.05) continue;
     if (CAMPS.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < DEN_R + 8)) continue;
-    if (nearTq(x, z, 52) || nearCourt(x, z, CT_PAD + 6) || BUILDINGS.some((b) => Math.hypot(b.x - x, b.z - z) < Math.max(b.hx, b.hz) + 7)) continue;
+    if (nearTq(x, z, 52) || nearCourt(x, z, CT_PAD + 6) || nearAnyBuilding(x, z, 7)) continue;
     if (pathDist(x, z) < 7 || onGudao(x, z, pathDist(x, z)) || nearPlace(x, z, 4) || snowTrailDist(x, z) < 6) continue;
     const h = groundHeight(x, z);
     // 雪岭: pines up the valley and canyon rims, a few stunted ones and dead snags round the basin (none on its pads)
@@ -737,8 +796,56 @@ export const TREES: Tree[] = (() => {
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k)!.push(t);
   }
+  outerTrees(out);
   return out;
 })();
+/** the lands beyond: thick in the south's hills, pines along the coast and on the headlands, a few elms and willows by
+ * the steppe's water, poplars and willows round the oasis and along the rivers in the desert, firs under the snow peaks */
+function outerTrees(out: Tree[]) {
+  let seed = 913;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const b: [number, number, number, number] = [0, 0, 0, 0];
+  const nearB = (x: number, z: number) => nearAnyBuilding(x, z, 6);
+  const townNear = (x: number, z: number) => TOWN_PADS.some((t) => Math.hypot(t.x - x, t.z - z) < t.pad + 4);
+  for (let i = 0; i < 300000 && out.length < 30000; i++) {
+    const x = (rnd() * 2 - 1) * (WORLD_R - 30), z = (rnd() * 2 - 1) * (WORLD_R - 30);
+    const k1 = rnd(), k2 = rnd(), s1 = rnd(), p = rnd();
+    if (Math.max(Math.abs(x), Math.abs(z)) < INNER_R + 60) continue;
+    const h = groundHeight(x, z);
+    if (h < WATER_Y + 0.5 || h > SNOW_Y + 25) continue;
+    biomeAt(x, z, b);
+    const [sand, lush, steppe, beach] = b;
+    // near water? (the rivers, the lake, the spring, the swamp's pools)
+    let wet = false;
+    for (let j = 0; j < 6 && !wet; j++) wet = groundHeight(x + Math.cos(j * 1.05) * 14, z + Math.sin(j * 1.05) * 14) < WATER_Y;
+    const patch = noise(x * 0.008 + 9, z * 0.008 - 4);
+    let want = 0.12;
+    if (lush > 0.4) want = patch > -0.3 ? 0.3 : 0.1;
+    else if (sand > 0.4) want = wet ? 0.5 : 0.006;
+    else if (steppe > 0.4) want = wet ? 0.35 : patch > 0.35 ? 0.07 : 0.01;
+    else if (beach > 0.5) want = 0.01;
+    else want = patch > -0.05 ? 0.3 : 0.05;
+    if (h > 60) want *= 0.5;
+    if (p > want) continue;
+    const pd = pathDist(x, z);
+    if (pd < 7 || slopeAt(x, z) > 0.9 || townNear(x, z) || nearPlace(x, z, 4) || OUTER_CAMPS.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < DEN_R + 8)) continue;
+    if (nearB(x, z)) continue;
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    let close = false;
+    for (let gx = cx - 1; gx <= cx + 1 && !close; gx++)
+      for (let gz = cz - 1; gz <= cz + 1 && !close; gz++)
+        for (const t of grid.get(cellKey(gx, gz)) ?? []) if (Math.hypot(t.x - x, t.z - z) < 3.6) close = true;
+    if (close) continue;
+    const high = h > SNOW_Y - 20;
+    // (dead snags: up high, in the desert; hardly any in the green south and east)
+    const kind: 0 | 1 | 2 = high ? (k1 < 0.85 ? 0 : 2) : sand > 0.4 ? (wet ? 1 : k1 < 0.7 ? 2 : 1) : beach > 0.2 || (k1 < 0.25 && lush < 0.3) ? 0 : k2 < (lush > 0.3 || beach > 0.05 || steppe < 0.3 ? 0.993 : 0.96) ? 1 : 2;
+    const t: Tree = { x, z, s: (lush > 0.4 ? 0.95 : 0.8) + s1 * 0.9, kind };
+    out.push(t);
+    const k = cellKey(cx, cz);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k)!.push(t);
+  }
+}
 
 /** trunks block movement */
 export function pushOutOfTrees(p: [number, number, number]) {

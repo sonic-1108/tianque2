@@ -11,7 +11,8 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ICE, WATER_Y, WORLD_R, groundHeight } from '../game/world';
+import { ICE, INNER_R, WATER_Y, WORLD_R, groundHeight } from '../game/world';
+import { RIVERS, riverAt } from '../game/outer';
 import { mapWater } from '../game/mapsample';
 import type { Sim } from '../game/sim';
 import { weatherMix } from '../game/clock';
@@ -19,7 +20,10 @@ import { SEASON_U, WATER_U } from './season';
 
 // ================================================================ the water map
 const N = 1024;
-const CELL = (2 * WORLD_R) / N;
+/** the old map's water map (as it always was), and the lands beyond's: the same size over the whole 4 km */
+const IR = INNER_R;
+const CELL = (2 * IR) / N;
+const OCELL = (2 * WORLD_R) / N;
 export interface WaterMap {
   /** metres below the water line (<= 0: land) */
   depth: Float32Array;
@@ -32,12 +36,18 @@ export interface WaterMap {
 }
 let MAP: WaterMap | null = null;
 const idx = (x: number, z: number) => {
-  const i = Math.floor((x + WORLD_R) / CELL), j = Math.floor((z + WORLD_R) / CELL);
+  const i = Math.floor((x + IR) / CELL), j = Math.floor((z + IR) / CELL);
   return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i;
 };
+const oidx = (x: number, z: number) => {
+  const i = Math.floor((x + WORLD_R) / OCELL), j = Math.floor((z + WORLD_R) / OCELL);
+  return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i;
+};
+const inOld = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < IR - 2;
 /** the water at a point: depth (m), downstream (x, z) */
 export function waterAt(x: number, z: number) {
-  const m = waterMap(), k = idx(x, z);
+  const old = inOld(x, z);
+  const m = old ? waterMap() : outerWaterMap(), k = old ? idx(x, z) : oidx(x, z);
   return k < 0 ? { d: 0, fx: 0, fz: 0, shore: 0 } : { d: m.depth[k], fx: m.fx[k], fz: m.fz[k], shore: m.shore[k] };
 }
 function blur(src: Float32Array, r: number) {
@@ -64,13 +74,13 @@ function blur(src: Float32Array, r: number) {
 }
 export function waterMap(): WaterMap {
   if (MAP) return MAP;
-  const X = (i: number) => -WORLD_R + (i + 0.5) * CELL;
+  const X = (i: number) => -IR + (i + 0.5) * CELL;
   const depth = new Float32Array(N * N).fill(-1);
-  // only where the painted rivers are is the ground asked (the rest is land)
+  // only where the painted rivers are (and the rivers going on out through the rim) is the ground asked (the rest is land)
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const x = X(i), z = X(j);
-      if (mapWater(x, z) < 0.003) continue;
+      if (mapWater(x, z) < 0.003 && (Math.max(Math.abs(x), Math.abs(z)) < IR - 220 || riverAt(x, z).into < -4)) continue;
       depth[j * N + i] = WATER_Y - groundHeight(x, z);
     }
   // how far from the bank (chamfer distance, metres)
@@ -150,6 +160,10 @@ export function waterMap(): WaterMap {
       }
     }
   }
+  MAP = { depth, shore, fx, fz, tex: packTex(depth, shore, fx, fz) };
+  return MAP;
+}
+function packTex(depth: Float32Array, shore: Float32Array, fx: Float32Array, fz: Float32Array) {
   const data = new Uint8Array(N * N * 4);
   for (let k = 0; k < N * N; k++) {
     data[k * 4] = Math.max(0, Math.min(255, (depth[k] / 4) * 255));
@@ -162,8 +176,51 @@ export function waterMap(): WaterMap {
   tex.minFilter = THREE.LinearFilter;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.needsUpdate = true;
-  MAP = { depth, shore, fx, fz, tex };
-  return MAP;
+  return tex;
+}
+let OMAP: WaterMap | null = null;
+/** the lands beyond's water: the sea, the steppe's lake, the oasis's spring, the swamp's pools, the rivers (running the
+ * way their lines are drawn, down to the sea); the old map's square is left to its own map */
+export function outerWaterMap(): WaterMap {
+  if (OMAP) return OMAP;
+  const X = (i: number) => -WORLD_R + (i + 0.5) * OCELL;
+  const depth = new Float32Array(N * N).fill(-1);
+  const fx = new Float32Array(N * N), fz = new Float32Array(N * N);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const x = X(i), z = X(j);
+      if (Math.max(Math.abs(x), Math.abs(z)) < IR - 30) continue;
+      const g = groundHeight(x, z);
+      if (g >= WATER_Y + 0.05) continue;
+      const k = j * N + i;
+      depth[k] = WATER_Y - g;
+      const r = riverAt(x, z);
+      if (r.into > -6 && r.river >= 0) {
+        // downstream: along the river's line here
+        const pts = RIVERS[r.river].pts, n = pts.length - 1, a = Math.min(n - 1, Math.floor(r.t * n));
+        const dx = pts[a + 1][0] - pts[a][0], dz = pts[a + 1][1] - pts[a][1], l = Math.hypot(dx, dz) || 1;
+        const run = Math.max(0, 1 - Math.max(0, x - 1600) / 200); // slack where it meets the sea
+        fx[k] = (dx / l) * run;
+        fz[k] = (dz / l) * run;
+      }
+    }
+  const shore = new Float32Array(N * N);
+  for (let k = 0; k < N * N; k++) shore[k] = depth[k] > 0.02 ? 1e9 : 0;
+  const D1 = OCELL, D2 = OCELL * Math.SQRT2;
+  for (let j = 1; j < N; j++)
+    for (let i = 1; i < N - 1; i++) {
+      const k = j * N + i;
+      if (!shore[k]) continue;
+      shore[k] = Math.min(shore[k], shore[k - 1] + D1, shore[k - N] + D1, shore[k - N - 1] + D2, shore[k - N + 1] + D2);
+    }
+  for (let j = N - 2; j >= 0; j--)
+    for (let i = N - 2; i >= 1; i--) {
+      const k = j * N + i;
+      if (!shore[k]) continue;
+      shore[k] = Math.min(shore[k], shore[k + 1] + D1, shore[k + N] + D1, shore[k + N + 1] + D2, shore[k + N - 1] + D2);
+    }
+  OMAP = { depth, shore, fx, fz, tex: packTex(depth, shore, fx, fz) };
+  return OMAP;
 }
 
 // ================================================================ the surface
@@ -185,6 +242,7 @@ function waterMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: '#2d5a6b', transparent: true, roughness: 0.06, metalness: 0.02, depthWrite: false });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uWaterMap = { value: waterMap().tex };
+    sh.uniforms.uWaterMap2 = { value: outerWaterMap().tex };
     sh.uniforms.uIce = { value: 0 };
     sh.uniforms.uSeason = SEASON_U.uSeason;
     Object.assign(sh.uniforms, WATER_U, WATER_BODY);
@@ -197,6 +255,7 @@ function waterMaterial() {
         '#include <common>',
         `#include <common>
 uniform sampler2D uWaterMap;
+uniform sampler2D uWaterMap2;
 uniform float uTime;
 uniform float uIce;
 uniform float uRain;
@@ -211,12 +270,16 @@ uniform float uBodyOn;
 uniform vec4 uBodyBounds;
 varying vec3 vWP2;
 ${NOISE}
-float wDep; float wShore; vec2 wFlow; float wDetail; float wFoam; float wBody;`,
+float wDep; float wShore; vec2 wFlow; float wDetail; float wFoam; float wBody; float wSea; float wFrz;`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-vec4 wi = texture2D(uWaterMap, (vWP2.xz + ${WORLD_R.toFixed(1)}) / ${(2 * WORLD_R).toFixed(1)});
+bool wOld = max(abs(vWP2.x), abs(vWP2.z)) < ${(IR - 2).toFixed(1)};
+vec4 wi = wOld ? texture2D(uWaterMap, (vWP2.xz + ${IR.toFixed(1)}) / ${(2 * IR).toFixed(1)}) : texture2D(uWaterMap2, (vWP2.xz + ${WORLD_R.toFixed(1)}) / ${(2 * WORLD_R).toFixed(1)});
+// the sea (east of the coast road): swell and breakers; what freezes in deep winter (the old map, the north's water)
+wSea = wOld ? 0.0 : smoothstep(1480.0, 1620.0, vWP2.x);
+wFrz = wOld ? 1.0 : step(vWP2.z, -1080.0) * (1.0 - wSea);
 wDep = wi.r * 4.0;
 wShore = wi.g * 24.0;
 wFlow = wi.ba * 2.0 - 1.0;
@@ -225,6 +288,8 @@ wDetail = 1.0 - smoothstep(110.0, 420.0, length(vWP2 - cameraPosition));
 vec3 shallowC = mix(vec3(0.30, 0.55, 0.48), vec3(0.34, 0.50, 0.45), uSeason.z * 0.6 + uSeason.w * 0.4);
 vec3 deepC = mix(vec3(0.03, 0.16, 0.21), vec3(0.04, 0.12, 0.17), uSeason.w);
 diffuseColor.rgb = mix(shallowC, deepC, smoothstep(0.0, 2.3, wDep));
+// the sea: clearer turquoise over the sand, deep blue further out
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.26, 0.56, 0.56), vec3(0.03, 0.14, 0.26), smoothstep(0.3, 3.6, wDep)), wSea);
 diffuseColor.a = mix(0.34, 0.93, smoothstep(0.0, 1.7, wDep));`,
       )
       .replace(
@@ -249,7 +314,13 @@ diffuseColor.a = mix(0.34, 0.93, smoothstep(0.0, 1.7, wDep));`,
     float ring = sin((rr - R) * 70.0) * smoothstep(0.07, 0.0, abs(rr - R)) * (1.0 - age);
     dW += rv / (rr + 1e-3) * ring * 1.6 * uRain;
   }
-  float amp = (0.09 + length(wFlow) * 0.13) * wDetail * (1.0 - uIce);
+  // the sea's swell: long waves rolling in to the shore, and their chop
+  if (wSea > 0.0) {
+    vec2 sw = vec2(-1.0, 0.15);
+    float ph = dot(p, sw) * 0.22 + uTime * 1.3;
+    dW += (sw * cos(ph) * 1.6 + wavesD(p * 0.35 + vec2(uTime * 0.2, 0.0)) * 1.4) * wSea;
+  }
+  float amp = (0.09 + length(wFlow) * 0.13 + wSea * 0.1) * wDetail * (1.0 - uIce * wFrz);
   // a great body in the water: white water hugging it, rings pushed out from it
   vec2 bD = vec2(0.0);
   wBody = 0.0;
@@ -274,9 +345,15 @@ diffuseColor.a = mix(0.34, 0.93, smoothstep(0.0, 1.7, wDep));`,
   float fn = wn(fp * 1.7) * 0.6 + wn(fp * 4.3) * 0.4;
   float bank = 1.0 - smoothstep(0.0, 0.6, wDep);
   wFoam = smoothstep(0.55, 0.75, fn + bank * 0.55) * bank;
+  // breakers: lines of white water rolling up the beach and fading
+  if (wSea > 0.0) {
+    float br = sin(wShore * 0.55 + uTime * 1.6 + fn * 1.5);
+    float brk = smoothstep(0.82, 0.98, br) * (1.0 - smoothstep(4.0, 22.0, wShore)) * smoothstep(0.35, 0.7, fn + 0.3);
+    wFoam = max(wFoam, brk * wSea * 0.9 + (1.0 - smoothstep(0.0, 1.6, wShore)) * wSea * smoothstep(0.4, 0.7, fn));
+  }
   vec2 along = normalize(wFlow + 1e-4);
   // (no froth drifting on open water: up close it read as scraps of paper)
-  wFoam *= 1.0 - uIce;
+  wFoam *= 1.0 - uIce * wFrz;
   wFoam = max(wFoam, smoothstep(0.25, 0.85, wBody) * 0.95);
 }`,
       )
@@ -301,7 +378,7 @@ diffuseColor.a = mix(0.34, 0.93, smoothstep(0.0, 1.7, wDep));`,
   diffuseColor.a = max(diffuseColor.a, fr * 0.9);
   // petals in spring, red and gold leaves in autumn, floating downstream (two phases, fading in and out)
   float season = uSeason.x + uSeason.z;
-  if (season > 0.05 && wDetail > 0.0 && uIce < 0.5) {
+  if (season > 0.05 && wDetail > 0.0 && uIce * wFrz < 0.5 && wSea < 0.5) {
     for (int k = 0; k < 2; k++) {
       float ph = fract(uTime * 0.05 + float(k) * 0.5);
       float wgt = 1.0 - abs(ph * 2.0 - 1.0);
@@ -323,13 +400,13 @@ diffuseColor.a = mix(0.34, 0.93, smoothstep(0.0, 1.7, wDep));`,
   // frozen over in deep winter: pale, milky, cracked here and there
   float crack = smoothstep(0.96, 1.0, abs(sin(vWP2.x*0.37+sin(vWP2.z*0.21)*2.0)*cos(vWP2.z*0.29-vWP2.x*0.11)));
   vec3 ice = mix(vec3(0.80, 0.88, 0.92), vec3(0.55, 0.66, 0.74), crack * 0.6) * (0.5 + 0.5 * max(uDay, 0.3));
-  outgoingLight = mix(outgoingLight, ice, uIce * 0.85);
-  diffuseColor.a = mix(diffuseColor.a, 0.97, uIce);
+  outgoingLight = mix(outgoingLight, ice, uIce * wFrz * 0.85);
+  diffuseColor.a = mix(diffuseColor.a, 0.97, uIce * wFrz);
 }
 #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => 'tq-river-v5';
+  m.customProgramCacheKey = () => 'tq-river-v6';
   return m;
 }
 
@@ -359,8 +436,8 @@ function rnd(seed: number) {
 /** places along the water that pass a test, on a grid with jitter */
 function scatter(step: number, test: (d: number, shore: number, flow: number, x: number, z: number) => number, seed: number) {
   const m = waterMap(), r = rnd(seed), out: [number, number, number][] = [];
-  for (let z = -WORLD_R; z < WORLD_R; z += step)
-    for (let x = -WORLD_R; x < WORLD_R; x += step) {
+  for (let z = -IR; z < IR; z += step)
+    for (let x = -IR; x < IR; x += step) {
       const px = x + (r() - 0.5) * step, pz = z + (r() - 0.5) * step;
       const k = idx(px, pz);
       if (k < 0) continue;

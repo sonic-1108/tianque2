@@ -51,6 +51,9 @@ export const SPEAKER_H: Record<string, number> = {
   'npc-lady.glb': 1.64, 'npc-courtesan.glb': 1.63, 'npc-dancer.glb': 1.62, 'npc-princess.glb': 1.64, 'npc-maid.glb': 1.58, 'npc-nun.glb': 1.63, 'npc-merchantwoman.glb': 1.58,
   'npc-elder.glb': 1.68, 'npc-monk.glb': 1.7, 'npc-tavern.glb': 1.62, 'npc-hunter.glb': 1.74, 'npc-smith.glb': 1.86,
   'npc-butcher.glb': 1.9, 'npc-general.glb': 1.92, 'npc-palaceguard.glb': 1.84, 'npc-noodle.glb': 1.72,
+  // 四方 (the 苗家 girl's silver crown stands well above her head; the 胡商's felt hat too)
+  'npc-zhunv.glb': 1.6, 'npc-hushang.glb': 1.9, 'npc-miaonv.glb': 1.84, 'npc-herder.glb': 1.78,
+  'boss-jingwang.glb': 2.05, 'boss-helian.glb': 2.05, 'boss-tuoba.glb': 1.92, 'boss-gumu.glb': 1.7,
 };
 
 export function Calls({ sim }: { sim: Sim }) {

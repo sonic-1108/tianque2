@@ -11,6 +11,7 @@ import { WATER_Y, groundHeight, inBuilding } from './world';
 import { SNOW_CAMP } from './snow';
 import { CAMP_GATE } from './snowmap';
 import { save } from './progress';
+import { DEAD_CITY, HEADLANDS, PASS, TOWNS, coastX } from './outer';
 
 export interface Gate {
   id: string;
@@ -89,6 +90,18 @@ export const GATES: Gate[] = (() => {
     add('gudao', '天阙古道口', '天阙山下', b.x, b.z, f.x, f.z);
   }
   add('snow', '雪岭营地', '雪岭', CAMP_GATE[0], CAMP_GATE[1], SNOW_CAMP.x, SNOW_CAMP.z);
+  // 四方: each land's town, and one more out in it
+  const T = TOWNS;
+  add('chile', '敕勒川', '北境', T.north.x + 14, T.north.z + 12, T.north.x, T.north.z + 40);
+  add('feihu', '飞狐关外', '北境', PASS.x + 12, PASS.z - 30, PASS.x, PASS.z - 60);
+  add('yuequan', '月泉镇', '西域', T.west.x + 14, T.west.z + 14, T.west.x + 40, T.west.z);
+  add('liusha', '流沙故城外', '西域', DEAD_CITY.x + 16, DEAD_CITY.z + 96, DEAD_CITY.x, DEAD_CITY.z + 130);
+  add('yinxi', '银溪寨', '南疆', T.south.x + 12, T.south.z - 16, T.south.x, T.south.z - 50);
+  add('wangchao', '望潮镇', '东海', T.east.x - 14, T.east.z + 12, T.east.x - 40, T.east.z);
+  {
+    const h = HEADLANDS[0];
+    add('wanghai', '望海岬', '东海', coastX(h.z) - 60, h.z + 14, coastX(h.z) - 90, h.z);
+  }
   return out;
 })();
 

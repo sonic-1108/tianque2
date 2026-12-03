@@ -54,7 +54,9 @@ export const DECOR: Decor[] = (() => {
     const g0 = rnd(i, 3) * 6.28; // the gate bearing World's palisade uses
     for (let k = 0; k < 3; k++) {
       const a = k * 2.1 + i;
-      out.push({ file: 'bandit-tent.glb', x: d.x + Math.cos(a) * 9.5, z: d.z + Math.sin(a) * 9.5, rot: Math.atan2(-Math.cos(a), -Math.sin(a)), size: 5 });
+      // (the north's raiders sleep in felt yurts)
+      const yurt = d.land === 'north';
+      out.push({ file: yurt ? 'bj-yurt.glb' : 'bandit-tent.glb', x: d.x + Math.cos(a) * 9.5, z: d.z + Math.sin(a) * 9.5, rot: Math.atan2(-Math.cos(a), -Math.sin(a)), size: yurt ? 6.5 : 5 });
     }
     const a = g0 + Math.PI / 2, R = DEN_R + 0.5;
     out.push({ file: 'watchtower.glb', x: d.x + Math.cos(a) * (R - 2.6), z: d.z + Math.sin(a) * (R - 2.6), rot: Math.atan2(-Math.cos(a), -Math.sin(a)), size: d.boss ? 9 : 7.5 });

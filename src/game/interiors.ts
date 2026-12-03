@@ -3,6 +3,7 @@
 // drawn only while you are in it. A room is a floor, four walls and its furniture: all of them block like buildings
 // (world.ts adds them to BUILDINGS), so the camera stops at the walls and a bench is a step. Pure data: no imports
 // from world.ts (it imports this).
+import { REGION_FOLK } from './regions';
 import { TOWER, ABYSS, END_ROOMS_AT } from './endLayout';
 import { ROADS } from './layout';
 import { HOME } from './village';
@@ -444,4 +445,5 @@ export const ROOM_FOLK: (Folk & { room: number })[] = (() => {
 })();
 
 /** everyone who lives on the map: the folk outside, then the room folk (the index is what a fighter's `folk` holds) */
-export const ALL_FOLK: Folk[] = [...FOLK, ...ROOM_FOLK];
+/** every folk: the land's, the rooms', then the four lands' (regions.ts; last, so no one else's number moves) */
+export const ALL_FOLK: Folk[] = [...FOLK, ...ROOM_FOLK, ...REGION_FOLK];

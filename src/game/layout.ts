@@ -1,6 +1,9 @@
 // The big map's skeleton (no imports, so both the terrain and the dens can use it): seven roads run out of the
 // village along valleys to the mountains at the rim; the dens sit just off the roads.
-export const WORLD_R = 1000; // a 2 km map
+/** the old 2 km map (the owner's painted one): the village, the seven roads, 天阙, 永安城, 雪岭. Still the middle of
+ * the world, ringed by its mountains; passes lead out to the four lands beyond (outer.ts) */
+export const INNER_R = 1000;
+export const WORLD_R = 2000; // a 4 km map
 export const VILLAGE_R = 30;
 export const ROAD_N = 7;
 export const ROAD_LEN = 920;

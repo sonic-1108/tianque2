@@ -1,7 +1,7 @@
-// Reads the owner's map (src/game/mapdata.ts, from tools/mapgen.py) at any world point. Image north is world -z,
+// Reads the owner's map (src/game/mapdata.ts, from tools/mapgen.py) at any point of the old 2 km middle (INNER_R). Image north is world -z,
 // image west is world -x. No other game imports, so the dens and the terrain can both use it.
 import { BIG, MAP_N, ROUGH, SNOW, WATER, WATER_N } from './mapdata';
-import { WORLD_R } from './layout';
+import { INNER_R } from './layout';
 
 const decode = (s: string) => {
   const bin = atob(s);
@@ -17,8 +17,8 @@ const water = new Uint8Array(WATER_N * WATER_N);
 for (let i = 0; i < water.length; i++) water[i] = (waterBits[i >> 3] >> (7 - (i & 7))) & 1 ? 255 : 0;
 
 function sample(a: Uint8Array, n: number, x: number, z: number) {
-  const fx = Math.min(n - 1.001, Math.max(0, ((x + WORLD_R) / (WORLD_R * 2)) * n - 0.5));
-  const fz = Math.min(n - 1.001, Math.max(0, ((z + WORLD_R) / (WORLD_R * 2)) * n - 0.5));
+  const fx = Math.min(n - 1.001, Math.max(0, ((x + INNER_R) / (INNER_R * 2)) * n - 0.5));
+  const fz = Math.min(n - 1.001, Math.max(0, ((z + INNER_R) / (INNER_R * 2)) * n - 0.5));
   const i = Math.floor(fx), j = Math.floor(fz);
   const u = fx - i, v = fz - j;
   const p = (ii: number, jj: number) => a[jj * n + ii];
@@ -32,4 +32,4 @@ export const mapRough = (x: number, z: number) => sample(rough, MAP_N, x, z);
 /** painted snow, 0..1 */
 export const mapSnow = (x: number, z: number) => sample(snow, MAP_N, x, z);
 /** the painted rivers, 0..1 (1 = in the water) */
-export const mapWater = (x: number, z: number) => sample(water, WATER_N, x, z);
+export const mapWater = (x: number, z: number) => (Math.abs(x) > INNER_R || Math.abs(z) > INNER_R ? 0 : sample(water, WATER_N, x, z));

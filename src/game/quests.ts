@@ -7,6 +7,7 @@ import { HOME } from './village';
 import { RIVALS, roadPath, type EscortSpec } from './jianghu';
 import { VILLAGE_GAMES, type VillageGame } from './villagePlay';
 import { ABYSS, JIAO_POOL, TOWER } from './endLayout';
+import { REGION_FOLK, SPOTS } from './regions';
 
 export type Goal =
   | { type: 'villageGame'; game: VillageGame }
@@ -64,6 +65,8 @@ export interface Quest {
   v5?: boolean;
   /** 后传, added after the story ended (older story numbers skip these) */
   v6?: boolean;
+  /** 第六章 · 四方 (the lands beyond the mountains) */
+  v7?: boolean;
   /** story 5 no longer asks for it (most den clearing): the line steps over it, numbers stay put */
   skip?: boolean;
   /** who to bring where (goal 'escort') */
@@ -88,7 +91,7 @@ const KIND_LINES: string[][] = [
   ['林子里来了个妖道，说能点石成金', '那伙妖道吸人精气，地仙门的禁术', '妖道们在那儿布了阵，草木都枯了'],
 ];
 
-const byLevel = DENS.map((d, i) => ({ d, i })).sort((a, b) => a.d.level - b.d.level);
+const byLevel = DENS.map((d, i) => ({ d, i })).filter(({ d }) => !d.land).sort((a, b) => a.d.level - b.d.level); // (the four lands have their own chapter, at the end)
 
 export const QUESTS: Quest[] = (() => {
   const q: Quest[] = [];
@@ -640,6 +643,38 @@ export const QUESTS: Quest[] = (() => {
     villageStep('第一辆归村粮车', '回到光柱标记的村口官道，迎接驿站送回的第一批粮。', '粮袋在寨门口逐一过秤。秀兰认出自家的袋口针脚，先分给了没带票就来的那几个孩子。', { type: 'visit', at: northGate, r: 9, place: '村口官道' }),
     villageStep('青石开仓', '回青石村找石伯，把账本交还给村里。', '石伯把新册挂在祠堂门内，谁来领、领多少，都能自己对上一遍。晚上戏台开锣，头一排空着三个位置，给打更的、挑水的和赶车的。', elder, { xp: 2000, titleReward: '青石护粮人' }),
   );
+  // ---------------- 第六章 · 四方 (owner: the map was too small; outer.ts / regions.ts): through the four passes
+  {
+    const den = (land: string, boss: boolean) => DENS.findIndex((d) => d.land === land && d.boss === boss);
+    const lv = (land: string) => DENS[den(land, true)].level + 3;
+    const at = (k: string): Goal => ({ type: 'visit', at: [SPOTS[k].x, SPOTS[k].z], r: SPOTS[k].r, place: SPOTS[k].name });
+    const step = (title: string, intro: string, done: string, goal: Goal, extra: Partial<Quest> = {}): Quest => ({ title, intro, done, goal, giver: 'elder', direct: true, auto: true, v7: true, xp: 1400, ...extra });
+    q.push(
+      step('出飞狐关', '村里来了四封信，都是从山外来的：北边飞狐关的秦将军，西边月泉镇的胡商，南边银溪寨的寨老，东边望潮镇的渔家，都在求援。山外的路我也没走过，地图上画了四条出山的路（按 M 看大地图，滚轮能缩放）。先往北走，出飞狐关。', '飞狐关的城门开了一条缝。守关的秦将军打量了你半天：“青石村来的？石伯的信我收到了。关外的牧民被狼帐的人欺负得活不下去，你去敕勒川找阿木古长老。”', at('pass'), {
+        direct: false,
+        chapter: { name: '第六章 · 四方', text: '天阙的钟声响过之后，伪朝的余党和七家的散兵，都逃到了群山之外。\n北边是草原，西边是大漠，南边是苗岭，东边是海。\n山那边的人，也在等一个翻过山来的人。' },
+      }),
+      step('敕勒川', '出了关一直往北，草原上的毡帐就是敕勒川。去找牧民长老阿木古。', '阿木古给你倒了一碗马奶酒：“狼帐的人自称草原上的狼，可狼不会抢孩子的羊。他们的头子叫赫连铁穹，原是伪朝的边将，天阙倒了，他就带着兵跑到草原上称王。”\n“先把东边路上那伙狼帐武士打散，让我们的马能出圈。”', { type: 'folk', name: '牧民长老 · 阿木古' }),
+      step('驱狼', '敕勒川东边的路上有一伙狼帐武士，箭射得又准又远。打倒其中三个。', '狼帐的人丢下弓往西跑了。牧民们牵着马出了圈，草原上又有了马蹄声。马贩乌恩说，圈里的马你随便骑。', { type: 'kill', den: den('north', false), count: 3 }),
+      step('敖包', '阿木古说出征之前要去敖包添一块石头。敖包在敕勒川北边的坡上。', '你绕着敖包走了三圈，添了一块石头。风吹着彩旗，像是有人在说话。阿木古远远地朝你点了点头。', at('obo')),
+      step('狼王帐', `狼主赫连铁穹的大帐在西边雪山脚下（${lv('north')} 级）。他射得一手好箭，别站着让他射。`, '赫连铁穹倒在帐前，手里还攥着一面旧军旗，上面绣着一个“萧”字。伪朝的余党，果然都逃到了山外。\n阿木古把那面旗交给你：“带回去给你们的长老看。草原的人，记住你了。”', { type: 'boss', den: den('north', true) }, { xp: 3200, titleReward: '草原之友' }),
+      step('西域道上', '往西走，出了山就是大漠。西域道边上有烽燧，看见烽燧就不会迷路。', '烽燧上的柴堆早就没人点了。往西看，沙丘一层叠一层，远处有一汪弯弯的绿水，那就是月泉镇。', at('beacon')),
+      step('月泉镇', '去月泉镇找胡商康萨保。', '康萨保摸着大胡子叹气：“我的驼队从西边来，带着香料和琉璃……马匪的头子叫拓跋烈，一杆长枪挑翻过一整支商队。他们躲在北边的流沙故城里，说是在找古国的宝藏。”\n“先帮我把西域道上那伙马匪赶走吧。”', { type: 'folk', name: '胡商 · 康萨保' }),
+      step('劫道的马匪', '西域道上的马匪专劫驼队，打倒其中三个。', '马匪丢下抢来的货跑了。康萨保的伙计赶着骆驼把货一包包驮回来，连说“好汉”。', { type: 'kill', den: den('west', false), count: 3 }),
+      step('月泉', '金娘说月泉的水千年不干，去泉边看看，歇歇脚。', '你在泉边洗了把脸，水是甜的。几株胡杨站在沙坡上，叶子金黄。康萨保说，等商路通了，他要在泉边盖一座客栈。', at('crescent')),
+      step('流沙故城', `拓跋烈就在流沙故城的佛塔下（${lv('west')} 级）。他的回马枪最毒，追他的时候小心。`, '拓跋烈倒在佛塔下，怀里揣着一张羊皮地图。画的不是宝藏，是天阙。伪朝的人还没死心。\n康萨保把地图收好，又塞给你一袋葡萄干：“月泉镇的商人，都记得你。”', { type: 'boss', den: den('west', true) }, { xp: 3200, titleReward: '大漠驼铃' }),
+      step('南下苗岭', '往南走，出了山就是苗岭。银溪寨的寨老在等你。', '龙公的手在发抖：“血蛊门的人在上游下了蛊，喝了银溪水的孩子都病了。他们的蛊母乌桑住在瘴林深处。”\n他叫来孙女阿朵：“她认得路。”', { type: 'folk', name: '寨老 · 龙公' }),
+      step('阿朵', '去找苗家姑娘阿朵。', '阿朵把一只银镯子套在你手腕上：“血蛊门的人怕银子。西边路上有一伙血蛊门徒在给蛊母采毒虫，先把他们赶走。”', { type: 'folk', name: '苗家姑娘 · 阿朵' }),
+      step('血蛊门徒', '苗岭西道上的血蛊门徒会放毒雾和蛊虫，打倒其中三个。', '门徒们的竹筒摔了一地，里面的毒虫爬出来就死了。阿朵说：“是你镯子上的银气。”', { type: 'kill', den: den('south', false), count: 3 }),
+      step('风雨桥', '阿朵在银溪寨南边的风雨桥上等你。', '阿朵靠在桥栏上：“过了桥就是瘴林。林子里的雾有毒，走快些，别在水里久留。”她把一包草药塞给你，是吴婆配的。', at('bridge')),
+      step('蛊神坛', `蛊母乌桑在瘴林深处的蛊神坛（${lv('south')} 级）。她的蛊会一层层叠上来，别跟她耗。`, '蛊母倒在蛊神坛前，坛上的陶罐一个个裂开，爬出来的虫子一见光就化成了水。\n过了几天，银溪的水慢慢清了。鼓楼的鼓响了一夜，阿朵唱了一夜的歌。', { type: 'boss', den: den('south', true) }, { xp: 3200, titleReward: '苗岭银铃' }),
+      step('东出望潮', '往东走，一直走到海边。望潮镇的采珠女阿蚌在码头等你。', '阿蚌的眼睛红红的：“我阿哥被鲸王的人抓走了。鲸王叫邓沧澜，原来是伪朝的水师统领，占了北边的鲸背岬，不许渔船出海。”', { type: 'folk', name: '采珠女 · 阿蚌' }),
+      step('海寇', '海道北边有一伙海寇守着路，打倒其中三个。', '海寇们跳进海里游走了。陈三伯说：“二十年了，头一回有人敢跟他们动手。”', { type: 'kill', den: den('east', false), count: 3 }),
+      step('望海楼', '陈三伯说，望海岬上的望海楼二十年没点过烽火。去点起来，海上的渔船就知道能回家了。', '你在望海楼上点起了烽火。火光照得很远，海上的渔船一条接一条地亮起了灯，往望潮镇回来。', at('tower')),
+      step('鲸背岬', `鲸王邓沧澜在北边的鲸背岬上（${lv('east')} 级）。双刀快，招招带血，别贪刀。`, '鲸王倒了。鲸背岬的牢里关着二十几个渔民，阿蚌的阿哥也在里面，兄妹俩抱在一起哭了很久。\n妈祖庙的钟响了，望潮镇的船又出海了。', { type: 'boss', den: den('east', true) }, { xp: 3200, titleReward: '东海潮生' }),
+      step('四方归来', '回青石村，把山外的事告诉石伯。', '石伯把你带回来的东西摆在桌上：一面狼帐的旧旗，一张羊皮地图，一只银镯，一枚鲸王的铜印。\n“伪朝的人散到了四方，可四方的人，也都记住了你。”他笑了：“这天下，比我们想的大。”', { type: 'talk', npc: 'elder' }, { direct: false, auto: false, xp: 4000, titleReward: '四方行者' }),
+    );
+  }
   // fewer dens to clear, so each story step pays more
   for (const x of q) x.xp = Math.round(x.xp * 1.6);
   return q;
@@ -670,7 +705,7 @@ export function goalPos(g: Goal): [number, number] | null {
   if (g.type === 'villageGame' && g.game === 'herbs') return goalPos({ type: 'talk', npc: 'doctor' });
   if (g.type === 'folk' || g.type === 'villageGame') {
     const name = g.type === 'folk' ? g.name : VILLAGE_GAMES[g.game].keeper;
-    const f = FOLK.find((x) => x.name === name);
+    const f = FOLK.find((x) => x.name === name) ?? REGION_FOLK.find((x) => x.name === name);
     return f ? [f.x, f.z] : null;
   }
   if (g.type === 'rival') {
@@ -744,7 +779,7 @@ export function questTarget(sim: { progress: { quest: { idx: number; state: stri
 export function fromStory(idx: number, from: 2 | 3 | 4) {
   let k = -1;
   for (let i = 0; i < QUESTS.length; i++) {
-    if (QUESTS[i].v6 || QUESTS[i].v5 || (from <= 3 && QUESTS[i].v4) || (from === 2 && QUESTS[i].v3)) continue;
+    if (QUESTS[i].v7 || QUESTS[i].v6 || QUESTS[i].v5 || (from <= 3 && QUESTS[i].v4) || (from === 2 && QUESTS[i].v3)) continue;
     if (++k === idx) return i;
   }
   return QUESTS.findIndex((q) => q.title === '东河来信');

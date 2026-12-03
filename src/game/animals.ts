@@ -6,10 +6,11 @@ import { WALL_R } from './village';
 import { groundHeight, inBuilding, WATER_Y, VILLAGE_R } from './world';
 import { DENS, DEN_R } from './foes';
 import { WORLD_R, nearTq } from './layout';
+import { CRESCENT, TOWNS } from './outer';
 import { ctWorld } from './court';
 import { PLACES, placeAt } from './places';
 
-export type AnimalKind = 'deer' | 'rabbit' | 'fox' | 'boar' | 'ox' | 'dog' | 'hen' | 'crane' | 'horse' | 'wolf';
+export type AnimalKind = 'deer' | 'rabbit' | 'fox' | 'boar' | 'ox' | 'dog' | 'hen' | 'crane' | 'horse' | 'wolf' | 'sheep' | 'camel';
 export interface AnimalSpec {
   file: string;
   name: string;
@@ -36,6 +37,9 @@ export const ANIMALS: Record<AnimalKind, AnimalSpec> = {
   // 雪岭's wolves (snow.ts): they hunt in packs, your blows hurt them
   wolf: { file: 's-wolf.glb', name: '雪狼', h: 0.95, walk: 1.2, run: 8.8, fear: 0, roam: 26, stride: 1.1 },
   horse: { file: 'horse.glb', name: '驿马', h: 1.65, walk: 0.8, run: 3, fear: 0, roam: 5, stride: 1.0 },
+  // 四方: the steppe's flocks, the oasis's camels
+  sheep: { file: 'sheep.glb', name: '绵羊', h: 0.95, walk: 0.55, run: 4.2, fear: 6, roam: 16, stride: 0.6 },
+  camel: { file: 'camel.glb', name: '骆驼', h: 2.3, walk: 0.7, run: 3.2, fear: 0, roam: 10, stride: 1.1 },
 };
 
 export interface Animal {
@@ -89,7 +93,7 @@ export function makeAnimals(): Animal[] {
   };
   /** a spot in the ring [r0, r1] that passes okSpot */
   /** keeps its kind this far apart (each herd, each fox, each boar has its own ground) */
-  const SPREAD: Record<AnimalKind, number> = { deer: 70, rabbit: 18, fox: 60, boar: 70, ox: 10, dog: 6, hen: 1.5, crane: 3, horse: 3, wolf: 3 };
+  const SPREAD: Record<AnimalKind, number> = { deer: 70, rabbit: 18, fox: 60, boar: 70, ox: 10, dog: 6, hen: 1.5, crane: 3, horse: 3, wolf: 3, sheep: 1.5, camel: 3 };
   const find = (r0: number, r1: number, kind: AnimalKind, village = false): [number, number] | null => {
     for (let k = 0; k < 80; k++, seed++) {
       const a = rnd(seed, 1) * Math.PI * 2, r = r0 + rnd(seed, 2) * (r1 - r0);
@@ -154,6 +158,29 @@ export function makeAnimals(): Animal[] {
       }
     }
   });
+  // 四方 (last, so the old beasts keep their numbers): a flock and a string of horses at 敕勒川 (ride them over the
+  // steppe), camels at 月泉镇 and by its spring, deer and boar in the south's hills, foxes on the steppe, cranes on the
+  // east beaches
+  const N = TOWNS.north, W = TOWNS.west;
+  const flock = (kind: AnimalKind, cx: number, cz: number, n: number, spread: number, herd: number) => {
+    for (let k = 0; k < n; k++) {
+      const x = cx + (rnd(herd * 13 + k, 41) - 0.5) * spread, z = cz + (rnd(herd * 13 + k, 43) - 0.5) * spread;
+      if (okSpot(x, z)) add(kind, x, z, herd, [cx, cz]);
+    }
+  };
+  flock('sheep', N.x - 70, N.z - 90, 10, 16, 200);
+  flock('sheep', N.x + 120, N.z + 30, 8, 14, 201);
+  flock('horse', N.x + 52, N.z - 60, 4, 10, -1);
+  flock('horse', N.x - 120, N.z - 70, 3, 12, -1);
+  flock('camel', W.x + 30, W.z - 52, 4, 12, -1);
+  flock('camel', CRESCENT.x + 40, CRESCENT.z + 50, 3, 14, -1);
+  const roam = (kind: AnimalKind, pts: [number, number][], n: number) =>
+    pts.forEach(([cx, cz], h) => flock(kind, cx, cz, n, 10, kind === 'deer' ? 300 + h : -1));
+  roam('deer', [[200, 1350], [-700, 1250], [700, 1700], [-950, 1600]], 4);
+  roam('boar', [[420, 1300], [-420, 1250], [950, 1250], [-200, 1800]], 1);
+  roam('fox', [[400, -1300], [-600, -1350], [800, -1650], [-200, -1700]], 1);
+  roam('crane', [[1560, 400], [1580, -650], [1520, 900]], 2);
+  roam('rabbit', [[250, -1250], [-400, -1700], [900, -1250], [1200, -300], [1250, 500]], 1);
   return out;
 }
 

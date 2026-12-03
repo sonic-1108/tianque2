@@ -1,5 +1,7 @@
 // The whole game world, stepped once per frame: the player, the bandits in their dens, projectiles, zones on
 // the ground and the little effects the renderer draws. Pure logic: no React, no three.js.
+import { freezes } from './outer';
+import { REGION_FOLK } from './regions';
 import { makeSnow, snowSpeed, stepSnow, type SnowState } from './snow';
 import { gateAt, stepGates } from './gates';
 import { ROAD_N, roadPoint } from './layout';
@@ -26,7 +28,7 @@ const floorAt = (x: number, z: number, y?: number) => {
     if (R) return realmFloor(R, x, z); // a 秘境: the floor its splats show
     return Math.max(ROOM_Y, y === undefined ? -Infinity : buildingFloor(x, z, y)); // in a room: its floor, or the bench you're on
   }
-  return Math.max(groundHeight(x, z), ICE.on ? WATER_Y : WATER_Y - 1.1, y === undefined ? -Infinity : buildingFloor(x, z, y));
+  return Math.max(groundHeight(x, z), ICE.on && freezes(x, z) ? WATER_Y : WATER_Y - 1.1, y === undefined ? -Infinity : buildingFloor(x, z, y));
 };
 /** no way out but up a slope too steep to walk, whichever way you turn */
 function boxedIn(x: number, z: number, g: number) {
@@ -367,6 +369,7 @@ export class Sim {
     }
     // the folk of the village and the waystations
     ALL_FOLK.forEach((n, i) => {
+      if (i >= ALL_FOLK.length - REGION_FOLK.length) return; // (made last, below)
       const f = this.make('npc', null, n.name, n.model, 10, n.x, n.z);
       f.master = true;
       f.st.invuln = 1e9;
@@ -375,22 +378,8 @@ export class Sim {
       f.yaw = Math.atan2(n.x, n.z);
     });
     DENS.forEach((d, di) => {
-      const kind = FOE_KINDS[d.kind];
-      const n = d.count + (d.boss ? 1 : 0);
-      for (let k = 0; k < n; k++) {
-        const boss = d.boss && k === n - 1;
-        const a = (k / n) * Math.PI * 2;
-        const r = boss ? 0 : 6;
-        const f = this.make('sect', kind.house, boss ? bossNameOf(d) : menNameOf(d), boss ? (d.bossModel ?? kind.bossModel ?? kind.model) : kind.model, d.level + (boss ? (d.ring === 0 ? 1 : 3) : k % 3), d.x + Math.cos(a) * r, d.z + Math.sin(a) * r);
-        f.home = [f.pos[0], f.pos[2]];
-        (f as any).den = di;
-        if (!boss) f.maxHp = f.hp = Math.round(f.maxHp * 0.85); // the men go down quicker
-        if (boss) {
-          (f as any).boss = true;
-          // 雷彪, the first boss, is gentler: a couple of levels and a third less life than the later ones
-          f.maxHp = f.hp = Math.round(f.maxHp * (d.ring === 0 ? 2.2 : 3));
-        }
-      }
+      if (d.land) return; // the four lands' dens are made last (below)
+      this.makeDen(d, di);
     });
     // the general's sparring guards (演武): made now, benched until called
     const gk = FOE_KINDS.find((k) => k.model === 'guard.glb') ?? FOE_KINDS[0];
@@ -422,11 +411,41 @@ export class Sim {
     // 江湖奇遇's men and 轮回秘境's phantoms (events.ts, lunhui.ts): after everyone else, so no one's number moves
     makeEvents(this);
     makeLunhui(this);
+    // 四方 (outer.ts, regions.ts): the four lands' folk and dens, last of all so no one else's number moves
+    REGION_FOLK.forEach((n, k) => {
+      const i = ALL_FOLK.length - REGION_FOLK.length + k;
+      const f = this.make('npc', null, n.name, n.model, 10, n.x, n.z);
+      f.master = true;
+      f.st.invuln = 1e9;
+      (f as any).folk = i;
+      f.home = [n.x, n.z];
+      f.yaw = Math.atan2(n.x, n.z);
+    });
+    DENS.forEach((d, di) => d.land && this.makeDen(d, di));
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
       if (q0.escort) startEscort(this, q0.escort);
       if (q0.start === 'raid' && this.progress.quest.count === 0) this.scheduleQuestRaid();
+    }
+  }
+  /** a den's men and its boss (DENS[di]) */
+  makeDen(d: (typeof DENS)[number], di: number) {
+    const kind = FOE_KINDS[d.kind];
+    const n = d.count + (d.boss ? 1 : 0);
+    for (let k = 0; k < n; k++) {
+      const boss = d.boss && k === n - 1;
+      const a = (k / n) * Math.PI * 2;
+      const r = boss ? 0 : 6;
+      const f = this.make('sect', kind.house, boss ? bossNameOf(d) : menNameOf(d), boss ? (d.bossModel ?? kind.bossModel ?? kind.model) : kind.model, d.level + (boss ? (d.ring === 0 ? 1 : 3) : k % 3), d.x + Math.cos(a) * r, d.z + Math.sin(a) * r);
+      f.home = [f.pos[0], f.pos[2]];
+      (f as any).den = di;
+      if (!boss) f.maxHp = f.hp = Math.round(f.maxHp * 0.85); // the men go down quicker
+      if (boss) {
+        (f as any).boss = true;
+        // 雷彪, the first boss, is gentler: a couple of levels and a third less life than the later ones
+        f.maxHp = f.hp = Math.round(f.maxHp * (d.ring === 0 ? 2.2 : 3));
+      }
     }
   }
   /** calls one of the sparring guards onto the floor */
@@ -1811,7 +1830,8 @@ export class Sim {
     // swimming (owner: in deep water you swim, not walk): out of your depth and afloat; the body glides on (slow to
     // start, slow to stop, slow to turn); Rig lays the body flat in a stroke, or treads water when still
     const gh = groundHeight(f.pos[0], f.pos[2]);
-    const swim = !ICE.on && gh < WATER_Y - 1.2 && f.pos[1] < WATER_Y - 0.9 && f.hp > 0 && bodyR(f) === 0;
+    const iced = ICE.on && freezes(f.pos[0], f.pos[2]);
+    const swim = !iced && gh < WATER_Y - 1.2 && f.pos[1] < WATER_Y - 0.9 && f.hp > 0 && bodyR(f) === 0;
     (f as any).swim = swim ? 1 : 0;
     const canWalk = f.hp > 0 && f.st.root <= 0 && f.st.stun <= 0 && f.st.kneel <= 0 && (f.act === 'idle' || f.act === 'run' || f.act === 'jump' || (f.act === 'attack' && f.team === 'player' && f.actT > f.actDur * 0.7));
     const sk = f.run && !SKILLS[f.run.id]?.parallel ? SKILLS[f.run.id] : null;
@@ -1831,7 +1851,7 @@ export class Sim {
     if (sk?.move) sk.move(this, f, wish, dt);
     else if (canWalk) {
       // companions keep up with you (they used to trot at a bandit's pace and arrive when the fight was over)
-      let spd = (f.team === 'player' ? RUN : (f as any).comp ? RUN * ((f as any).dash ?? 1) : NPC_RUN) * (f.st.slow > 0 ? 0.5 : 1) * (f.st.daze > 0 ? 0.5 : 1) * (f.st.rage > 0 ? RAGE.move : 1) * (f.st.weak > 0 ? 0.8 : 1) * ((f as any).spdMul ?? 1) * (gh < WATER_Y - 0.5 && !ICE.on && !(f as any).waterborne && !(f.id === PLAYER && gearOf(this.progress).swim) ? (swim ? 0.62 : 0.55) : 1); // wading slows you, swimming a little less (水寇 and the 蛟珠's wearer go as fast in water)
+      let spd = (f.team === 'player' ? RUN : (f as any).comp ? RUN * ((f as any).dash ?? 1) : NPC_RUN) * (f.st.slow > 0 ? 0.5 : 1) * (f.st.daze > 0 ? 0.5 : 1) * (f.st.rage > 0 ? RAGE.move : 1) * (f.st.weak > 0 ? 0.8 : 1) * ((f as any).spdMul ?? 1) * (gh < WATER_Y - 0.5 && !iced && !(f as any).waterborne && !(f.id === PLAYER && gearOf(this.progress).swim) ? (swim ? 0.62 : 0.55) : 1); // wading slows you, swimming a little less (水寇 and the 蛟珠's wearer go as fast in water)
       if (!f.aggro && f.team === 'sect' && Math.hypot(f.pos[0] - (f.home?.[0] ?? 0), f.pos[2] - (f.home?.[1] ?? 0)) < 6) spd *= 0.6; // strolling about at home
       const k = swim ? 2.6 : f.grounded ? 14 : 4;
       const tx = wish[0] * spd;

@@ -98,7 +98,7 @@ function gearDmg(id: string) {
 }
 
 // ================================================================ what foes leave
-const KIND_EL: Record<string, El> = { 山贼: 'fire', 女飞贼: 'wind', 野和尚: 'earth', 刺客: 'venom', 伪朝禁军: 'thunder', 奸商: 'metal', 妖道: 'wood', 水寇: 'water' };
+const KIND_EL: Record<string, El> = { 山贼: 'fire', 女飞贼: 'wind', 野和尚: 'earth', 刺客: 'venom', 伪朝禁军: 'thunder', 奸商: 'metal', 妖道: 'wood', 水寇: 'water', 狼帐武士: 'ice', 马匪: 'earth', 血蛊门徒: 'venom', 海寇: 'water' };
 /** names that say more than the kind (a giant's men wear borrowed bodies) */
 const NAME_EL: [RegExp, El][] = [
   [/铜甲机关兵/, 'metal'],

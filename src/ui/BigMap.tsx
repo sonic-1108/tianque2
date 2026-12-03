@@ -13,7 +13,9 @@ import { CT_POS } from '../game/court';
 import { useEffect, useRef } from 'react';
 import type { Sim } from '../game/sim';
 import { DENS, FOE_KINDS, bossNameOf, menNameOf } from '../game/foes';
-import { ROADS, WORLD_R } from '../game/layout';
+import { INNER_R, ROADS, WORLD_R } from '../game/layout';
+import { OUTER_ROADS, TOWNS } from '../game/outer';
+import { SPOTS } from '../game/regions';
 import { PLACES } from '../game/places';
 import { QUESTS, questTarget } from '../game/quests';
 import { EV_NAME } from '../game/events';
@@ -21,19 +23,31 @@ import { snowRouteStatus } from '../game/snowRoute';
 import { cam } from '../render/Scene';
 
 const mapImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'terrain_color.jpg' }) : null;
+/** the whole 4 km (tools/worldmap.mts); the owner's painted map lies over its middle */
+const worldImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'world_map.jpg' }) : null;
+/** the view: zoom (1 = the whole 4 km) and the point at the middle; kept while the game runs */
+const VIEW = { zoom: 1.8, cx: NaN, cz: NaN };
 
 export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   useEffect(() => {
+    // opens on you
+    VIEW.cx = sim.player.pos[0];
+    VIEW.cz = sim.player.pos[2];
     const draw = () => {
       const c = ref.current;
       if (!c) return;
       const S = Math.min(window.innerWidth, window.innerHeight) * 0.9 * (window.devicePixelRatio || 1);
       if (c.width !== Math.round(S)) c.width = c.height = Math.round(S);
       const g = c.getContext('2d')!;
-      const k = S / (WORLD_R * 2);
-      const X = (x: number) => (x + WORLD_R) * k;
-      const Z = (z: number) => (z + WORLD_R) * k;
+      const k = (S * VIEW.zoom) / (WORLD_R * 2);
+      // keep the view on the land
+      const half = WORLD_R / VIEW.zoom;
+      VIEW.cx = Math.max(-WORLD_R + half, Math.min(WORLD_R - half, VIEW.cx));
+      VIEW.cz = Math.max(-WORLD_R + half, Math.min(WORLD_R - half, VIEW.cz));
+      const X = (x: number) => S / 2 + (x - VIEW.cx) * k;
+      const Z = (z: number) => S / 2 + (z - VIEW.cz) * k;
       const u = S / 900; // a unit that scales marks and text with the map
       g.clearRect(0, 0, S, S);
       g.save();
@@ -43,7 +57,16 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       g.clip();
       g.fillStyle = '#26301f';
       g.fillRect(0, 0, S, S);
-      if (mapImg?.complete && mapImg.naturalWidth) g.drawImage(mapImg, 0, 0, S, S);
+      if (worldImg?.complete && worldImg.naturalWidth) g.drawImage(worldImg, X(-WORLD_R), Z(-WORLD_R), 2 * WORLD_R * k, 2 * WORLD_R * k);
+      if (mapImg?.complete && mapImg.naturalWidth) g.drawImage(mapImg, X(-INNER_R), Z(-INNER_R), 2 * INNER_R * k, 2 * INNER_R * k);
+      // 四方: the roads beyond the mountains
+      g.strokeStyle = 'rgba(245,226,180,0.85)';
+      g.lineWidth = 2.2 * u;
+      for (const r of OUTER_ROADS) {
+        g.beginPath();
+        r.pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+        g.stroke();
+      }
       // the rings the dens stand on, faint
       g.strokeStyle = 'rgba(255,240,200,0.12)';
       g.lineWidth = 1 * u;
@@ -74,6 +97,20 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       g.arc(X(0), Z(0), 9 * u, 0, Math.PI * 2);
       g.fill();
       label('青石村', X(0), Z(0) - 14 * u, 17);
+      // the four lands: their names over them, their towns
+      for (const [land, at] of [['北境 · 草原', [100, -1780]], ['西域 · 大漠', [-1640, 120]], ['南疆 · 苗岭', [200, 1820]], ['东海', [1840, -80]]] as const)
+        label(land, X(at[0]), Z(at[1]), 24, 'rgba(255,240,205,0.9)');
+      for (const t of Object.values(TOWNS)) {
+        g.fillStyle = '#f1e2bd';
+        g.strokeStyle = '#3a2a10';
+        g.lineWidth = 2 * u;
+        g.beginPath();
+        g.arc(X(t.x), Z(t.z), 8 * u, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        label(t.name, X(t.x), Z(t.z) - 13 * u, 15);
+      }
+      for (const sp of Object.values(SPOTS)) label(sp.name, X(sp.x), Z(sp.z) + 4 * u, 11, '#e9dcc0');
       // the dens: a coloured dot with its level; bosses named; grey once nobody is left in it
       const alive = new Map<number, number>();
       for (const f of sim.fighters) if (f.team === 'sect' && f.hp > 0) alive.set((f as any).den, (alive.get((f as any).den) ?? 0) + 1);
@@ -298,15 +335,49 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
     draw();
     const id = setInterval(draw, 250);
     window.addEventListener('resize', draw);
+    // the wheel zooms (toward where the pointer is), dragging moves the view
+    const c = ref.current!;
+    const scale = () => (Math.min(window.innerWidth, window.innerHeight) * 0.9 * VIEW.zoom) / (WORLD_R * 2);
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = c.getBoundingClientRect(), k0 = scale();
+      const wx = VIEW.cx + (e.clientX - r.left - r.width / 2) / k0, wz = VIEW.cz + (e.clientY - r.top - r.height / 2) / k0;
+      VIEW.zoom = Math.max(1, Math.min(6, VIEW.zoom * (e.deltaY < 0 ? 1.25 : 0.8)));
+      const k1 = scale();
+      VIEW.cx = wx - (e.clientX - r.left - r.width / 2) / k1;
+      VIEW.cz = wz - (e.clientY - r.top - r.height / 2) / k1;
+      draw();
+    };
+    const onDown = (e: PointerEvent) => (drag.current = { x: e.clientX, y: e.clientY, moved: false });
+    const onMove = (e: PointerEvent) => {
+      const d = drag.current;
+      if (!d) return;
+      const k0 = scale();
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 3) d.moved = true;
+      VIEW.cx -= (e.clientX - d.x) / k0;
+      VIEW.cz -= (e.clientY - d.y) / k0;
+      d.x = e.clientX;
+      d.y = e.clientY;
+      draw();
+    };
+    const onUp = () => setTimeout(() => (drag.current = null), 0);
+    c.addEventListener('wheel', onWheel, { passive: false });
+    c.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
     return () => {
       clearInterval(id);
       window.removeEventListener('resize', draw);
+      c.removeEventListener('wheel', onWheel);
+      c.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
     };
   }, [sim]);
   return (
-    <div className="bigmap" onClick={onClose}>
-      <canvas ref={ref} />
-      <div className="bigmap-hint">M 或 Esc 关闭 · 金星是当前任务 · 灰点是已清空的寨子</div>
+    <div className="bigmap" onClick={() => !drag.current?.moved && onClose()}>
+      <canvas ref={ref} onClick={(e) => drag.current?.moved && e.stopPropagation()} />
+      <div className="bigmap-hint">滚轮缩放 · 拖动平移 · M 或 Esc 关闭 · 金星是当前任务 · 灰点是已清空的寨子</div>
     </div>
   );
 }

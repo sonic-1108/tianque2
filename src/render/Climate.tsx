@@ -2,6 +2,7 @@
 // night (the moon full at 中秋), cloud cover that greys the sky, the haze closing in for rain, fog and snow,
 // lightning in a storm. It drives the shared season uniforms (ground, grass, leaves, snow lying on roofs) and the
 // weather in the air round the camera: rain, snow, spring petals, autumn leaves, summer fireflies.
+import { biomeAt } from '../game/world';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -64,6 +65,7 @@ function moonDisc() {
   return s;
 }
 
+const BIO: [number, number, number, number] = [0, 0, 0, 0];
 export function Climate({ sim }: { sim: Sim }) {
   const scene = useThree((s) => s.scene);
   const sun = useRef<THREE.DirectionalLight>(null);
@@ -250,8 +252,12 @@ function Precip({ sim }: { sim: Sim }) {
     const dt = Math.min(dt0, 0.05);
     const c = sim.clock, w = sim.weather;
     const indoor = sim.indoor >= 0;
-    const rainA = indoor ? 0 : Math.min(1, weatherMix(w, 'rain') * 0.7 + weatherMix(w, 'storm'));
-    const snowA = indoor ? 0 : weatherMix(w, 'snow');
+    // 四方: the desert stays dry; in the warm south and by the sea snow comes down as rain
+    const bio = biomeAt(sim.player.pos[0], sim.player.pos[2], BIO);
+    const warm = Math.max(bio[1], bio[3]), dry = bio[0];
+    const snow0 = indoor ? 0 : weatherMix(w, 'snow');
+    const rainA = indoor ? 0 : Math.min(1, weatherMix(w, 'rain') * 0.7 + weatherMix(w, 'storm') + snow0 * warm * 0.6) * (1 - dry * 0.92);
+    const snowA = snow0 * (1 - warm) * (1 - dry * 0.6);
     const calm = 1 - Math.min(1, rainA + snowA + weatherMix(w, 'fog'));
     // the season's drift: petals in spring, leaves in autumn, fireflies on a summer night
     const s = SEASON_U.uSeason.value;

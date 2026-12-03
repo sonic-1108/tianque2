@@ -39,6 +39,11 @@ export const BODY_AS: Record<string, string> = {
   'hero-yushou.glb': 'dixian.glb',
   'hero-duzong.glb': 'ranger.glb', 'hero-gongshou.glb': 'ranger.glb',
   'hero-jiguan.glb': 'trader.glb',
+  // 四方's outlaws and lords: the added houses' bodies' clips (bow, spear, poison, twin sabres)
+  'foe-langzhang.glb': 'ranger.glb', 'boss-helian.glb': 'ranger.glb',
+  'foe-mafei.glb': 'berserker.glb', 'boss-tuoba.glb': 'berserker.glb',
+  'foe-gutu.glb': 'ranger.glb', 'boss-gumu.glb': 'ranger.glb',
+  'foe-haikou.glb': 'berserker.glb', 'boss-jingwang.glb': 'berserker.glb',
 };
 // the 散人's outfits (wardrobe.ts): each a body of its own that moves, fights and holds weapons as the 散人 does
 for (const g of GARMENTS) if (g.body) BODY_AS[g.body] = 'wanderer_m.glb';

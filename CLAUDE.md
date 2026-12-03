@@ -443,3 +443,31 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   freeze with `__T2_TURBO = 0` at the moment wanted, screenshot.
   Tests: scratch env/envtest.cjs (every element on grass, village, snow; a jar blocks, breaks, comes back; a crate needs
   two blows), env/look.cjs (software render of the marks).
+
+- 四方 (owner: the map was run through and too small; 4 km now, four lands): `WORLD_R` 2000, the old 2 km map is
+  `INNER_R` 1000 in the middle and unchanged (its painted map `mapsample.ts` reads only inside it; its trees, shrubs and
+  rocks are made as before over INNER_R). The land beyond is `src/game/outer.ts` (a leaf): `outerLand(x, z, pathDist)`
+  (steppe swells and stony ridges in the north, gobi, dunes and 雅丹 in the west, hills and karst towers in clusters in
+  the south, a green shore falling to beaches and sea in the east, headlands that drop sheer, islets; snow peaks in the
+  north west corner, a dry range in the south west, the world's rim of mountains on the land edges, the sea open to
+  the east), its rivers (`RIVERS`: the old NE and SE rivers carried on to the sea, the 银溪 across the south; fords where
+  roads cross, roads come down gently to them), lake, crescent spring, swamp; `seamRange` is the old map's rim carried
+  on as a real range, cut by four passes; `OUTER_ROADS` (spokes from the old roads' ends, roads in each land, a coast
+  road joining them) are in world.ts `pathDist`. world.ts `rawHeight` blends inner and outer at the seam and keeps a
+  biome per grid point (`biomeAt`: sand, lush, steppe, beach) for the ground shader (Terrain.tsx `biome` attribute) and
+  the plants (Flora `kindOf`: 胡杨 `poplar` and 榕树 `banyan` are new kinds; grass none on dunes or beaches). Ice only
+  where `freezes` (old map, the north). Water.tsx: the old water map as it was plus `outerWaterMap` (3.9 m cells; the
+  sea gets swell and breakers in the shader). Far trees are drawn in 1 km cells; from down inside the old map the outer
+  cells, chunks past the range and rock cells past 650 m aren't drawn (village draw calls about as before).
+  Content: `src/game/regions.ts` (towns `TOWNS` 敕勒川 / 月泉镇 / 银溪寨 / 望潮镇 of Tripo props `bj-* xy-* nj-* dh-*`,
+  飞狐关 and its wall, 流沙故城, 烽燧, 风雨桥 (deck level with the banks, `BRIDGE`), 蛊神坛, 望海楼, piers and boats;
+  `OUTER_SOLIDS` drawn by render/Regions.tsx; `REGION_FOLK`, appended to ALL_FOLK; `SPOTS` for the quests). Four new
+  outlaw kinds (FOE_KINDS 7..10, the added houses' moves: 狼帐武士 bow, 马匪 spear, 血蛊门徒 poison, 海寇 twin sabres;
+  `OLD_KINDS` = 7 keeps the old dens' kinds) and 16 dens with `land` set, appended after 天阙's (their men and the
+  region folk are made last in the Sim constructor, `makeDen`, so no other number moves; the old story skips them).
+  Lords: 狼主 · 赫连铁穹, 沙海枪王 · 拓跋烈, 蛊母 · 乌桑, 鲸王 · 邓沧澜. Sheep, camels, horses you can ride on the steppe.
+  7 gates. Quests: 第六章 · 四方 (`v7`, 20 steps, appended at the end). Maps: `public/world_map.jpg` (whole 4 km, made by
+  `npx tsx tools/worldmap.mts` then saved as jpg, rerun after terrain changes) under the painted old map on the minimap
+  and the big map (wheel zoom, drag pan). Tests: scratch ow/flow6.mts (node: folk, dens, gates, each land's foes fight,
+  chapter six end to end), ow/towns.cjs (built game at each town: errors, calls, triangles), tools/tmp roadcheck
+  (slopes and water along every outer road).

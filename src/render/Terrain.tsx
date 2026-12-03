@@ -7,10 +7,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Sky, mergeVertices } from 'three-stdlib';
-import { GROUND_CELL, ICE, SNOW_Y, VILLAGE_R, WATER_Y, WORLD_R, groundHeight, noise, onSnowPad, pathDist, slopeAt, snowTrailDist } from '../game/world';
+import { GROUND_CELL, ICE, INNER_R, SNOW_Y, VILLAGE_R, WATER_Y, WORLD_R, biomeAt, groundHeight, noise, onSnowPad, pathDist, slopeAt, snowTrailDist } from '../game/world';
 import { DENS, DEN_R } from '../game/foes';
 import { nearTq, onGudao } from '../game/layout';
 import { PLACES, nearPlace } from '../game/places';
+import { TOWNS } from '../game/outer';
 import { Grass, Shrubs, Trees } from './Flora';
 export { GRASS } from './Flora';
 import type { Sim } from '../game/sim';
@@ -54,6 +55,8 @@ function buildChunk(ci: number, cj: number, segs: number) {
   const pos = new Float32Array(verts * 3);
   const nor = new Float32Array(verts * 3);
   const col = new Float32Array(verts * 3);
+  const bio = new Float32Array(verts * 4);
+  const bb: [number, number, number, number] = [0, 0, 0, 0];
   const idx: number[] = [];
   const c = new THREE.Color();
   const e = 1.5;
@@ -71,6 +74,7 @@ function buildChunk(ci: number, cj: number, segs: number) {
       nor.set([nx / l, ny / l, nz / l], k * 3);
       maskAt(x, z, h, c);
       col.set([c.r, c.g, c.b], k * 3);
+      bio.set(biomeAt(x, z, bb), k * 4);
     }
   for (let i = 0; i < segs; i++)
     for (let j = 0; j < segs; j++) {
@@ -89,6 +93,8 @@ function buildChunk(ci: number, cj: number, segs: number) {
       nor.set([nor[b * 3], nor[b * 3 + 1], nor[b * 3 + 2]], b2 * 3);
       col.set([col[a * 3], col[a * 3 + 1], col[a * 3 + 2]], a2 * 3);
       col.set([col[b * 3], col[b * 3 + 1], col[b * 3 + 2]], b2 * 3);
+      bio.set(bio.subarray(a * 4, a * 4 + 4), a2 * 4);
+      bio.set(bio.subarray(b * 4, b * 4 + 4), b2 * 4);
       idx.push(a, b, a2, b, b2, a2, a, a2, b, b, a2, b2);
     }
   };
@@ -102,6 +108,7 @@ function buildChunk(ci: number, cj: number, segs: number) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('biome', new THREE.BufferAttribute(bio, 4));
   g.setIndex(idx);
   g.computeBoundingSphere();
   return g;
@@ -121,8 +128,8 @@ function groundMaterial() {
     sh.uniforms.uTime = WATER_U.uTime;
     sh.uniforms.uDay = WATER_U.uDay;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;\nattribute vec4 biome;\nvarying vec4 vBio;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);\nvBio = biome;');
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
@@ -136,6 +143,7 @@ uniform float uSnowCover;
 uniform float uWet;
 varying vec3 vWP;
 varying vec3 vWN;
+varying vec4 vBio;
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),u.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x), u.y); }
@@ -184,6 +192,24 @@ rock = mix(rock, vec3(0.40, 0.42, 0.28), smoothstep(0.62, 0.8, fbm(face * 0.3)) 
 vec3 snow = mix(vec3(0.80, 0.85, 0.92), vec3(0.96, 0.97, 0.99), smoothstep(-0.2, 0.6, vWN.x * 0.6 + vWN.y * 0.4));
 // sand at the water
 vec3 sand = mix(vec3(0.56, 0.50, 0.37), vec3(0.66, 0.60, 0.45), small);
+// the lands beyond the old map (vBio: sand, lush, steppe, beach)
+float bSand = vBio.x, bLush = vBio.y, bSteppe = vBio.z, bBeach = vBio.w;
+if (bSand + bLush + bSteppe + bBeach > 0.003) {
+  // 北境: the steppe's long grass, paler and yellower, browning in great patches
+  vec3 sg = mix(vec3(0.36, 0.40, 0.16), vec3(0.50, 0.48, 0.22), smoothstep(0.3, 0.7, mid));
+  sg = mix(sg, vec3(0.60, 0.53, 0.30), smoothstep(0.45, 0.75, macro) * 0.7);
+  sg *= 0.88 + 0.22 * mix(0.5, small, fine) + 0.1 * (tiny - 0.5) * fine;
+  vec3 sgW = mix(sg, vec3(0.55, 0.50, 0.36) * (0.85 + 0.3 * small), 0.75);
+  sg = sg * (uSeason.x * vec3(0.95, 1.1, 0.85) + uSeason.y) + mix(sg, vec3(0.70, 0.55, 0.25) * (0.8 + 0.4 * small), 0.75) * uSeason.z + sgW * uSeason.w;
+  grass = mix(grass, sg, bSteppe);
+  // 南疆: deep wet greens, red earth, pale limestone
+  vec3 lg = mix(vec3(0.075, 0.19, 0.045), vec3(0.15, 0.29, 0.07), smoothstep(0.3, 0.7, mid)) * (0.85 + 0.25 * mix(0.5, small, fine));
+  grass = mix(grass, lg, bLush);
+  earth = mix(earth, mix(vec3(0.46, 0.24, 0.14), vec3(0.58, 0.34, 0.20), mid) * (0.85 + 0.25 * small), bLush);
+  rock = mix(rock, mix(vec3(0.56, 0.56, 0.52), vec3(0.70, 0.69, 0.64), rmid) * (0.8 + 0.2 * strata) - vec3(0.12, 0.13, 0.12) * smoothstep(0.55, 0.8, fbm(face * vec2(0.4, 0.05))), bLush);
+  // 西域: sandstone and red clay cliffs
+  rock = mix(rock, mix(vec3(0.58, 0.42, 0.29), vec3(0.72, 0.56, 0.38), rmid) * (0.82 + 0.18 * strata), bSand);
+}
 // put it together: grass, then earth showing through, then rock on the steep, snow up high
 vec3 col = grass;
 float bareN = smoothstep(0.62, 0.8, mid + (small - 0.5) * 0.3) * 0.5;
@@ -210,6 +236,23 @@ col = mix(col, path, road * (1.0 - snowW * 0.7));
 float bare = vColor.g * smoothstep(0.1, 0.5, vColor.g + (small - 0.5) * 0.4);
 col = mix(col, earth * (0.95 + 0.1 * tiny), bare * 0.9);
 col = mix(col, sand, vColor.b);
+// desert sand: ripples across the wind, darker on the slip faces, gravel (gobi) between the dunes
+if (bSand > 0.003) {
+  float rip = sin(vWP.x * 2.4 + vn(vWP.xz * 0.15) * 6.0 + vWP.z * 0.35) * 0.5 + 0.5;
+  vec3 ds = mix(vec3(0.70, 0.55, 0.36), vec3(0.83, 0.68, 0.46), smoothstep(0.25, 0.75, mid));
+  ds *= 0.9 + 0.1 * mix(0.5, rip, fine) + 0.08 * (small - 0.5);
+  ds *= 1.0 - 0.12 * smoothstep(0.15, 0.45, slope) * step(0.0, vWN.x);
+  vec3 gobi = mix(vec3(0.50, 0.43, 0.33), vec3(0.62, 0.54, 0.42), small) * (0.85 + 0.3 * step(0.8, vn(vWP.xz * 2.3)) * fine);
+  ds = mix(ds, gobi, smoothstep(0.55, 0.8, macro) * 0.8);
+  col = mix(col, ds, bSand * (1.0 - rockW * 0.85) * (1.0 - road * 0.5));
+}
+// the sea's beaches: pale sand, wet and dark at the water's edge, shells and wrack up close
+if (bBeach > 0.003) {
+  vec3 bs = mix(vec3(0.72, 0.65, 0.50), vec3(0.84, 0.78, 0.62), small) * (0.92 + 0.08 * tiny);
+  bs = mix(bs, bs * 0.62, 1.0 - smoothstep(uWater + 0.15, uWater + 0.9, vWP.y));
+  bs = mix(bs, vec3(0.30, 0.27, 0.18), step(0.985, h21(floor(vWP.xz * 4.0))) * fine * 0.6);
+  col = mix(col, bs, bBeach * (1.0 - rockW));
+}
 // wet and dark just above the water line
 col *= 1.0 - 0.35 * (1.0 - smoothstep(uWater - 0.1, uWater + 0.5, vWP.y));
 // the riverbed: sand ribbed by the current, rounded stones, and the light netting over it, fading with depth
@@ -230,7 +273,7 @@ if (under > 0.0) {
 // rain darkens it; lying snow covers the flat ground (thinner where feet have trodden the paths)
 float wetK = uWet * (1.0 - snowW);
 col *= 1.0 - wetK * 0.3;
-float cover = uSnowCover * smoothstep(0.25, 0.7, vWN.y) * smoothstep(0.15, 0.55, uSnowCover * 1.2 + (mid - 0.5) * 0.6 + (small - 0.5) * 0.25) * (1.0 - road * 0.45);
+float cover = uSnowCover * (1.0 - bSand) * (1.0 - bLush * 0.85) * (1.0 - bBeach) * smoothstep(0.25, 0.7, vWN.y) * smoothstep(0.15, 0.55, uSnowCover * 1.2 + (mid - 0.5) * 0.6 + (small - 0.5) * 0.25) * (1.0 - road * 0.45);
 col = mix(col, snow, clamp(cover, 0.0, 1.0));
 snowW = max(snowW, cover);
 diffuseColor.rgb = col;`,
@@ -273,14 +316,19 @@ function Ground({ sim }: { sim: Sim }) {
       }
     };
   }, [state]);
-  useFrame(() => {
+  useFrame(({ camera }) => {
     // re-detail the chunks whose distance band changed, nearest first, a few per frame; the ones round you at once
     // (after a 传送阵 the ground under your feet must be the fine one before you take a step)
     const p = sim.player.pos;
+    const low = Math.max(Math.abs(camera.position.x), Math.abs(camera.position.z)) < INNER_R - 60 && camera.position.y < 130;
     const todo: { c: (typeof state.chunks)[number]; d: number; want: number }[] = [];
     for (const c of state.chunks) {
       const cx = ORIGIN + (c.ci + 0.5) * CH, cz = ORIGIN + (c.cj + 0.5) * CH;
       const d = Math.hypot(cx - p[0], cz - p[2]);
+      // (4 km now: past the fog's end a chunk isn't drawn at all)
+      // and from down in the old map the lands beyond its rim of mountains aren't seen: only the range itself
+      const ce = Math.max(Math.abs(cx), Math.abs(cz));
+      c.mesh.visible = d < 1750 && !(low && ce > INNER_R + 420);
       const want = lodFor(d);
       if (want !== c.lod) todo.push({ c, d, want });
     }
@@ -323,7 +371,7 @@ function lumpy(r: number, detail: number, amp: number, seed: number) {
 function Rocks() {
   const mesh = useMemo(() => {
     const spots: { x: number; z: number; s: number; y: number }[] = [];
-    const R = WORLD_R - 30;
+    const R = INNER_R - 30;
     for (let k = 0; k < 9000 && spots.length < 2600; k++) {
       const x = (hash(k, 1.7) * 2 - 1) * R;
       const z = (hash(k * 1.3, 9.1) * 2 - 1) * R;
@@ -334,6 +382,23 @@ function Rocks() {
       const want = sl > 0.35 ? 0.9 : h > 40 ? 0.6 : pathDist(x, z) < 12 ? 0.5 : 0.18;
       if (hash(x, z) > want) continue;
       const s = sl > 0.35 ? 0.6 + hash(z, x) * 2.4 : 0.25 + hash(z, x) * 0.9;
+      spots.push({ x, z, s, y: h });
+    }
+    // the lands beyond: stones on the steppe, sandstone blocks in the desert, mossy boulders in the south, rocks
+    // along the shore and under the headlands, scree in the mountains
+    const bb: [number, number, number, number] = [0, 0, 0, 0];
+    for (let k = 0; k < 40000 && spots.length < 6400; k++) {
+      const x = (hash(k, 4.7) * 2 - 1) * (WORLD_R - 30);
+      const z = (hash(k * 1.9, 2.3) * 2 - 1) * (WORLD_R - 30);
+      if (Math.max(Math.abs(x), Math.abs(z)) < INNER_R + 20) continue;
+      const h = groundHeight(x, z);
+      if (h < WATER_Y - 1.5 || pathDist(x, z) < 3.5 || nearPlace(x, z, 2) || DENS.some((d) => Math.hypot(d.x - x, d.z - z) < DEN_R + 4)) continue;
+      if (Object.values(TOWNS).some((t) => Math.hypot(t.x - x, t.z - z) < t.pad + 6)) continue;
+      const [sand, , , beach] = biomeAt(x, z, bb);
+      const sl = slopeAt(x, z);
+      const want = sl > 0.35 ? 0.7 : beach > 0.3 ? 0.35 : h > 40 ? 0.5 : sand > 0.5 ? 0.05 : 0.14;
+      if (hash(x, z) > want) continue;
+      const s = sl > 0.35 ? 0.6 + hash(z, x) * 2.4 : beach > 0.3 ? 0.4 + hash(z, x) * 1.6 : 0.25 + hash(z, x) * 0.9;
       spots.push({ x, z, s, y: h });
     }
     const geo = lumpy(1, 2, 0.3, 5).scale(1, 0.62, 1);
@@ -359,7 +424,9 @@ function Rocks() {
         m.compose(new THREE.Vector3(r.x, r.y - r.s * 0.25, r.z), q, new THREE.Vector3(r.s * (0.8 + hash(r.x, 6) * 0.5), r.s, r.s * (0.8 + hash(r.z, 7) * 0.5)));
         im.setMatrixAt(i, m);
         const g = 0.36 + hash(r.x, r.z) * 0.16;
-        im.setColorAt(i, new THREE.Color(g, g * 0.97, g * 0.92));
+        const [sd, lu] = biomeAt(r.x, r.z, bb);
+        // sandstone in the desert, pale limestone with moss in the south
+        im.setColorAt(i, new THREE.Color(g * (1 + sd * 0.45 + lu * 0.25), g * (0.97 + sd * 0.12 + lu * 0.3), g * (0.92 - sd * 0.12 + lu * 0.12)));
       });
       im.castShadow = true;
       im.receiveShadow = true;
@@ -368,6 +435,13 @@ function Rocks() {
     }
     return group;
   }, []);
+  // (4 km of land: a cell of stones far off is a few pixels in the haze, so it isn't drawn)
+  useFrame(({ camera }) => {
+    for (const im of mesh.children as THREE.InstancedMesh[]) {
+      const c = im.boundingSphere!.center;
+      im.visible = Math.hypot(c.x - camera.position.x, c.z - camera.position.z) < 650 + im.boundingSphere!.radius;
+    }
+  });
   return <primitive object={mesh} />;
 }
 

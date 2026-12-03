@@ -14,7 +14,8 @@ import { SKILLS } from '../game/skills';
 import { DENS, FOE_KINDS, bossNameOf, menNameOf } from '../game/foes';
 import { giantOf, giantOpen, giantPhase } from '../game/giants';
 import { WORLD_R } from '../game/world';
-import { ROADS } from '../game/layout';
+import { INNER_R, ROADS } from '../game/layout';
+import { OUTER_ROADS, TOWNS } from '../game/outer';
 import { PLACES } from '../game/places';
 import { ROOMS } from '../game/interiors';
 import { NPCS, QUESTS, questTarget } from '../game/quests';
@@ -32,6 +33,7 @@ const KEYS = BAR_KEYS;
 /** a 700 m window round the player, north up, over the owner's painted map; dens, roads, foes after you */
 const MM_R = 350;
 const mapImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'terrain_color.jpg' }) : null;
+const worldImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'world_map.jpg' }) : null;
 function Minimap({ sim }: { sim: Sim }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -51,18 +53,38 @@ function Minimap({ sim }: { sim: Sim }) {
       g.clip();
       g.fillStyle = '#26301f';
       g.fillRect(0, 0, S, S);
-      if (mapImg?.complete && mapImg.naturalWidth) {
-        const k = mapImg.naturalWidth / (WORLD_R * 2);
-        g.globalAlpha = 0.9;
-        g.drawImage(mapImg, (p[0] - MM_R + WORLD_R) * k, (p[2] - MM_R + WORLD_R) * k, MM_R * 2 * k, MM_R * 2 * k, 0, 0, S, S);
-        g.globalAlpha = 1;
+      g.globalAlpha = 0.9;
+      // the 4 km picture, and the owner's painted map over the old middle (where the window shows it)
+      if (worldImg?.complete && worldImg.naturalWidth) {
+        const k = worldImg.naturalWidth / (WORLD_R * 2);
+        g.drawImage(worldImg, (p[0] - MM_R + WORLD_R) * k, (p[2] - MM_R + WORLD_R) * k, MM_R * 2 * k, MM_R * 2 * k, 0, 0, S, S);
       }
+      if (mapImg?.complete && mapImg.naturalWidth) {
+        const k = mapImg.naturalWidth / (INNER_R * 2);
+        const x0 = Math.max(-INNER_R, p[0] - MM_R), x1 = Math.min(INNER_R, p[0] + MM_R), z0 = Math.max(-INNER_R, p[2] - MM_R), z1 = Math.min(INNER_R, p[2] + MM_R);
+        if (x1 > x0 && z1 > z0) g.drawImage(mapImg, (x0 + INNER_R) * k, (z0 + INNER_R) * k, (x1 - x0) * k, (z1 - z0) * k, X(x0), Z(z0), (x1 - x0) * sc, (z1 - z0) * sc);
+      }
+      g.globalAlpha = 1;
       g.strokeStyle = 'rgba(240,220,170,0.75)';
       g.lineWidth = 1.5;
-      for (const road of ROADS) {
+      for (const road of [...ROADS, ...OUTER_ROADS.map((r) => r.pts)]) {
         g.beginPath();
         road.forEach(([x, z], k) => (k ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
         g.stroke();
+      }
+      // the four lands' towns
+      g.font = 'bold 10px serif';
+      for (const t of Object.values(TOWNS)) {
+        if (Math.abs(t.x - p[0]) > MM_R + 40 || Math.abs(t.z - p[2]) > MM_R + 40) continue;
+        g.fillStyle = '#f1e2bd';
+        g.strokeStyle = '#3a2a10';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.arc(X(t.x), Z(t.z), 5, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#fff3d6';
+        g.fillText(t.name, X(t.x) - 15, Z(t.z) - 8);
       }
       for (const d of DENS) {
         if (d.peak) {

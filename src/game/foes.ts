@@ -2,6 +2,7 @@
 // kind of outlaw, fighting with one house's moves (the models are the old heroes' bodies).
 import type { SectId } from './types';
 import { ROAD_N, roadAngle, roadPoint, tqWorld } from './layout';
+import { DEAD_CITY, SWAMP, alongRoad, wetOuter, type Region } from './outer';
 import { mapWater } from './mapsample';
 
 export interface FoeKind {
@@ -22,7 +23,14 @@ export const FOE_KINDS: FoeKind[] = [
   { name: '伪朝禁军', model: 'guard.glb', bossModel: 'emperor.glb', house: 'tianzi', ranged: false, color: '#ffd36a', skills: ['edict', 'jade_seal', 'phantom_guard'] },
   { name: '奸商', model: 'foe-merchant.glb', house: 'jiaoyi', ranged: true, color: '#4ade80', skills: ['rolex_throw', 'make_it_rain'] },
   { name: '妖道', model: 'foe-taoist.glb', house: 'dixian', ranged: false, color: '#86efac', skills: ['drain_surplus', 'earth_spring', 'qingfeng'] },
+  // 四方 (outer.ts): the four lands beyond the mountains each have their own outlaws, fighting with the added houses' moves
+  /* 7 */ { name: '狼帐武士', model: 'foe-langzhang.glb', house: 'gongshou', ranged: true, color: '#b7793f', skills: ['piercing_arrow', 'triple_shot', 'snare_arrow'] },
+  /* 8 */ { name: '马匪', model: 'foe-mafei.glb', house: 'qiangwang', ranged: false, color: '#e0a040', skills: ['dragon_thrust', 'turn_back_spear', 'sweep_army'] },
+  /* 9 */ { name: '血蛊门徒', model: 'foe-gutu.glb', house: 'duzong', ranged: false, color: '#7cb342', skills: ['viper_stab', 'gu_swarm', 'poison_fog'] },
+  /* 10 */ { name: '海寇', model: 'foe-haikou.glb', house: 'shuangdao', ranged: false, color: '#38a3d8', skills: ['twin_dragon', 'turn_slash', 'gale_blade'] },
 ];
+/** the old map's seven kinds (its dens cycle through these; the four lands' kinds come after) */
+export const OLD_KINDS = 7;
 /** 水战: river pirates with harpoons, at home in the water (kept out of FOE_KINDS: the dens pick their kinds from it).
  * Until their own Tripo body (foe-pirate.glb) comes they wear the bandit's. */
 export const PIRATE: FoeKind = { name: '水寇', model: 'foe-bandit.glb', house: 'anqi', ranged: true, color: '#38bdf8', skills: ['pin_dart', 'boomerang', 'swallow_flip'] };
@@ -36,7 +44,9 @@ export interface Den {
   boss: boolean;
   road: number; // the road it sits beside
   r: number; // how far along that road
-  ring: number; // 0, 1, 2 out from the village; 3 = 天阙
+  ring: number; // 0, 1, 2 out from the village; 3 = 天阙; 4 = the four lands beyond the mountains
+  /** out in the four lands (its men are made after everyone else, so no one's number moves; the old story skips it) */
+  land?: Region;
   name?: string; // the men's name when it isn't the kind's
   bossName?: string;
   /** the ring boss's own body */
@@ -86,12 +96,33 @@ export const DENS: Den[] = (() => {
         dz = z2 + Math.cos(a) * off * side;
       }
       const boss = i === ring.n - 1;
-      const k = kind++ % FOE_KINDS.length;
+      const k = kind++ % OLD_KINDS;
       out.push({ x: dx, z: dz, kind: boss ? RING_BOSS[ri].kind : k, level: ring.lvl + Math.floor((i / ring.n) * ring.span), count: 3 + (i % 2), boss, road, r, ring: ri, bossName: boss ? RING_BOSS[ri].bossName : undefined, bossModel: boss ? RING_BOSS[ri].bossModel : undefined });
     }
   });
   // 天阙: the false emperor and his gold-armoured guard
   const [tx, tz] = tqWorld(0, 16); // in the courtyard before the hall
   out.push({ x: tx, z: tz, kind: 4, level: 30, count: 4, boss: true, road: 4, r: 872, ring: 3, name: '金甲卫', bossName: '伪帝 · 萧承乾', peak: true });
+  // 四方: three dens beside each land's roads, its lord's at the end of one (after 天阙's, so every number before stays)
+  const LANDS: { land: Region; kind: number; lvl: number; dens: [string, number, number][]; boss: [number, number]; bossName: string; bossModel: string }[] = [
+    { land: 'north', kind: 7, lvl: 30, dens: [['北境东道', 0.3, 1], ['北境东道', 0.76, -1], ['北境西道', 0.45, 1]], boss: [-930, -1660], bossName: '狼主 · 赫连铁穹', bossModel: 'boss-helian.glb' },
+    { land: 'west', kind: 8, lvl: 31, dens: [['西域道', 0.62, -1], ['沙州北道', 0.4, 1], ['沙州南道', 0.62, -1]], boss: [DEAD_CITY.x, DEAD_CITY.z - 6], bossName: '沙海枪王 · 拓跋烈', bossModel: 'boss-tuoba.glb' },
+    { land: 'south', kind: 9, lvl: 32, dens: [['苗岭西道', 0.55, 1], ['苗岭东道', 0.36, -1], ['苗岭东道', 0.8, 1]], boss: [SWAMP.x + 4, SWAMP.z + 74], bossName: '蛊母 · 乌桑', bossModel: 'boss-gumu.glb' },
+    { land: 'east', kind: 10, lvl: 33, dens: [['海道北', 0.45, 1], ['海道南', 0.5, 1], ['海道北', 0.86, 1]], boss: [1700, -905], bossName: '鲸王 · 邓沧澜', bossModel: 'boss-jingwang.glb' },
+  ];
+  for (const L of LANDS) {
+    L.dens.forEach(([road, t, side], i) => {
+      let p = alongRoad(road, t), x = p.x - p.uz * 36 * side, z = p.z + p.ux * 36 * side;
+      // never in the wet: the other side, then further along
+      for (let k = 0; k < 12 && wetOuter(x, z, 8); k++) {
+        side = k % 2 ? side : -side;
+        p = alongRoad(road, t + (k >> 1) * 0.03);
+        x = p.x - p.uz * 36 * side;
+        z = p.z + p.ux * 36 * side;
+      }
+      out.push({ x, z, kind: L.kind, level: L.lvl + i * 2, count: 3 + (i % 2), boss: false, road: -1, r: 0, ring: 4, land: L.land });
+    });
+    out.push({ x: L.boss[0], z: L.boss[1], kind: L.kind, level: L.lvl + 6, count: 4, boss: true, road: -1, r: 0, ring: 4, land: L.land, bossName: L.bossName, bossModel: L.bossModel });
+  }
   return out;
 })();

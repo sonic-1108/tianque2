@@ -408,6 +408,23 @@ export function heroWeapons(model: string): (ReturnType<typeof weaponsFor> & { b
       const r = propWeapon('bow');
       return { ...none, left: r.group };
     }
+    // 四方
+    case 'foe-langzhang.glb':
+    case 'boss-helian.glb': {
+      const r = propWeapon('bow');
+      return { ...none, left: r.group };
+    }
+    case 'foe-mafei.glb':
+    case 'boss-tuoba.glb':
+      return one('spear');
+    case 'foe-gutu.glb': {
+      const a = propWeapon('dagger'), b = propWeapon('dagger');
+      return { ...none, right: a.group, left: b.group, base: a.base, tip: a.tip };
+    }
+    case 'boss-gumu.glb':
+      return none;
+    case 'foe-haikou.glb':
+    case 'boss-jingwang.glb':
     case 'hero-shuangdao.glb': {
       const a = propWeapon('saber'), b = propWeapon('saber');
       return { ...none, right: a.group, left: b.group, base: a.base, tip: a.tip };

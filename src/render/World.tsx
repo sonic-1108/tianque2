@@ -38,6 +38,7 @@ import { Calls } from './Calls';
 import { Interiors } from './Interiors';
 import { VillageDress } from './VillageDress';
 import { Telegraphs } from './Telegraphs';
+import { Regions } from './Regions';
 const propCache = new Map<string, Promise<THREE.Group>>();
 const propLoader = new GLTFLoader();
 propLoader.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
@@ -351,6 +352,7 @@ export function World({ sim }: { sim: Sim }) {
         <WaterFx sim={sim} />
         <Frozen sim={sim} />
         <Places />
+        <Regions />
         <Dens />
         <Animals sim={sim} />
       </Outdoors>

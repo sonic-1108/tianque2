@@ -14,7 +14,7 @@ import { ENV_U, GRASS_ENV_F, GRASS_ENV_V, N_IMP, N_MARK, TREE_ENV_V } from './en
 import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import { CT_PAD, nearCourt } from '../game/court';
-import { SNOW_Y, TREES, VILLAGE_R, WATER_Y, WORLD_R, groundHeight, noise, onSnowPad, pathDist, slopeAt, snowTrailDist, type Tree } from '../game/world';
+import { INNER_R, SNOW_Y, TREES, VILLAGE_R, WATER_Y, WORLD_R, biomeAt, groundHeight, noise, onSnowPad, pathDist, slopeAt, snowTrailDist, type Tree } from '../game/world';
 import { DENS, DEN_R } from '../game/foes';
 import { nearTq, onGudao } from '../game/layout';
 import { nearPlace } from '../game/places';
@@ -208,7 +208,7 @@ const randPerp = (d: THREE.Vector3, r: () => number) => {
 };
 
 // ---------------------------------------------------------------- the kinds
-export type Kind = 'oak' | 'maple' | 'ginkgo' | 'blossom' | 'pine' | 'fir' | 'willow' | 'bamboo' | 'dead';
+export type Kind = 'oak' | 'maple' | 'ginkgo' | 'blossom' | 'pine' | 'fir' | 'willow' | 'bamboo' | 'dead' | 'poplar' | 'banyan';
 /** a broadleaf: a trunk to its fork, limbs, twigs, and cards along the twigs */
 function growBroad(seed: number, o: { H: number; fork: number; trunkR: number; limbs: [number, number]; limbEl: [number, number]; limbL: [number, number]; sub: number; subL: number; card: number; cell: CellName; leader?: boolean; up?: number; droop?: number; wob?: number; per?: number; spread?: number }): Grown {
   const r = rng(seed);
@@ -491,12 +491,31 @@ export const KINDS: Record<Kind, KindDef> = {
   willow: { grow: growWillow, variants: 1, bark: '#6d6156', autumn: '#c7b13f', decid: 0.95, backDark: 0.85 },
   bamboo: { grow: growBamboo, variants: 1, bark: '#83a04e', autumn: null, decid: 0, backDark: 0.8, culm: true },
   dead: { grow: growDead, variants: 1, bark: '#7d7268', autumn: null, decid: 0, backDark: 1 },
+  // 胡杨: the desert poplar by the oasis and the dry rivers, gnarled and leaning, all gold in autumn
+  poplar: { grow: (s) => growBroad(s, { H: 9, fork: 2.6, trunkR: 0.34, limbs: [5, 7], limbEl: [0.45, 1.0], limbL: [0.3, 0.46], sub: 4, subL: 0.45, card: 1.15, cell: 'broad', per: 3, wob: 0.6, up: 0.16 }), variants: 2, bark: '#6f6153', autumn: '#e0a521', decid: 1, backDark: 0.8 },
+  // 榕树: the south's banyan, a low thick trunk and a great spreading evergreen crown
+  banyan: { grow: (s) => growBroad(s, { H: 10, fork: 2.2, trunkR: 0.55, limbs: [7, 9], limbEl: [0.25, 0.6], limbL: [0.55, 0.72], sub: 7, subL: 0.5, card: 1.6, cell: 'broad', per: 5, droop: 0.12, spread: 1.4 }), variants: 2, bark: '#6a6258', autumn: null, decid: 0, backDark: 0.7 },
 };
 /** which kind a tree of the world's list is (by where it stands: willows by water, bamboo in its groves, firs up
  *  high and in the snow country, the rest by chance) */
+const BB: [number, number, number, number] = [0, 0, 0, 0];
 export function kindOf(t: Tree): Kind {
   const h = groundHeight(t.x, t.z), k = hash(t.x * 1.3, t.z * 0.7);
   if (t.kind === 2) return 'dead';
+  // the lands beyond: by what the ground is made of
+  if (Math.max(Math.abs(t.x), Math.abs(t.z)) > INNER_R) {
+    const [sand, lush, steppe, beach] = biomeAt(t.x, t.z, BB);
+    if (t.kind === 0) return h > SNOW_Y - 35 || steppe > 0.5 ? 'fir' : 'pine';
+    if (h < WATER_Y + 2.2 && k < 0.6 && sand < 0.5) return 'willow';
+    if (sand > 0.4) return k < 0.8 ? 'poplar' : 'willow';
+    if (lush > 0.4) {
+      if (noise(t.x * 0.01 + 31, t.z * 0.01 - 17) > 0.12) return 'bamboo';
+      return k < 0.4 ? 'banyan' : k < 0.72 ? 'oak' : k < 0.88 ? 'maple' : 'blossom';
+    }
+    if (steppe > 0.4) return k < 0.6 ? 'poplar' : k < 0.85 ? 'oak' : 'willow';
+    if (beach > 0.2) return 'pine';
+    return k < 0.45 ? 'oak' : k < 0.65 ? 'maple' : k < 0.8 ? 'banyan' : 'ginkgo';
+  }
   if (t.kind === 0) return inSnowBox(t.x, t.z) || h > SNOW_Y - 35 || k < 0.35 ? 'fir' : 'pine';
   if (h < WATER_Y + 2.2 && k < 0.75) return 'willow';
   if (noise(t.x * 0.012 + 31, t.z * 0.012 - 17) > 0.3) return 'bamboo';
@@ -636,7 +655,7 @@ interface Group {
 }
 const NEAR_CAP = 420;
 function matrixOf(t: Tree, H: number, kind: Kind, m: THREE.Matrix4) {
-  const base = { oak: 8.5, maple: 7.5, ginkgo: 11.5, blossom: 5.5, pine: 9.5, fir: 11, willow: 8, bamboo: 9.5, dead: 7 }[kind];
+  const base = { oak: 8.5, maple: 7.5, ginkgo: 11.5, blossom: 5.5, pine: 9.5, fir: 11, willow: 8, bamboo: 9.5, dead: 7, poplar: 9, banyan: 10 }[kind];
   // the world's trees are 0.8 .. 1.7 (the old ones ~9.5 m at 1): keep about the same height
   const s = (t.s * 9.5 * (kind === 'blossom' ? 0.65 : kind === 'bamboo' ? 0.95 : 1)) / base / (H / base);
   const q = new THREE.Quaternion().setFromAxisAngle(UP, (t.x * 13.1 + t.z * 7.7) % 6.28);
@@ -662,6 +681,7 @@ export function Trees() {
     const root = new THREE.Group();
     const groups: Group[] = [];
     const byKind = new Map<Kind, Tree[][]>();
+    const farCells: { ims: THREE.InstancedMesh[]; x: number; z: number }[] = [];
     for (const t of [...TREES, ...PLANTED]) {
       const k = (t as Planted).pk ?? kindOf(t), def = KINDS[k];
       const v = Math.floor(hash(t.x * 2.1, t.z * 1.7) * def.variants);
@@ -674,13 +694,6 @@ export function Trees() {
         if (!list.length) return;
         const def = KINDS[kind];
         const g = def.grow(0.137 + vi * 0.311 + kind.length * 0.0731);
-        // far: every tree of the kind, always (the shader drops the near ones)
-        const farAttr = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 16), 16);
-        const farCol = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
-        list.forEach((t, i) => {
-          matrixOf(t, g.H, kind, m).toArray(farAttr.array as Float32Array, i * 16);
-          tintOf(t, c).toArray(farCol.array as Float32Array, i * 3);
-        });
         const mk = (geo: THREE.BufferGeometry, mat: THREE.Material, attr: THREE.InstancedBufferAttribute, col: THREE.InstancedBufferAttribute, n: number, shadow: boolean) => {
           const im = new THREE.InstancedMesh(geo, mat, n);
           im.instanceMatrix = attr;
@@ -692,8 +705,30 @@ export function Trees() {
           root.add(im);
           return im;
         };
-        mk(g.farBark, barkMat(def, 'far'), farAttr, farCol, list.length, false);
-        if (g.farLeaves) mk(g.farLeaves, leafMat(def, 'far'), farAttr, farCol, list.length, false);
+        // far: every tree of the kind (the shader drops the near ones), in 1 km cells: each cell a draw of its own the
+        // camera can skip, and none drawn past the fog (4 km of land now)
+        const cells = new Map<number, Tree[]>();
+        for (const t of list) {
+          const ck = Math.floor((t.x + 2000) / 1000) * 16 + Math.floor((t.z + 2000) / 1000);
+          if (!cells.has(ck)) cells.set(ck, []);
+          cells.get(ck)!.push(t);
+        }
+        const farBarkMat = barkMat(def, 'far'), farLeafMat = g.farLeaves ? leafMat(def, 'far') : null;
+        for (const [ck, cl] of cells) {
+          const farAttr = new THREE.InstancedBufferAttribute(new Float32Array(cl.length * 16), 16);
+          const farCol = new THREE.InstancedBufferAttribute(new Float32Array(cl.length * 3), 3);
+          cl.forEach((t, i) => {
+            matrixOf(t, g.H, kind, m).toArray(farAttr.array as Float32Array, i * 16);
+            tintOf(t, c).toArray(farCol.array as Float32Array, i * 3);
+          });
+          const ims = [mk(g.farBark, farBarkMat, farAttr, farCol, cl.length, false)];
+          if (g.farLeaves && farLeafMat) ims.push(mk(g.farLeaves, farLeafMat, farAttr, farCol, cl.length, false));
+          for (const im of ims) {
+            im.computeBoundingSphere();
+            im.frustumCulled = true;
+          }
+          farCells.push({ ims, x: (Math.floor(ck / 16) + 0.5) * 1000 - 2000, z: ((ck % 16) + 0.5) * 1000 - 2000 });
+        }
         // near: the ones round the camera, re-picked as it moves
         const cap = Math.min(NEAR_CAP, list.length);
         const nearAttr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
@@ -707,12 +742,21 @@ export function Trees() {
         }
         groups.push({ def, list, near, nearAttr, nearCol, cap, kind, H: g.H } as Group & { kind: Kind; H: number });
       });
-    return { root, groups, cx: 1e9, cz: 1e9 };
+    return { root, groups, farCells, cx: 1e9, cz: 1e9 };
   }, []);
   useFrame((state) => {
     const cam = state.camera.position;
     FLORA_U.uTime.value = state.clock.elapsedTime;
     if (Math.hypot(cam.x - S.cx, cam.z - S.cz) < 10) return;
+    // a 1 km cell whose nearest edge is past the fog isn't drawn; from down in the old map the lands beyond are behind
+    // its rim of mountains (only from up high, 雪岭's summit, can you see over)
+    const low = Math.max(Math.abs(cam.x), Math.abs(cam.z)) < INNER_R - 60 && cam.y < 130;
+    for (const fc of S.farCells) {
+      const dx = Math.max(0, Math.abs(cam.x - fc.x) - 500), dz = Math.max(0, Math.abs(cam.z - fc.z) - 500);
+      const outer = Math.max(Math.abs(fc.x), Math.abs(fc.z)) > INNER_R;
+      const v = Math.hypot(dx, dz) < 1450 && !(low && outer);
+      for (const im of fc.ims) im.visible = v;
+    }
     S.cx = cam.x;
     S.cz = cam.z;
     const R = FLORA_U.uNearR.value + 8 + 14;
@@ -847,7 +891,15 @@ function grassAt(x: number, z: number): number | null {
   for (const d of DENS) if (Math.abs(d.x - x) < DEN_R + 3 && Math.abs(d.z - z) < DEN_R + 3 && Math.hypot(d.x - x, d.z - z) < DEN_R + 3) return null;
   if (nearTq(x, z, 46) || onGudao(x, z, pd) || nearCourt(x, z, 92) || nearPlace(x, z, -3)) return null;
   if (inSnowBox(x, z) && (snowTrailDist(x, z) < 4 || onSnowPad(x, z, 1))) return null;
-  return Math.max(0, Math.min(1, noise(x * 0.03, z * 0.03) * 0.9 + 0.35));
+  let dry = noise(x * 0.03, z * 0.03) * 0.9 + 0.35;
+  if (Math.max(Math.abs(x), Math.abs(z)) > INNER_R - 10) {
+    const [sand, lush, steppe, beach] = biomeAt(x, z, BB);
+    // no grass on the dunes or the beach (a tuft or two in the gobi); the steppe's long dry grass; the south's lush
+    if (sand > 0.35 && hash(x * 0.7, z * 1.3) > 0.06 * (1 - sand)) return null;
+    if (beach > 0.4) return null;
+    dry += steppe * 0.35 - lush * 0.45 + sand * 0.5;
+  }
+  return Math.max(0, Math.min(1, dry));
 }
 const TILE = 12;
 type TileData = { near: Float32Array; far: Float32Array; flowers: Float32Array };
@@ -1101,8 +1153,16 @@ export function Shrubs() {
       spots.push([x, z, hash(x, z)]);
     }
     for (let k = 0; k < 9000 && spots.length < 9000; k++) {
-      const x = (hash(k, 0.37) * 2 - 1) * (WORLD_R - 40), z = (hash(k * 1.7, 5.1) * 2 - 1) * (WORLD_R - 40);
+      const x = (hash(k, 0.37) * 2 - 1) * (INNER_R - 40), z = (hash(k * 1.7, 5.1) * 2 - 1) * (INNER_R - 40);
       if (noise(x * 0.01 - 7, z * 0.01 + 3) < 0.1 || grassAt(x, z) === null) continue;
+      spots.push([x, z, hash(x, z)]);
+    }
+    // the lands beyond: thick undergrowth in the south, scrub in patches elsewhere, none on the dunes
+    for (let k = 0; k < 40000 && spots.length < 21000; k++) {
+      const x = (hash(k, 7.37) * 2 - 1) * (WORLD_R - 40), z = (hash(k * 1.3, 2.9) * 2 - 1) * (WORLD_R - 40);
+      if (Math.max(Math.abs(x), Math.abs(z)) < INNER_R + 40) continue;
+      const lush = biomeAt(x, z, BB)[1];
+      if (noise(x * 0.01 - 7, z * 0.01 + 3) < 0.1 - lush * 0.6 || grassAt(x, z) === null) continue;
       spots.push([x, z, hash(x, z)]);
     }
     const kinds: { cell: CellName; def: KindDef }[] = [
