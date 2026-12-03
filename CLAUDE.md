@@ -239,13 +239,18 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   glints, shards, drops, ash, butterflies, gu beetles, snow, blossom, fur, gears, bone, ink, sand, puffs, ripples, scales,
   sparks, embers, chips, gold leaf, a paper doll, and 31 written characters `GLYPHS`; modes burst / fan / fall / rise /
   swirl / stream / ring / hover / line; things tumble and settle on the ground). Types shared in `game/lookTypes.ts`.
-  The hit event carries the move (`skill`); Juice draws a lighter hitImpact (no slash mark) for a move with a look.
+  The hit event carries the move (`skill`, also for late hits: shots via HitOpts.skill, zones and delayed blows via
+  kit `strikeSkill`); Juice draws a lighter hitImpact (no slash mark) for a move with a look, and nothing for poison /
+  bleed / burn ticks (`dot:` skills). A look's zone shows by its own matter: render/KitAuras draws the house's disc,
+  circle, rim wall, rising bits or line strip only where the look's `aura` asks (arrays keep a circle of their kind).
   New shot looks: sword (御剑), notice (停牌), hawk (鹰击), swarm (蛊虫), worm (噬魂蛊); shot ribbons only where the shot
   is a streak (`shotTrailStyle`), swarms / hawks / fuses shed their own motes (Juice `shotMotes`). The old seven
   houses' thin moves got a touch at the press (`game/looksOld.ts`, sim.cast calls `cast` for non-kit moves).
   Check: `npx tsx tools/fxunique.ts` (no two moves may draw the same: before 145 identical pairs, now 0, none 75%+
   alike); pictures of every move at three moments in the scratch viewer zz-fx.html `set=move&at=auto` (real sim,
-  plain field, haze on, `view=back` for the game's camera).
+  plain field, haze on, `view=back` for the game's camera); checked on a real GPU in the owner's browser pane for a
+  sample (vines, cleave, 斩立决, 五毒天罗 web, 符墙). Headless Chrome on this container sits near its memory cap with
+  the game (about 4 GB RSS, same before this work): run one browser test at a time.
 
 ## Code
 - `src/game/`: pure logic, no React/three. `sim.ts` (Sim.step), `skills.ts` (all 35 moves as data + hooks, ported
