@@ -224,6 +224,7 @@ look('dharma_step', {
 });
 look('buddha_light', {
   // 佛光普照: shafts of soft gold light standing round you as you walk, motes drifting up through them
+  aura: { sigil: 'lotus', disc: 0.6 },
   act(c) {
     c.stroke('gold', { k: 'circle', c: c.ga(0, 0, 0.04), r: 6 }, { w: 0.08, life: 1.2, sweep: 0.5, tail: 1, flat: true, a: 0.5 });
     c.motes('star', 'rise', c.ga(0, 0, 0.2), 14, { r: 5, vy: 0.9, life: 2, color: '#ffe3a0', size: 0.12 });
@@ -618,6 +619,7 @@ look('snow_step', {
 });
 look('sword_array', {
   // 剑阵: a ring of upright swords of light standing round you, faint; whoever crosses it is cut
+  aura: { sigil: 'sword' },
   act(c, a, i, r) {
     c.stroke('blade', { k: 'circle', c: c.gon(r.x!, r.z!, 0.05), r: 4.5 }, { w: 0.04, life: 7, sweep: 0.4, tail: 1, flat: true, a: 0.35 });
   },
@@ -988,6 +990,7 @@ look('paper_double', {
 });
 look('bagua_array', {
   // 八卦阵: the eight trigrams laid round the circle in gold bars, the circle itself, mist moving low inside
+  aura: { sigil: 'bagua', wall: 0.6 },
   act(c, a, i, r) {
     const x = r.x!, z = r.z!;
     for (let k = 0; k < 8; k++) {
@@ -1100,6 +1103,7 @@ look('string_blade', {
 });
 look('calm_song', {
   // 清心曲: soft notes rising round you as you go, slow lilac ripples spreading on the air
+  aura: { sigil: 'qin' },
   act: (c) => c.motes('note', 'rise', c.ga(0, 0, 0.6), 8, { r: 2, vy: 0.6, life: 2, size: 0.2, color: '#ddd6fe' }),
   zone(c, z) {
     c.motes('note', 'rise', c.gon(z.x, z.z, 0.8), 2, { r: 3, vy: 0.5, life: 1.8, size: 0.18, color: '#ddd6fe' });
@@ -1289,6 +1293,7 @@ look('viper_stab', {
 });
 look('poison_fog', {
   // 毒雾: a murky green-grey fog that rolls out heavy and low and hangs
+  aura: { wall: 0.5 },
   act(c, a, i, r) {
     if (a.k !== 'zone') return;
     const g = c.gon(r.x!, r.z!, 0.3);
@@ -1317,6 +1322,7 @@ look('venom_burst', {
 });
 look('five_venoms', {
   // 五毒天罗 (its venom dragon drawn by ShowFX): a great spider web laid over the ground, threads glistening green
+  aura: { wall: 0.5 },
   act(c, a, i, r) {
     const x = r.x!, z = r.z!;
     for (let k = 0; k < 12; k++) {
@@ -1771,6 +1777,7 @@ look('turret', {
 });
 look('kite_bombing', {
   // 木鸢轰炸 (its kites drawn by ShowFX): each bomb a gout of flame and black smoke
+  aura: { strip: true },
   zone() {},
   fall(c, x, z) {
     const g = c.gon(x, z, 0.1);
@@ -1810,6 +1817,7 @@ look('thunder_bomb', {
 });
 look('gear_shield', {
   // 机关盾: brass gears wheeling round the circle's rim, the rim itself a thin brass ring
+  aura: { sigil: 'gear', wall: 0.8 },
   act(c, a, i, r) {
     if (a.k !== 'zone') return;
     c.stroke('gold', { k: 'circle', c: c.gon(r.x!, r.z!, 0.05), r: 3.5 }, { w: 0.06, life: 6, sweep: 0.4, tail: 1, flat: true, a: 0.45, color: '#e7c08a' });

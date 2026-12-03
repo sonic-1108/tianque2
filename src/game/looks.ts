@@ -55,6 +55,10 @@ export interface Look {
   revive?(c: LookCtx): void;
   /** the world's element where the look takes the sweep's place (else the house's) */
   el?: string;
+  /** how render/KitAuras draws this move's standing zone under what the look draws: the house's lit disc (strength),
+   * a circle (a sigil style, or none), a faint wall at its rim (strength), particles rising from it, a lit strip for a
+   * line. A move with a look draws none of these unless it says so here: its zone shows by its own matter. */
+  aura?: { disc?: number; sigil?: string | false; wall?: number; rise?: boolean; strip?: boolean };
 }
 export const LOOKS: Record<string, Look> = {};
 export const look = (id: string, l: Look) => void (LOOKS[id] = l);

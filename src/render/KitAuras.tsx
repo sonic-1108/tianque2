@@ -11,6 +11,8 @@ import type { VFXSystem } from './vfx/VFXSystem';
 import { sigilTex, lookOf } from './vfx/KitFX';
 import { sigilOf } from './vfx/sigils';
 import { SKILLS } from '../game/skills';
+import { LOOKS } from '../game/looks';
+import type { SigilStyle } from './vfx/sigils';
 
 const additive = (o: Partial<THREE.MeshBasicMaterialParameters> = {}) =>
   new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false, ...o });
@@ -154,6 +156,9 @@ export function KitAuras({ sim, vfx }: { sim: Sim; vfx: VFXSystem }) {
         const mine = owner && (owner.team === 'player' || owner.team === 'ally');
         const fade = Math.min(1, z.age / 0.3) * Math.min(1, z.t / 0.5);
         const color = z.color;
+        // a move with a look of its own shows its zone by its own matter (game/looksKit.ts); only what it asks for here
+        const L = LOOKS[z.skill], au = L ? L.aura ?? {} : null;
+        if (a?.line && au && !au.strip) continue;
         if (a?.line) {
           const m = P.strips.next();
           if (!m) continue;
@@ -171,6 +176,7 @@ export function KitAuras({ sim, vfx }: { sim: Sim; vfx: VFXSystem }) {
           }
           continue;
         }
+        if (au && !trap && !au.disc && !au.sigil && !au.wall && !au.rise) continue;
         const g = P.zones.next();
         if (!g) continue;
         const r = trap ? trap.r : z.r;
@@ -180,10 +186,12 @@ export function KitAuras({ sim, vfx }: { sim: Sim; vfx: VFXSystem }) {
         const disc = g.getObjectByName('disc') as THREE.Mesh, sig = g.getObjectByName('sig') as THREE.Mesh, wall = g.getObjectByName('wall') as THREE.Mesh;
         const seen = trap ? (mine ? 0.55 : 0.18) : 1;
         (disc.material as THREE.MeshBasicMaterial).color.set(color);
-        (disc.material as THREE.MeshBasicMaterial).opacity = 0.12 * fade * seen * (0.85 + 0.15 * Math.sin(time * 3 + z.x)); // (a zone shows by its matter, fog, fire, frost; the lit disc only hints)
+        (disc.material as THREE.MeshBasicMaterial).opacity = (au && !trap ? au.disc ?? 0 : 1) * 0.12 * fade * seen * (0.85 + 0.15 * Math.sin(time * 3 + z.x)); // (a zone shows by its matter, fog, fire, frost; the lit disc only hints)
         (sig.material as THREE.MeshBasicMaterial).color.set(color);
+        sig.visible = !(au && !trap && !au.sigil);
         {
-          const tex = sigilOf(lookOf(SKILLS[z.skill]?.sect as string | undefined).sigil), sm = sig.material as THREE.MeshBasicMaterial;
+          const style = (au && !trap && au.sigil ? au.sigil : lookOf(SKILLS[z.skill]?.sect as string | undefined).sigil) as SigilStyle;
+          const tex = sigilOf(style), sm = sig.material as THREE.MeshBasicMaterial;
           if (sm.map !== tex) {
             sm.map = tex;
             sm.needsUpdate = true;
@@ -193,11 +201,11 @@ export function KitAuras({ sim, vfx }: { sim: Sim; vfx: VFXSystem }) {
         sig.rotation.y = time * (trap ? 2 : 0.5) + z.x;
         const kind: string | undefined = a?.fx;
         // a low wall of light at the rim: fields and songs and fog show where they end
-        wall.visible = !trap;
+        wall.visible = !trap && !(au && !au.wall);
         wall.scale.set(1, kind === 'poison' || kind === 'shadow' ? 1.6 : 0.9, 1);
         (wall.material as THREE.ShaderMaterial).uniforms.uColor.value.set(color);
-        (wall.material as THREE.ShaderMaterial).uniforms.uA.value = 0.28 * fade;
-        if (trap || !near(z.x, z.z, 50)) continue;
+        (wall.material as THREE.ShaderMaterial).uniforms.uA.value = (au ? au.wall ?? 0 : 1) * 0.28 * fade;
+        if (trap || !near(z.x, z.z, 50) || (au && !au.rise)) continue;
         // what rises from it
         const rate = 6 + z.r * 4;
         if (emit(rate)) {
