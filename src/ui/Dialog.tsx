@@ -1,4 +1,6 @@
 // Talking to a villager (F): the elder gives and takes the story quests, the doctor heals, the storyteller gossips.
+import { regionAt } from '../game/outer';
+import { repGreeting } from '../game/rep';
 import { useEffect, useRef, useState } from 'react';
 import type { Sim } from '../game/sim';
 import { NPCS, QUESTS, TELLER_LINES } from '../game/quests';
@@ -234,7 +236,10 @@ function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
   const q = QUESTS[Q.idx];
   if (f && folk) {
     const want = wantOf(sim, folk.name);
-    const said = say ?? want?.ask ?? folk.lines[0];
+    // 声望: in the four lands the folk greet you by your standing there
+    const land = regionAt(f.pos[0], f.pos[2]);
+    const greet = land ? repGreeting(sim.progress, land) : null;
+    const said = say ?? want?.ask ?? greet ?? folk.lines[0];
     const news = Q.idx > FERRY_STORY_END ? VILLAGE_NEWS[folk.name] : undefined;
     const nextLine = () => {
       const next = want && !say ? 0 : (turn + 1) % folk.lines.length;

@@ -1,5 +1,6 @@
 // The page: the start screen until a path is chosen, then the 3D view with the HUD over it.
 import { whistle } from './game/mounts';
+import { placed } from './game/explore';
 import { finish as finishEvent, startEvent } from './game/events';
 import { pickBless, startLunhui } from './game/lunhui';
 import { BREAKABLES } from './game/breakables';
@@ -38,6 +39,7 @@ export function App() {
   const [version, setVersion] = useState(0);
   const wrap = useRef<HTMLDivElement>(null);
   (globalThis as any).__T2 = sim;
+  (globalThis as any).__T2_EX = { placed }; // tests: where the chests, views, caves and wonders are
   (globalThis as any).__T2_SKILLS = SKILLS;
   (globalThis as any).__T2_GROUND = groundHeight;
   (globalThis as any).__T2_ROOMS = ROOMS;
@@ -87,6 +89,7 @@ export function App() {
       else if (e.code === 'KeyC' && sim.game?.kind === 'ward') sim.game = null;
       if (e.code === 'KeyH' && !sim.game && sim.dialog < 0) use(sim, 'plaster') || sim.toast('包袱里没有金疮药（云游道人那里有卖）');
       if (e.code === 'KeyX' && !sim.game && sim.dialog < 0) whistle(sim);
+      if (e.code === 'KeyN' && sim.dialog < 0) sim.game = sim.game?.kind === 'codex' ? null : !sim.game || sim.game.kind === 'bag' ? { kind: 'codex' } : sim.game;
       if (e.code === 'Escape') {
         setTree(false);
         setBigMap(false);

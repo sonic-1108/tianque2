@@ -21,12 +21,14 @@ import { QUESTS, questTarget } from '../game/quests';
 import { EV_NAME } from '../game/events';
 import { snowRouteStatus } from '../game/snowRoute';
 import { cam } from '../render/Scene';
+import { ex, explored, FOG_N, fogBits, placed } from '../game/explore';
 
 const mapImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'terrain_color.jpg' }) : null;
 /** the whole 4 km (tools/worldmap.mts); the owner's painted map lies over its middle */
 const worldImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'world_map.jpg' }) : null;
 /** the view: zoom (1 = the whole 4 km) and the point at the middle; kept while the game runs */
 const VIEW = { zoom: 1.8, cx: NaN, cz: NaN };
+const fogCv = typeof document !== 'undefined' ? document.createElement('canvas') : (null as any);
 
 export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -255,6 +257,46 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         label('朝', x, y + 6 * u, 15, '#ffe9a8');
         label('永安城 · 朝廷', x, y + 27 * u, 13, '#ffd36a');
       }
+      // 探索 (explore.ts): the viewpoints and grottoes you've found, then the fog over what you haven't seen
+      {
+        const E = ex(sim.progress), PL = placed();
+        for (const v of PL.views)
+          if (E.seen['p:view-' + v.id]) {
+            g.fillStyle = '#e8d29a';
+            g.beginPath();
+            g.moveTo(X(v.x), Z(v.z) - 8 * u);
+            g.lineTo(X(v.x) + 7 * u, Z(v.z) + 5 * u);
+            g.lineTo(X(v.x) - 7 * u, Z(v.z) + 5 * u);
+            g.closePath();
+            g.fill();
+            if (VIEW.zoom > 2.2) label(v.name, X(v.x), Z(v.z) - 11 * u, 11, '#e8d29a');
+          }
+        for (const c of PL.caves)
+          if (E.seen['p:cave-' + c.id]) {
+            const opened = E.seen['c:cave-' + c.id];
+            label('洞', X(c.x), Z(c.z) + 4 * u, 12, opened ? '#9a9280' : '#f0c870');
+            if (VIEW.zoom > 2.2) label(c.name, X(c.x), Z(c.z) - 10 * u, 11, '#d8c8a0');
+          }
+        for (const c of PL.chests)
+          if (E.seen['c:' + c.id] && c.cave === undefined) {
+            g.fillStyle = '#9a8460';
+            g.fillRect(X(c.x) - 3 * u, Z(c.z) - 2 * u, 6 * u, 4 * u);
+          }
+        // the fog: a soft cut-out of the cells not yet seen
+        const N = FOG_N, bits = fogBits(sim);
+        fogCv.width = fogCv.height = N;
+        const fg = fogCv.getContext('2d')!;
+        const img = fg.createImageData(N, N);
+        for (let k = 0; k < N * N; k++) {
+          img.data[k * 4] = 30;
+          img.data[k * 4 + 1] = 34;
+          img.data[k * 4 + 2] = 28;
+          img.data[k * 4 + 3] = bits[k] ? 0 : 228;
+        }
+        fg.putImageData(img, 0, 0);
+        g.imageSmoothingEnabled = true;
+        g.drawImage(fogCv, X(-WORLD_R), Z(-WORLD_R), 2 * WORLD_R * k, 2 * WORLD_R * k);
+      }
       // 江湖奇遇 (events.ts): a purple 奇 where it's happening (the treasure's circle drawn round it)
       const ev = sim.ev.cur;
       if (ev && ev.state !== 'won' && ev.state !== 'lost') {
@@ -329,8 +371,19 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       g.stroke();
       g.restore();
       g.restore();
-      // north
+      // north, and how much of the land you've seen
       label('北', S / 2, 26 * u, 18, '#ffd36a');
+      g.textAlign = 'left';
+      {
+        g.font = `bold ${15 * u}px serif`;
+        g.textAlign = 'left';
+        g.lineWidth = 3 * u;
+        g.strokeStyle = 'rgba(20,14,8,0.85)';
+        const t = `探索 ${Math.round(explored(sim) * 1000) / 10}% · N 图鉴`;
+        g.strokeText(t, 14 * u, 26 * u);
+        g.fillStyle = '#f0d48a';
+        g.fillText(t, 14 * u, 26 * u);
+      }
     };
     draw();
     const id = setInterval(draw, 250);
@@ -377,7 +430,7 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
   return (
     <div className="bigmap" onClick={() => !drag.current?.moved && onClose()}>
       <canvas ref={ref} onClick={(e) => drag.current?.moved && e.stopPropagation()} />
-      <div className="bigmap-hint">滚轮缩放 · 拖动平移 · M 或 Esc 关闭 · 金星是当前任务 · 灰点是已清空的寨子</div>
+      <div className="bigmap-hint">滚轮缩放 · 拖动平移 · M 或 Esc 关闭 · 金星是当前任务 · 灰点是已清空的寨子 · 雾里是还没去过的地方</div>
     </div>
   );
 }

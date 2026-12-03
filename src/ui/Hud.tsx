@@ -520,7 +520,7 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
       </div>
       {p.hp <= 0 && <div className="dead">你倒下了</div>}
       <div className="hud-tr">
-        <div className="help">WASD 移动 · 鼠标转视角 · 左键攻击 · Shift/右键 闪避 · 空格 跳 · 1-0 技能 · 按住 R 大招 · K 技能树 · M 地图 · C 衣装 · G 兵器谱 · P 同伴 · O 江湖（账号 好友 组队 排行）· Enter 聊天 · J 江湖志 · X 叫坐骑 · 滚轮 远近 · V 端详</div>
+        <div className="help">WASD 移动 · 鼠标转视角 · 左键攻击 · Shift/右键 闪避 · 空格 跳 · 1-0 技能 · 按住 R 大招 · K 技能树 · M 地图 · C 衣装 · G 兵器谱 · P 同伴 · O 江湖（账号 好友 组队 排行）· Enter 聊天 · J 江湖志 · N 图鉴 · X 叫坐骑 · 滚轮 远近 · V 端详</div>
         <QuestTracker sim={sim} />
         <EventTracker sim={sim} />
         <LunhuiLine sim={sim} />

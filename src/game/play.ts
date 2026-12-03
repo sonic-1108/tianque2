@@ -2,6 +2,7 @@
 // gifts for folk who wish for them (委托), catching a hen, picking herbs, riding the waystation horses, the notice
 // boards, the drum tower, sparring with the general's guards (演武), the morning court's counsel (朝议), and the
 // results of the little games (fishing, riddles, the exam, the cases, dice, pot throwing) the UI runs.
+import { chestNear, noteFish, openChest, placed } from './explore';
 import type { Sim } from './sim';
 import { BUYERS, CASES, DEBATES, EXAM_RANKS, FISH, HERB_N, ITEMS, POLICY, SHOPS, WANTS, type ItemKind, type Want } from './economy';
 import { DAY_S, weatherMix } from './clock';
@@ -268,7 +269,7 @@ export function makeHerbs(): Herb[] {
 }
 export { BOARDS, DRUM };
 
-export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore'; id: number; label: string };
+export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest'; id: number; label: string };
 /** what's within reach to do something with (when nobody is there to talk to and no door) */
 export function touchable(s: Sim): Touch | null {
   const p = s.player.pos;
@@ -291,6 +292,9 @@ export function touchable(s: Sim): Touch | null {
     if (a.kind === 'camel' && isMine(a)) offer({ kind: 'horse', id: a.id, label: `骑上${curBreed(s.progress)?.name ?? '骆驼'}` }, d, 2.8);
   }
   if (boatNear(s)) offer({ kind: 'boat', id: 0, label: '上船' }, 2, 9);
+  // 探索: a hidden chest
+  const ch = chestNear(s);
+  if (ch) offer({ kind: 'chest', id: placed().chests.indexOf(ch), label: '打开箱子' }, Math.hypot(ch.x - p[0], ch.z - p[2]), 2.4);
   s.herbs.forEach((h, i) => h.back <= s.worldT && offer({ kind: 'herb', id: i, label: '采血参' }, Math.hypot(h.x - p[0], h.z - p[2]), 1.8));
   BOARDS.forEach(([x, z], i) => offer({ kind: 'board', id: i, label: '看告示' }, Math.hypot(x - p[0], z - p[2]), 2.6));
   offer({ kind: 'drum', id: 0, label: '擂鼓' }, Math.hypot(DRUM[0] - p[0], DRUM[1] - p[2]), 3.2);
@@ -333,6 +337,9 @@ export function doTouch(s: Sim, t: Touch) {
     }
     case 'boat':
       board(s);
+      return;
+    case 'chest':
+      openChest(s, placed().chests[t.id]);
       return;
     case 'ashore':
       ashore(s);
@@ -388,6 +395,7 @@ export function landFish(s: Sim, id: string) {
   const B = bag(s.progress);
   B[id] = (B[id] ?? 0) + 1;
   fishMats(s, id);
+  noteFish(s, id);
   if (id === 'goldcarp') s.chron('你在雨夜里钓起了一尾金鲤。', '听说有人钓到了金鲤！河神要显灵了。');
   save(s.progress);
 }

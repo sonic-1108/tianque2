@@ -1,5 +1,8 @@
 // The little games and panels of 玩法 (game/play.ts): the notice board, the bag, fishing, lantern riddles, the
 // imperial exam, the cases at the drum, the morning court, dice and pot throwing. Space or F plays; Esc leaves.
+import { rep, REP_LANDS, REP_OFF, REP_TIERS, repNext, repTier } from '../game/rep';
+import { REGION_NAME } from '../game/outer';
+import { BOOK_NAME, BOOK_PAY, bookCount, bookList, ex, EXPLORE_PAY, explored, known, ZONE_NAME, type BookKind } from '../game/explore';
 import { breed, bondOf, chooseMount, curBreed, HOOVES, mt, SADDLES } from '../game/mounts';
 import { Online } from './Online';
 import { LunhuiPick } from './Lunhui';
@@ -103,6 +106,8 @@ export function Games({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       return <Board sim={sim} court={g.court} onClose={close} />;
     case 'bag':
       return <Bag sim={sim} onClose={close} />;
+    case 'codex':
+      return <Codex sim={sim} onClose={close} />;
     case 'forge':
       return <Atlas sim={sim} make onClose={close} />;
     case 'gear':
@@ -268,6 +273,30 @@ function Board({ sim, court, onClose }: { sim: Sim; court: boolean; onClose: () 
 }
 
 // ---------------------------------------------------------------- 包袱
+/** the bag's 声望 line: your standing with each of the four lands */
+function RepLine({ sim }: { sim: Sim }) {
+  const P = sim.progress;
+  if (!REP_LANDS.some((l) => rep(P, l) > 0)) return null;
+  return (
+    <div className="bag-rep">
+      {REP_LANDS.map((l) => {
+        const t = repTier(P, l), v = rep(P, l), nx = repNext(P, l);
+        const lo = REP_TIERS[t].at;
+        return (
+          <div key={l} className="bag-rep-row" title={`那里的买卖便宜 ${Math.round(REP_OFF[t] * 100)}%`}>
+            <span>{REGION_NAME[l]}</span>
+            <b>{REP_TIERS[t].name}</b>
+            <div className="codex-bar">
+              <i style={{ width: `${nx ? Math.round(((v - lo) / (nx - lo)) * 100) : 100}%` }} />
+            </div>
+            <em>{nx ? `${v}/${nx}` : v}</em>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** the bag's 坐骑 line: your mounts (换), their tack, how close each is to you, the boat */
 function MountLine({ sim }: { sim: Sim }) {
   const [, setN] = useState(0);
@@ -309,6 +338,53 @@ function MountLine({ sim }: { sim: Sim }) {
   );
 }
 
+// ---------------------------------------------------------------- 图鉴 (explore.ts)
+const BOOK_TABS: BookKind[] = ['p', 'b', 'f', 't', 'w'];
+function Codex({ sim, onClose }: { sim: Sim; onClose: () => void }) {
+  const [tab, setTab] = useState<BookKind>('p');
+  const P = sim.progress;
+  const share = explored(sim);
+  const next = EXPLORE_PAY.find(([at]) => !ex(P).rw['ex' + at]);
+  const list = bookList(tab);
+  const [n, all] = bookCount(P, tab);
+  const [half, full, title] = BOOK_PAY[tab];
+  const E = ex(P);
+  return (
+    <Frame title="图鉴" onClose={onClose}>
+      <div className="codex-share">
+        <div className="codex-bar">
+          <i style={{ width: `${Math.round(share * 100)}%` }} />
+        </div>
+        走过天下的 {Math.round(share * 1000) / 10}%{next ? ` · 到 ${next[0] * 100}% 得 ${next[1]} 文${next[2] ? `和名号「${next[2]}」` : ''}` : ' · 天下都走遍了'}
+      </div>
+      <nav className="codex-tabs">
+        {BOOK_TABS.map((k) => {
+          const [a, b] = bookCount(P, k);
+          return (
+            <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>
+              {BOOK_NAME[k]} {a}/{b}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="codex-pay">
+        {n}/{all} · 收齐一半 {half} 文{E.rw[tab + 'half'] ? '（已得）' : ''} · 收全 {full} 文和名号「{title}」{E.rw[tab + 'all'] ? '（已得）' : ''}
+      </div>
+      <div className="codex-grid">
+        {list.map((x) => {
+          const got = known(P, tab, x.id);
+          return (
+            <div key={tab + x.id} className={'codex-card' + (got ? ' got' : '')}>
+              <b>{got ? x.name : '？？？'}</b>
+              <span>{got ? (x.zone ? ZONE_NAME[x.zone] : '已收录') : x.hint || '还没见过'}</span>
+            </div>
+          );
+        })}
+      </div>
+    </Frame>
+  );
+}
+
 function Bag({ sim, onClose }: { sim: Sim; onClose: () => void }) {
   const [, setN] = useState(0);
   const P = sim.progress, B = bag(P);
@@ -323,8 +399,10 @@ function Bag({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         <button onClick={() => (sim.game = { kind: 'ward' })}>衣装 · 换装备换衣裳 (C)</button>
         <button onClick={() => (sim.game = { kind: 'atlas' })}>兵器图谱 · 素材 (G)</button>
         <button onClick={() => (sim.game = { kind: 'party' })}>同伴 (P)</button>
+        <button onClick={() => (sim.game = { kind: 'codex' })}>图鉴 (N)</button>
       </div>
       <MountLine sim={sim} />
+      <RepLine sim={sim} />
       {items.some(([id]) => MATS[id]) && (
         <div className="bag-mats">
           {items.filter(([id]) => MATS[id]).map(([id, n]) => (

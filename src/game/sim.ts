@@ -1,6 +1,7 @@
 // The whole game world, stepped once per frame: the player, the bandits in their dens, projectiles, zones on
 // the ground and the little effects the renderer draws. Pure logic: no React, no three.js.
 import { addRep } from './rep';
+import { stepExplore } from './explore';
 import { freezes, regionAt } from './outer';
 import { REGION_FOLK } from './regions';
 import { LAND_SHOE } from './shoes';
@@ -1302,6 +1303,7 @@ export class Sim {
         }
       }
       stepMounts(this, dt);
+      stepExplore(this, dt);
       stepSpar(this, dt);
       stepArena(this, dt);
       stepRivals(this, dt);
