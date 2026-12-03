@@ -15,7 +15,7 @@ import { CASES, EXAM, RIDDLES, WANTS, type Quiz } from '../game/economy';
 import {
   ITEMS, bag, caseDone, catchFish, debateDone, debateToday, diceRoll, done, examDone, fishNow, landFish, purse, riddleDone, titles, touhuDone, usable, use,
 } from '../game/play';
-import { RIVALS, SLOT_NAME, equipped, gearById, gearName, gearOf, owned, wear, type Slot } from '../game/jianghu';
+import { RIVALS, SLOTS, SLOT_NAME, equipped, gearById, gearName, gearOf, owned, wear, type Slot } from '../game/jianghu';
 import { MATS } from '../game/mats';
 import { GARMENTS, PERK_TEXT, SLOTS as WSLOTS, SNOW_CLOTHIER, buyGarment, clothingStock, snowClothingStock, garment, hidden, owns, ward, wear as dress, type Slot as WSlot } from '../game/wardrobe';
 import { save } from '../game/progress';
@@ -658,7 +658,7 @@ function Wardrobe({ sim, shop, onClose }: { sim: Sim; shop?: string; onClose: ()
           <GearLine sim={sim} />
           {mine.length === 0 && <div className="game-tip">还没有装备。带上铁料、兽皮、玄铁去张记铁铺找张大锤打造，打擂、挑战巨人也会得到。</div>}
           <div className="bag-list">
-            {(['weapon', 'armor', 'charm'] as Slot[]).flatMap((sl) =>
+            {SLOTS.flatMap((sl) =>
               mine.map((id) => gearById(id)!).filter((g) => g && g.slot === sl).map((g) => {
                 const on = E[g.slot] === g.id;
                 return (
@@ -744,7 +744,7 @@ function GearLine({ sim }: { sim: Sim }) {
   const bits = [g.dmg && `伤害 +${Math.round(g.dmg * 100)}%`, g.def && `受伤 -${Math.round(g.def * 100)}%`, g.hp && `气血 +${Math.round(g.hp * 100)}%`, g.spd && `跑速 +${Math.round(g.spd * 100)}%`, g.mp && `回气 +${Math.round(g.mp * 100)}%`, g.leech && `吸血 ${Math.round(g.leech * 100)}%`].filter(Boolean);
   return (
     <div className="bag-titles">
-      装备：{(['weapon', 'armor', 'charm'] as Slot[]).map((sl) => `${SLOT_NAME[sl]}「${name(sl)}」`).join(' ')}
+      装备：{SLOTS.map((sl) => `${SLOT_NAME[sl]}「${name(sl)}」`).join(' ')}
       {bits.length > 0 && <div className="bag-desc">{bits.join('，')}</div>}
       <div className="bag-desc">按 C 打开衣装，随时换装备、换衣裳；按 G 看兵器图谱</div>
     </div>

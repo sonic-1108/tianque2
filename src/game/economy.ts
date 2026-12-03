@@ -2,8 +2,9 @@
 // (委托: bring it, get paid), fish, lantern riddles, the imperial exam, the cases at the drum, and the court debates.
 // Pure data; sim.ts carries it out, ui/Games.tsx and ui/Dialog.tsx show it.
 import { EL, GRADE_NAME, MATS } from './mats';
+import { SHOES, shoeLine } from './shoes';
 
-export type ItemKind = 'food' | 'service' | 'keep' | 'tool' | 'fish' | 'catch' | 'mat' | 'game';
+export type ItemKind = 'food' | 'service' | 'keep' | 'tool' | 'fish' | 'catch' | 'mat' | 'game' | 'gear';
 export interface Item {
   id: string;
   name: string;
@@ -16,6 +17,7 @@ export const ITEMS: Record<string, Item> = {
   noodle: { id: 'noodle', name: '热汤面', price: 8, kind: 'food', desc: '一大碗，回六成气血' },
   peach: { id: 'peach', name: '鲜桃', price: 2, kind: 'keep', desc: '甜，回一点气血，也能送人' },
   tanghulu: { id: 'tanghulu', name: '糖葫芦', price: 3, kind: 'keep', desc: '吃了脚下生风（跑得快一阵），孩子们最爱' },
+  haste: { id: 'haste', name: '神行符', price: 30, kind: 'keep', desc: '贴在腿上，一分钟里跑得快四成（B 打开包袱用）' },
   tea: { id: 'tea', name: '清茶', price: 4, kind: 'food', desc: '回两成气血，顺便听一段书' },
   wine: { id: 'wine', name: '杏花酿', price: 12, kind: 'keep', desc: '喝了气血慢慢回，也是好礼' },
   mooncake: { id: 'mooncake', name: '月饼', price: 6, kind: 'food', desc: '中秋才有，回满气血' },
@@ -57,14 +59,16 @@ export const ITEMS: Record<string, Item> = {
 };
 
 /** who sells what (by the folk's name) */
+// 鞋履 (shoes.ts): the pairs a seller has, as wares (buying one gives the gear)
+for (const sh of SHOES) if (sh.seller) ITEMS[sh.id] = { id: sh.id, name: sh.name, price: sh.coins, kind: 'gear', desc: shoeLine(sh) };
 export const SHOPS: Record<string, string[]> = {
   '菜农 · 老刘': ['peach'],
   '面摊 · 胖大海': ['noodle'],
   '糖葫芦 · 小石头': ['tanghulu'],
-  '云游道人 · 卖药': ['plaster'],
+  '云游道人 · 卖药': ['plaster', 'haste'],
   '卖刀的 · 屠铁塔': ['whet'],
   '灯笼匠 · 胡老爹': ['lantern'],
-  '雪岭 · 老参客': ['ginger', 'plaster'],
+  '雪岭 · 老参客': ['ginger', 'plaster', 'b4'],
   '鸟贩 · 八哥张': ['thrush'],
   '书摊 · 老夫子': ['book'],
   '胭脂铺 · 柳嫂': ['rouge'],
@@ -75,10 +79,17 @@ export const SHOPS: Record<string, string[]> = {
   '跑堂 · 小六子': ['noodle', 'wine'],
   '猎户 · 韩老三': ['bow'],
   '豆腐坊 · 孙二娘': ['tofu'],
-  '货郎 · 钱小二': ['plaster', 'lantern', 'jar'],
+  '货郎 · 钱小二': ['plaster', 'lantern', 'jar', 'b1', 'haste'],
   '药铺 · 白掌柜': ['plaster'],
   '酒楼 · 何掌柜': ['feast', 'wine'],
-  '绣娘 · 阿秀': ['silk', 'rouge'],
+  '绣娘 · 阿秀': ['silk', 'rouge', 'b2'],
+  // 四方: each land's own shoes in its town (the 神行符 at the inns and the herb women too)
+  '马贩 · 乌恩': ['b5'],
+  '胡商 · 康萨保': ['b6', 'haste'],
+  '渔老大 · 陈三伯': ['b7'],
+  '银匠': ['b8'],
+  '草医 · 吴婆': ['haste'],
+  '奶茶阿婆': ['haste'],
 };
 /** who buys your catch, and of what kinds */
 export const BUYERS: Record<string, ItemKind[]> = {

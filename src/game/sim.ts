@@ -2,6 +2,7 @@
 // the ground and the little effects the renderer draws. Pure logic: no React, no three.js.
 import { freezes } from './outer';
 import { REGION_FOLK } from './regions';
+import { LAND_SHOE } from './shoes';
 import { makeSnow, snowSpeed, stepSnow, type SnowState } from './snow';
 import { gateAt, stepGates } from './gates';
 import { ROAD_N, roadPoint } from './layout';
@@ -17,7 +18,7 @@ import type { Fighter, Fx, InputState, Projectile, SectId, Status, Team, Zone } 
 import { DENS, DEN_R, FOE_KINDS, TQ_DEN, bossNameOf, menNameOf } from './foes';
 import { ICE, MAX_SLOPE, VILLAGE_R, VILLAGE_SPAWN, WATER_Y, buildingFloor, clampWorld, groundHeight, pushOutOfBuildings, pushOutOfTrees } from './world';
 import { wpnDodge, wpnHit, wpnKill, wpnPre, wpnStep, wpnSwing, wpnSwingK } from './forge';
-import { JH_TOUCH, allyDown, allyPower, compPerk, wear, startEscort, endEscort, allyThink, allyUp, doJhTouch, dropFrom, fullHp, gearOf, jhTouch, levelFor, makeArenaPool, makeJianghu, newJH, rivalBeaten, stepArena, stepRivals, stepSeasons, warm, addVillagePts, type JH } from './jianghu';
+import { JH_TOUCH, giveGear, allyDown, allyPower, compPerk, wear, startEscort, endEscort, allyThink, allyUp, doJhTouch, dropFrom, fullHp, gearOf, jhTouch, levelFor, makeArenaPool, makeJianghu, newJH, rivalBeaten, stepArena, stepRivals, stepSeasons, warm, addVillagePts, type JH } from './jianghu';
 
 /** what a body stands on: the ground, or the lake's surface (wading / swimming) */
 /** what a body stands on: the ground (or the river's bed), or, given its feet's height, a roof, a terrace or a step it's on */
@@ -209,7 +210,7 @@ export class Sim {
   private goreAt = -9;
   /** 玩法 (play.ts): short boosts (seconds left), the little game on screen, the court's counsel standing, the sparring
    *  bouts, the horse you're on, the herbs in the wild, what's in reach to touch, words floating over things */
-  buffs = { speed: 0, dmg: 0, regen: 0 };
+  buffs = { speed: 0, dmg: 0, regen: 0, haste: 0 };
   /** whom you last struck and who last struck you (and when): companions go for them first */
   pTgt = -1;
   pTgtT = -99;
@@ -896,6 +897,9 @@ export class Sim {
         this.chron(`你击败了${def.name}。`, `听说${def.name}栽在一个年轻人手里了，是你吧？`);
         shiftDread(this, -15);
         if (DENS[(def as any).den]?.ring !== undefined) addVillagePts(this, 4);
+        // 四方: each land's lord leaves his boots the first time he falls
+        const land = DENS[(def as any).den]?.land;
+        if (land) giveGear(this, LAND_SHOE[land], `${def.name.split(' · ')[1] ?? def.name}留下了一双靴子`);
       }
       if ((def as any).rival !== undefined) rivalBeaten(this, def);
       onEndKill(this, def);
@@ -1265,10 +1269,13 @@ export class Sim {
     // 玩法: boosts run out, the horse carries you, the bouts go on, what's in reach
     {
       const pl = this.player, B = this.buffs;
-      for (const k of ['speed', 'dmg', 'regen'] as const) if (B[k] > 0) B[k] = Math.max(0, B[k] - dt);
+      for (const k of ['speed', 'dmg', 'regen', 'haste'] as const) if (B[k] > 0) B[k] = Math.max(0, B[k] - dt);
       if (B.regen > 0 && pl.hp > 0) pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.012 * dt);
-      const ride = this.riding >= 0 ? 2.3 * (policyNow(this)?.ride ?? 1) : 1;
-      (pl as any).spdMul = (B.speed > 0 ? 1.25 : 1) * ride * (1 + gearOf(this.progress).spd) * (1 + xwOf(this.progress).spd) * (lhMods(this)?.spd ?? 1) * kitSpeed(pl) * (this.riding >= 0 ? 1 : snowSpeed(this, pl));
+      const G = gearOf(this.progress);
+      const ride = this.riding >= 0 ? 2.3 * (policyNow(this)?.ride ?? 1) * (1 + G.ride) : 1;
+      // (a 糖葫芦 and a 神行符 don't add up: the stronger one counts; sure-footed boots on 雪岭 never slow)
+      const boost = Math.max(B.speed > 0 ? 1.25 : 1, B.haste > 0 ? 1.4 : 1);
+      (pl as any).spdMul = boost * ride * (1 + G.spd) * (1 + xwOf(this.progress).spd) * (lhMods(this)?.spd ?? 1) * kitSpeed(pl) * (this.riding >= 0 ? 1 : G.snow ? Math.max(1, snowSpeed(this, pl)) : snowSpeed(this, pl));
       if (this.riding >= 0) {
         const a = this.animals[this.riding];
         const sp = Math.hypot(pl.vel[0], pl.vel[2]);
@@ -1851,7 +1858,7 @@ export class Sim {
     if (sk?.move) sk.move(this, f, wish, dt);
     else if (canWalk) {
       // companions keep up with you (they used to trot at a bandit's pace and arrive when the fight was over)
-      let spd = (f.team === 'player' ? RUN : (f as any).comp ? RUN * ((f as any).dash ?? 1) : NPC_RUN) * (f.st.slow > 0 ? 0.5 : 1) * (f.st.daze > 0 ? 0.5 : 1) * (f.st.rage > 0 ? RAGE.move : 1) * (f.st.weak > 0 ? 0.8 : 1) * ((f as any).spdMul ?? 1) * (gh < WATER_Y - 0.5 && !iced && !(f as any).waterborne && !(f.id === PLAYER && gearOf(this.progress).swim) ? (swim ? 0.62 : 0.55) : 1); // wading slows you, swimming a little less (水寇 and the 蛟珠's wearer go as fast in water)
+      let spd = (f.team === 'player' ? RUN : (f as any).comp ? RUN * ((f as any).dash ?? 1) : NPC_RUN) * (f.st.slow > 0 ? 0.5 : 1) * (f.st.daze > 0 ? 0.5 : 1) * (f.st.rage > 0 ? RAGE.move : 1) * (f.st.weak > 0 ? 0.8 : 1) * ((f as any).spdMul ?? 1) * (gh < WATER_Y - 0.5 && !iced && !(f as any).waterborne && !(f.id === PLAYER && (gearOf(this.progress).swim || (!swim && gearOf(this.progress).wade))) ? (swim ? 0.62 : 0.55) : 1); // wading slows you, swimming a little less (水寇 and the 蛟珠's wearer go as fast in water)
       if (!f.aggro && f.team === 'sect' && Math.hypot(f.pos[0] - (f.home?.[0] ?? 0), f.pos[2] - (f.home?.[1] ?? 0)) < 6) spd *= 0.6; // strolling about at home
       const k = swim ? 2.6 : f.grounded ? 14 : 4;
       const tx = wish[0] * spd;

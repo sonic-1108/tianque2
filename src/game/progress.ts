@@ -43,7 +43,7 @@ export interface Progress {
   titles?: string[];
   /** gear forged (ids in jianghu.ts GEAR) and what's worn on each slot */
   gear?: string[];
-  equip?: Partial<Record<'weapon' | 'armor' | 'charm', string>>;
+  equip?: Partial<Record<'weapon' | 'armor' | 'charm' | 'boots', string>>;
   /** companions who joined you (by rival id) */
   comps?: Record<string, import('./jianghu').Comp>;
   /** how the companions with you fight: 抢攻 (go for any foe near you, the moment they see one) or 护卫 (only those

@@ -197,7 +197,7 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
         </header>
         <nav className="atlas-tabs" aria-label="铁铺分类">
           {([
-            ['atlas', '兵器 · 重铸'], ['mats', '材料与来源'], ['armor', '护甲佩饰'], ['old', '旧兵与奖赏'],
+            ['atlas', '兵器 · 重铸'], ['mats', '材料与来源'], ['armor', '护甲 · 佩饰 · 鞋履'], ['old', '旧兵与奖赏'],
           ] as [Tab, string][]).map(([key, name]) => (
             <button type="button" key={key} aria-pressed={tab === key} onClick={() => { setTab(key); setNotice(''); }}>{name}</button>
           ))}
@@ -382,20 +382,21 @@ function GearList({ sim, make, which, onlyReady, onChange, onForge }: {
 }) {
   const P = sim.progress, equippedGear = equipped(P), mine = owned(P), B = bag(P);
   const list = GEAR.filter((g) => (which === 'armor' ? g.slot !== 'weapon' : g.slot === 'weapon'))
-    .filter((g) => make || mine.includes(g.id) || g.prize)
-    .filter((g) => !make || !onlyReady || (!g.prize && !mine.includes(g.id) && !forgeBlock(sim, g)));
+    .filter((g) => make || mine.includes(g.id) || g.prize || g.seller)
+    .filter((g) => !make || !onlyReady || (!g.prize && !g.seller && !mine.includes(g.id) && !forgeBlock(sim, g)));
   if (!list.length) return <p className="atlas-empty">暂无符合条件的装备。</p>;
   return (
     <div className="atlas-gear">
       {list.map((g) => {
         const has = mine.includes(g.id), on = equippedGear[g.slot as Slot] === g.id;
-        const why = !has && !g.prize ? (make ? forgeBlock(sim, g) : '到张记铁铺打造') : null;
+        const why = !has && !g.prize && !g.seller ? (make ? forgeBlock(sim, g) : '到张记铁铺打造') : null;
         return (
           <article key={g.id} className="atlas-gear-card">
             <div className="atlas-gear-heading"><strong>{g.name}</strong><span>{on ? '已装备' : has ? '已拥有' : SLOT_NAME[g.slot]}</span></div>
             <p>{g.desc}</p>
-            {g.prize && !has && <p className="atlas-prize">获取方式 · {g.prize === 'arena' ? '擂台魁首' : g.prize === 'tower' ? '试炼塔' : '巨人挑战 · 噩梦'}</p>}
-            {!has && !g.prize && (
+            {g.prize && !has && <p className="atlas-prize">获取方式 · {g.prize === 'arena' ? '擂台魁首' : g.prize === 'tower' ? '试炼塔' : g.prize === 'land' ? '四方首领（头一回打倒就给）' : g.prize === 'quest' ? '第六章 · 四方的最后一步' : '巨人挑战 · 噩梦'}</p>}
+            {g.seller && !has && <p className="atlas-prize">获取方式 · {g.seller}有卖（{g.coins} 文）</p>}
+            {!has && !g.prize && !g.seller && (
               <div className="atlas-costs">
                 {g.lvl > 1 && <span className={P.level < g.lvl ? 'short' : ''}>需 {g.lvl} 级</span>}
                 {g.coins > 0 && <span className={purse(P) < g.coins ? 'short' : ''}>铜钱 {purse(P)} / {g.coins}</span>}
@@ -405,7 +406,7 @@ function GearList({ sim, make, which, onlyReady, onChange, onForge }: {
               </div>
             )}
             {has && <button type="button" className="ad-forge" onClick={() => (wear(sim, g.id), onChange())}>{on ? '卸下' : g.slot === 'weapon' ? '装备兵器' : '穿戴装备'}</button>}
-            {!has && !g.prize && <><button type="button" className="ad-forge" disabled={!!why} onClick={() => { if (forge(sim, g)) onForge(`${g.name} · 打造完成`); }}>打造</button>{why && <p className="atlas-block">{why}</p>}</>}
+            {!has && !g.prize && !g.seller && <><button type="button" className="ad-forge" disabled={!!why} onClick={() => { if (forge(sim, g)) onForge(`${g.name} · 打造完成`); }}>打造</button>{why && <p className="atlas-block">{why}</p>}</>}
           </article>
         );
       })}

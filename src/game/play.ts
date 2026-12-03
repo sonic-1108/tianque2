@@ -12,7 +12,7 @@ import { xwOf } from './xiuwei';
 import { BOARDS, DRUM, ctWorld, CT_POS } from './court';
 import { FOE_KINDS } from './foes';
 import { POLICY_DREAD, shiftDread, warPrice } from './conflict';
-import { fullHp } from './jianghu';
+import { fullHp, giveGear, owned } from './jianghu';
 import { GLOW_LOTUS, LOTUS, glowLotusNow, lotusNear, pickGlowLotus, pickLotus } from './snow';
 import { GATES, GATE_R, gateAt, lit } from './gates';
 import { fishMats } from './forge';
@@ -106,7 +106,7 @@ export const priceOf = (s: Sim, id: string) => {
 /** buys one: food is eaten on the spot, a service done, the rest goes in the bag (a tool only once) */
 export function buy(s: Sim, id: string): boolean {
   const P = s.progress, it = ITEMS[id], cost = priceOf(s, id);
-  if (it.kind === 'tool' && (bag(P)[id] ?? 0) > 0) {
+  if ((it.kind === 'tool' && (bag(P)[id] ?? 0) > 0) || (it.kind === 'gear' && owned(P).includes(id))) {
     s.toast(`你已经有${it.name}了`);
     return false;
   }
@@ -116,7 +116,8 @@ export function buy(s: Sim, id: string): boolean {
     return false;
   }
   P.coins = purse(P) - cost;
-  if (it.kind === 'service') {
+  if (it.kind === 'gear') giveGear(s, id, '买了一双鞋');
+  else if (it.kind === 'service') {
     s.buffs.dmg = 180;
     s.toast('屠铁塔把你的兵器磨得雪亮：三分钟内伤害提高一成半');
   } else {
@@ -159,6 +160,10 @@ export function use(s: Sim, id: string): boolean {
       s.buffs.speed = 90;
       s.toast('又酸又甜！脚下生风，跑得快了一阵。');
       break;
+    case 'haste':
+      s.buffs.haste = 60;
+      s.toast('神行符往腿上一贴，两腿生风：一分钟里跑得快四成。');
+      break;
     case 'wine':
       s.buffs.regen = 60;
       s.toast('一口杏花酿下肚，气血慢慢回上来了。');
@@ -191,7 +196,7 @@ export function use(s: Sim, id: string): boolean {
   save(P);
   return true;
 }
-export const usable = (id: string) => ['peach', 'tanghulu', 'wine', 'plaster', 'book', 'glowlotus'].includes(id) || ITEMS[id]?.kind === 'food';
+export const usable = (id: string) => ['peach', 'tanghulu', 'haste', 'wine', 'plaster', 'book', 'glowlotus'].includes(id) || ITEMS[id]?.kind === 'food';
 /** sells everything of these kinds in the bag to a buyer (at half price) */
 export function sell(s: Sim, kinds: ItemKind[]): number {
   const P = s.progress, B = bag(P);

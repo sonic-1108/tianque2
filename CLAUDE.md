@@ -471,3 +471,11 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   and the big map (wheel zoom, drag pan). Tests: scratch ow/flow6.mts (node: folk, dens, gates, each land's foes fight,
   chapter six end to end), ow/towns.cjs (built game at each town: errors, calls, triangles), tools/tmp roadcheck
   (slopes and water along every outer road).
+- 鞋履 (owner: items, shoes that speed you up; `src/game/shoes.ts`, a leaf): a fourth gear slot `boots` (jianghu.ts
+  `SLOTS`; 疾风靴 c1 moved there, old saves that wore it as a charm are moved in `equipped`). 草鞋 / 千层底布鞋 from the
+  village's 钱小二 / 阿秀, 鹿皮快靴 forged, 踏雪靴 at 雪岭 (no sliding or slowing on snow), each of the four lands' own pair
+  in its town (马靴 rides faster `ride`, 驼绒沙靴, 涉水芒鞋 wades unslowed `wade`, 苗银铃鞋), the four lords' boots
+  (`LAND_SHOE`, given the first time each falls, sim kill), 神行太保靴 from 石伯 for 四方归来. Shop shoes are wares of
+  kind `gear` (economy.ts; play.ts buy gives them, `giveGear`); the atlas shows who sells each. Gear running speed is
+  capped at `SPD_CAP` 0.45. 神行符 `haste` (bag item): 60 s x1.4 (the stronger of it and 糖葫芦 counts). Test: scratch
+  ow/shoes.mts (sellers, old save, speed, wading, a lord's boots) and ow/shoeui.cjs (bag and atlas lists).

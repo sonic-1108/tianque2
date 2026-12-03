@@ -22,6 +22,7 @@ import { raidDueTonight, warnRaid } from './conflict';
 import { SKILLS } from './skills';
 import { dropsOf, fwStats, giveMats } from './forge';
 import { EL, STAGES, fwName, parseFw, recipe } from './mats';
+import { SHOES, shoeLine } from './shoes';
 import { heroOf } from './heroes';
 import { bodyR, underTele } from './giants';
 
@@ -54,8 +55,9 @@ export interface Escort extends EscortSpec {
 export const newJH = (): JH => ({ vpts: 0, vlvl: 0, arena: null, arenaPool: [], glades: [], escort: null, escortId: -1 });
 
 // ================================================================ gear: forged at 张记铁铺, worn on three slots
-export type Slot = 'weapon' | 'armor' | 'charm';
-export const SLOT_NAME: Record<Slot, string> = { weapon: '兵器', armor: '护甲', charm: '佩饰' };
+export type Slot = 'weapon' | 'armor' | 'charm' | 'boots';
+export const SLOT_NAME: Record<Slot, string> = { weapon: '兵器', armor: '护甲', charm: '佩饰', boots: '鞋履' };
+export const SLOTS: Slot[] = ['weapon', 'armor', 'charm', 'boots'];
 export const MAT_NAME: Record<string, string> = { iron: '铁料', hide: '兽皮', xuan: '玄铁' };
 export interface Gear {
   id: string;
@@ -74,6 +76,12 @@ export interface Gear {
   leech?: number;
   /** moves through water as on land */
   swim?: boolean;
+  /** 鞋履 (shoes.ts): riding faster, wading unslowed, sure on snow */
+  ride?: number;
+  wade?: boolean;
+  snow?: boolean;
+  /** bought from this folk, not forged */
+  seller?: string;
   /** only won (the ring's prize), never forged */
   prize?: string;
 }
@@ -86,7 +94,8 @@ export const GEAR: Gear[] = [
   { id: 'a2', slot: 'armor', name: '铁片甲', desc: '受伤 -12%，气血 +10%', coins: 110, mats: { iron: 5, hide: 3 }, lvl: 8, def: 0.12, hp: 0.1 },
   { id: 'a3', slot: 'armor', name: '玄铁锁子甲', desc: '受伤 -18%，气血 +15%', coins: 280, mats: { iron: 6, hide: 2, xuan: 3 }, lvl: 16, def: 0.18, hp: 0.15 },
   { id: 'a4', slot: 'armor', name: '金丝软甲', desc: '受伤 -24%，气血 +20%（擂台魁首的彩头）', coins: 0, mats: {}, lvl: 1, def: 0.24, hp: 0.2, prize: 'arena' },
-  { id: 'c1', slot: 'charm', name: '疾风靴', desc: '跑得快一成', coins: 80, mats: { hide: 4 }, lvl: 4, spd: 0.1 },
+  // (疾风靴 is shoes now: the 鞋履 slot; old saves that wore it as a charm have it moved, see equipped)
+  { id: 'c1', slot: 'boots', name: '疾风靴', desc: '跑速 +10%', coins: 80, mats: { hide: 4 }, lvl: 4, spd: 0.1 },
   { id: 'c2', slot: 'charm', name: '回气玉佩', desc: '内力回得快一半', coins: 150, mats: { iron: 2, xuan: 1 }, lvl: 10, mp: 0.5 },
   { id: 'c3', slot: 'charm', name: '饮血护腕', desc: '伤敌时回一成的血', coins: 220, mats: { hide: 4, xuan: 2 }, lvl: 18, leech: 0.1 },
   // after 伪帝: won from the giants at 噩梦 (巨人挑战) and from the trial tower, never forged
@@ -99,7 +108,11 @@ export const GEAR: Gear[] = [
   { id: 'w8', slot: 'weapon', name: '断剑魂 · 残锋', desc: '伤害 +38%，跑得快半成（剑冢守灵）', coins: 0, mats: {}, lvl: 1, dmg: 0.38, spd: 0.05, prize: 'giant' },
   { id: 'c7', slot: 'charm', name: '蛟珠', desc: '在水里走得和岸上一样快，气血 +10%（覆舟河蛟）', coins: 0, mats: {}, lvl: 1, hp: 0.1, swim: true, prize: 'giant' },
   { id: 'c6', slot: 'charm', name: '塔顶铃', desc: '气血 +15%，内力回得快一半（试炼塔二十层）', coins: 0, mats: {}, lvl: 1, hp: 0.15, mp: 0.5, prize: 'tower' },
+  // 鞋履 (shoes.ts)
+  ...SHOES.map((sh): Gear => ({ id: sh.id, slot: 'boots', name: sh.name, desc: `${shoeLine(sh)}。${sh.desc}`, coins: sh.coins, mats: sh.mats ?? {}, lvl: sh.lvl, spd: sh.spd, def: sh.def, hp: sh.hp, leech: sh.leech, swim: sh.swim, ride: sh.ride, wade: sh.wade, snow: sh.snow, seller: sh.seller, prize: sh.prize })),
 ];
+/** gear's running speed stops adding up here (everything worn together) */
+export const SPD_CAP = 0.45;
 /** a forged weapon (forge.ts / mats.ts, ids fw:element:stage) as a piece of gear */
 const fwCache = new Map<string, Gear>();
 function forgedGear(id: string): Gear | undefined {
@@ -122,21 +135,33 @@ export function gearName(P: Progress, id: string | undefined) {
   return gearById(id)?.name ?? '无';
 }
 export const owned = (P: Progress) => (P.gear ??= []);
-export const equipped = (P: Progress) => (P.equip ??= {});
+export const equipped = (P: Progress) => {
+  const E = (P.equip ??= {});
+  // 疾风靴 used to be worn as a charm
+  if (E.charm === 'c1') {
+    E.boots ??= 'c1';
+    delete E.charm;
+  }
+  return E;
+};
 /** everything you wear, added up */
 export function gearOf(P: Progress) {
-  const out = { dmg: 0, def: 0, hp: 0, spd: 0, mp: 0, leech: 0, swim: false };
-  for (const id of Object.values(P.equip ?? {})) {
+  const out = { dmg: 0, def: 0, hp: 0, spd: 0, mp: 0, leech: 0, swim: false, ride: 0, wade: false, snow: false };
+  for (const id of Object.values(equipped(P))) {
     const g = id ? gearById(id) : undefined;
     if (!g) continue;
     out.dmg += g.dmg ?? 0;
     if (g.swim) out.swim = true;
+    if (g.wade) out.wade = true;
+    if (g.snow) out.snow = true;
+    out.ride += g.ride ?? 0;
     out.def += g.def ?? 0;
     out.hp += g.hp ?? 0;
     out.spd += g.spd ?? 0;
     out.mp += g.mp ?? 0;
     out.leech += g.leech ?? 0;
   }
+  out.spd = Math.min(SPD_CAP, out.spd);
   return out;
 }
 export const fullHp = (P: Progress) => Math.round(playerMaxHp(P.level) * (1 + gearOf(P).hp + xwOf(P).hp + 0.03 * Math.min(5, (P.done?.glowMax as number) ?? 0)));
@@ -144,6 +169,7 @@ export const fullHp = (P: Progress) => Math.round(playerMaxHp(P.level) * (1 + ge
 export function forgeBlock(s: Sim, g: Gear): string | null {
   const P = s.progress, B = bag(P);
   if (g.prize) return done(P)['prize:' + g.id] ? null : '只能在擂台上赢';
+  if (g.seller) return owned(P).includes(g.id) ? '已经有了' : `到${g.seller}那里买`;
   if (owned(P).includes(g.id)) return '已经有了';
   if (P.level < g.lvl) return `${g.lvl} 级才压得住`;
   if (purse(P) < g.coins) return '铜钱不够';
@@ -160,6 +186,17 @@ export function forge(s: Sim, g: Gear): boolean {
   s.chron(`张大锤为你打了一件${g.name}。`);
   const cur = gearById(equipped(P)[g.slot] ?? '');
   if (!cur || score(g) > score(cur)) wear(s, g.id);
+  save(P);
+  return true;
+}
+/** a piece of gear given (won, bought, a gift): kept, and worn if it beats what's on that slot */
+export function giveGear(s: Sim, id: string, how: string) {
+  const P = s.progress, g = gearById(id);
+  if (!g || owned(P).includes(id)) return false;
+  owned(P).push(id);
+  const cur = gearById(equipped(P)[g.slot] ?? '');
+  if (!cur || score(g) > score(cur)) wear(s, id);
+  s.toast(`${how}：${g.name}（${g.desc}）${equipped(P)[g.slot] === id ? '，已经穿上' : '，在包袱里（B）'}`);
   save(P);
   return true;
 }
