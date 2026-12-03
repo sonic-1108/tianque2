@@ -379,7 +379,7 @@ function makeWonders(): Wonder[] {
     { id: 'glowsea', name: '荧光海', x: beach[0], z: beach[1], r: 90, zone: 'east', look: 'glowsea', when: (c) => c.season === 1 && c.night, hint: '夏天的夜里 · 望潮镇南边的沙滩', text: '浪打上来，是蓝的。每一道浪花都亮着蓝光，脚踩进水里，脚印也会发光。渔家说这是海里的龙女在点灯。' },
     { id: 'sunrise', name: '观潮日出', x: SPOTS.tower?.x ?? E.x + 200, z: SPOTS.tower?.z ?? E.z - 380, r: 40, zone: 'east', look: 'sunrise', when: (c, w) => c.hour > 5 && c.hour < 7.2 && clearish(w), hint: '天刚亮的时候 · 望海楼', text: '太阳从海里跳出来，先是一线红，然后半个，然后整个。海面上铺了一条金路，一直铺到你脚下。' },
     { id: 'glory', name: '雪岭佛光', x: SUMMIT[0], z: SUMMIT[1], r: 26, zone: 'mid', look: 'glory', when: (c) => c.hour > 6 && c.hour < 9.5, hint: '清早 · 雪岭之巅', text: '云海在脚下翻滚，太阳从背后照过来，云上出现了一圈七彩的光环，光环中间站着一个人影：是你自己。' },
-    { id: 'lanterns', name: '元宵灯海', x: 0, z: 0, r: 80, zone: 'mid', look: 'lanterns', when: (c) => c.festival?.name === '元宵' && c.night, hint: '元宵节的夜里 · 青石村', text: '满村的灯笼都点起来了，河里也漂着灯。石伯说，你小时候也在这儿看过灯，骑在他脖子上。' },
+    { id: 'lanterns', name: '元宵灯海', x: 0, z: 0, r: 80, zone: 'mid', look: 'lanterns', when: (c) => !!c.festival?.name.startsWith('元宵') && c.night, hint: '元宵节的夜里 · 青石村', text: '满村的灯笼都点起来了，河里也漂着灯。石伯说，你小时候也在这儿看过灯，骑在他脖子上。' },
   ];
 }
 export const wonderNow = (s: Sim, w: Wonder) => w.when(s.clock, s.weather);

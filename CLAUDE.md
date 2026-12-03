@@ -490,3 +490,15 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
 - 声望 (`src/game/rep.ts`): `P.rep` per land, tiers 陌生 / 友善 60 / 敬重 180 / 崇敬 400 (the land's title) / 传奇 800,
   each tier 5% off that land's prices (`repOffHere` in play.ts priceOf). From the land's dens (2, elite 6, lord 60) and
   第六章 hand-ins (25). rep.ts must not import play.ts (economy → mounts → rep → play → economy loop at load).
+- 探索和图鉴 (owner: things to find on the 4 km land; `src/game/explore.ts`, drawn by `render/Explore.tsx`): fog over the
+  big map, 80 x 80 cells of 50 m, bits in `P.ex.fog` (packed every 8 s), lifted 110 m round you, 480 m from a 望景;
+  `explored` is the share of land cells seen (pays at 25 / 50 / 75 / 100%, titles 行脚四方 / 天下行走). Old hands (Lv 30
+  or into 第六章) start with the old map seen. `placed()` works out once from the ground (about 0.2 s): ~39 chests off
+  the roads (`reachable`: a gentle walk down to a road), 11 望景 on reachable tops (cairn and pennants), 9 秘洞 at the
+  foot of steep rises (rock arch, a chest inside), 63 `sites` for the book (towns, places, SPOTS, lakes, isles, views,
+  caves), 10 `wonders` by season / hour / weather (look drawn by WonderFx points or the aurora / glory). The 图鉴 (N,
+  or from the bag): 地方 走兽 鱼 宝物 奇景 (`BOOK_PAY` at half and all, titles), keys `P.ex.seen` (`p: b: f: t: w: c:`).
+  Chests open with F (coins, the zone's materials, one 宝物 each, `CURIOS`). Big map: 望 and 洞 once found, opened
+  chests, then the fog (the 奇遇 mark, quest and you stay on top). `__T2_EX` for tests. Test: scratch ex/place.mts,
+  ex/explore.mts, ex/wonders.mts (node), ex/exui.cjs (built game). Folk in the four lands greet you by 声望
+  (`repGreeting` in ui/Dialog.tsx); the bag shows the four lands' standing.

@@ -288,10 +288,10 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         const fg = fogCv.getContext('2d')!;
         const img = fg.createImageData(N, N);
         for (let k = 0; k < N * N; k++) {
-          img.data[k * 4] = 30;
-          img.data[k * 4 + 1] = 34;
-          img.data[k * 4 + 2] = 28;
-          img.data[k * 4 + 3] = bits[k] ? 0 : 228;
+          img.data[k * 4] = 38;
+          img.data[k * 4 + 1] = 40;
+          img.data[k * 4 + 2] = 34;
+          img.data[k * 4 + 3] = bits[k] ? 0 : 246;
         }
         fg.putImageData(img, 0, 0);
         g.imageSmoothingEnabled = true;
