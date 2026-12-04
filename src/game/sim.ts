@@ -4,6 +4,7 @@ import { addRep } from './rep';
 import { stepExplore } from './explore';
 import { makeLandPlay, stepLandPlay } from './landplay';
 import { makeDungeons, stepDungeon } from './dungeon';
+import { bmBeaten, bmDealt, bmTaken, bmThink, bmTick, bmWon } from './bossmind';
 import { freezes, regionAt } from './outer';
 import { REGION_FOLK } from './regions';
 import { LAND_SHOE } from './shoes';
@@ -735,6 +736,7 @@ export class Sim {
       if (pf && att.team === 'sect' && !(att as any).spar) dmg *= pf;
       if (pf && def.team === 'sect' && !(def as any).spar) dmg /= pf;
       if ((att as any).spar) dmg *= 0.55; // sparring: they pull their blows
+      if ((att as any).boss) dmg *= bmDealt(this, att); // what it has learned of you, and 红血
       // each companion's own way (jianghu.ts COMP_PERK): 莫寒's first blow from the shadows, 韩烈 shielding you, ...
       const cp = compPerk(this, att, def, o);
       dmg *= cp.k;
@@ -758,6 +760,13 @@ export class Sim {
     if (!o.noScale || o.stagger === false) {
       dmg = kitGuard(this, att, def, dmg);
       if (dmg <= 0) return 0;
+    }
+    // a boss's own guards and what it learns from the blow (bossmind.ts)
+    if ((def as any).boss && (att.team === 'player' || att.team === 'ally')) {
+      const r = bmTaken(this, att, def, dmg, o);
+      if (r.dmg <= 0) return 0;
+      dmg = r.dmg;
+      o = r.o;
     }
     if ((def as any).giant) dmg = giantTakes(def, dmg);
     dmg = Math.max(1, Math.round(dmg));
@@ -878,6 +887,7 @@ export class Sim {
     this.setAct(def, 'dead', 0, 'dead');
     if (def.id === PLAYER) {
       def.respawn = 4;
+      if ((att as any).boss) bmWon(this, att);
       const inTower = !!this.end.tower;
       onPlayerDown(this);
       if (this.lh.run) endLunhui(this, 'down');
@@ -899,6 +909,7 @@ export class Sim {
       return;
     }
     def.respawn = (def as any).boss ? 60 : 25;
+    if ((def as any).boss && (att.id === PLAYER || att.team === 'ally')) bmBeaten(this, def);
     if ((def as any).spar || (def as any).pooled || (def as any).arena) def.respawn = undefined;
     def.aggro = false;
     if (att.id === PLAYER || att.team === 'ally') {
@@ -1326,7 +1337,7 @@ export class Sim {
         const xu = takeXwUps();
         if (xu > 0) {
           const P = this.progress, p = this.player;
-          this.toast(`修为 +${xu} · ${realmName(xw(P).pts)} · 按 K 运功`);
+          this.toast(`修为 +${xu} · ${realmName(xw(P).pts)} · 技能点也 +${xu}，按 K 运功、加点`);
           this.emit({ k: 'level', x: p.pos[0], y: p.pos[1], z: p.pos[2], id: PLAYER });
           if (xw(P).pts % 10 === 0) this.chron(`你的修为到了「${realmName(xw(P).pts)}」。`);
         }
@@ -1728,6 +1739,8 @@ export class Sim {
     if ((f as any).remote) return controlRemote(this, f);
     if ((f as any).helper !== undefined) return helperThink(this, f, dt);
     if (f.team === 'ally') return allyThink(this, f, dt);
+    // 首领心智 (bossmind.ts): 红血, and what it has learned of you; giants too
+    if ((f as any).boss && f.hp > 0) bmTick(this, f, dt);
     if ((f as any).giant) return giantThink(this, f, dt);
     if (f.hp <= 0) return;
     const p = this.player;
@@ -1842,6 +1855,7 @@ export class Sim {
       wz = dx * 0.35 * Math.sin(f.id);
     }
     (f as any).wish = [wx, wz];
+    if ((f as any).boss) bmThink(this, f, tg, d2, dt);
     f.aiT = (f.aiT ?? 0) - dt;
     if (!this.free(f) || (f.aiT ?? 0) > 0) return;
     this.faceTo(f, tg.pos[0], tg.pos[2]);

@@ -201,7 +201,7 @@ export function SkillTree({ sim, onClose, onHero }: { sim: Sim; onClose: () => v
           <div>
             <h2>技能树 · {h ? `${h.title} ${h.name}` : '散人'}</h2>
             <div className="sp">
-              Lv {P.level} · 技能点 <b>{spFree(P)}</b> / 共 {spTotal(P)}（升级 +1，逢 5 级再 +1；技能升到 6 级起每级花 2 点）
+              Lv {P.level} · 技能点 <b>{spFree(P)}</b> / 共 {spTotal(P)}（每升一级 +2；30 级后每得一点修为再 +1；技能升到 6 级起每级花 2 点）
             </div>
           </div>
           <div className="hdr-btns">

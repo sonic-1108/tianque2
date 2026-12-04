@@ -1,5 +1,6 @@
 // The little games and panels of 玩法 (game/play.ts): the notice board, the bag, fishing, lantern riddles, the
 // imperial exam, the cases at the drum, the morning court, dice and pot throwing. Space or F plays; Esc leaves.
+import { BRANCHES, MAX_NODES, NEED, nodesIn, tierOf, type BossMemo } from '../game/bossmind';
 import { rep, REP_LANDS, REP_OFF, REP_TIERS, repNext, repTier } from '../game/rep';
 import { REGION_NAME } from '../game/outer';
 import { BOOK_NAME, BOOK_PAY, bookCount, bookList, ex, EXPLORE_PAY, explored, known, ZONE_NAME, type BookKind } from '../game/explore';
@@ -345,15 +346,48 @@ function MountLine({ sim }: { sim: Sim }) {
 
 // ---------------------------------------------------------------- 图鉴 (explore.ts)
 const BOOK_TABS: BookKind[] = ['p', 'b', 'f', 't', 'w'];
+/** 首领录 (bossmind.ts): every boss you've fought, and the tree of what it has learned of you */
+function BossBook({ sim }: { sim: Sim }) {
+  const all = Object.entries(((sim.progress as any).bm ?? {}) as Record<string, BossMemo>).sort((a, b) => nodesIn(b[1]) - nodesIn(a[1]));
+  if (!all.length) return <div className="codex-pay">还没和首领交过手。首领会看你怎么打它：你常用什么，它就学会怎么破，学会的招式一直记着。</div>;
+  return (
+    <div className="boss-book">
+      <div className="codex-pay">首领从你身上学招：你用暗器它学闪，你打连招它学拆，你绕背它学绕，你放阵和大招它学避，你闪躲、后撤、吃药它学追。学得越多越难打，打赢给得越多。红血（三成五血以下）时更快更狠，学得也更快。</div>
+      {all.map(([name, m]) => (
+        <div key={name} className="boss-card">
+          <div className="boss-head">
+            <b>{name}</b>
+            <span>
+              已学 {nodesIn(m)} / {MAX_NODES} · 交手 {m.fights} 次 · 你赢 {m.lost} · 它赢 {m.won}
+            </span>
+          </div>
+          <div className="boss-tree">
+            {BRANCHES.map((B) => {
+              const t = tierOf(m, B.id), nx = NEED[t];
+              return (
+                <div key={B.id} className="boss-branch" title={`从${B.from}学来`}>
+                  <em>{B.name}</em>
+                  {B.nodes.map((n, i) => (
+                    <i key={n.id} className={i < t ? 'got' : ''} title={`${n.name}：${n.desc}`}>
+                      {i < t ? n.name : '？'}
+                    </i>
+                  ))}
+                  <small>{nx ? `${Math.floor(m.les[B.id])} / ${nx}` : '学满'}</small>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Codex({ sim, onClose }: { sim: Sim; onClose: () => void }) {
-  const [tab, setTab] = useState<BookKind>('p');
+  const [tab, setTab] = useState<BookKind | 'boss'>('p');
   const P = sim.progress;
   const share = explored(sim);
   const next = EXPLORE_PAY.find(([at]) => !ex(P).rw['ex' + at]);
-  const list = bookList(tab);
-  const [n, all] = bookCount(P, tab);
-  const [half, full, title] = BOOK_PAY[tab];
-  const E = ex(P);
   return (
     <Frame title="图鉴" onClose={onClose}>
       <div className="codex-share">
@@ -371,7 +405,22 @@ function Codex({ sim, onClose }: { sim: Sim; onClose: () => void }) {
             </button>
           );
         })}
+        <button aria-pressed={tab === 'boss'} onClick={() => setTab('boss')}>
+          首领
+        </button>
       </nav>
+      {tab === 'boss' ? <BossBook sim={sim} /> : <BookPage sim={sim} tab={tab} />}
+    </Frame>
+  );
+}
+function BookPage({ sim, tab }: { sim: Sim; tab: BookKind }) {
+  const P = sim.progress;
+  const list = bookList(tab);
+  const [n, all] = bookCount(P, tab);
+  const [half, full, title] = BOOK_PAY[tab];
+  const E = ex(P);
+  return (
+    <>
       <div className="codex-pay">
         {n}/{all} · 收齐一半 {half} 文{E.rw[tab + 'half'] ? '（已得）' : ''} · 收全 {full} 文和名号「{title}」{E.rw[tab + 'all'] ? '（已得）' : ''}
       </div>
@@ -386,7 +435,7 @@ function Codex({ sim, onClose }: { sim: Sim; onClose: () => void }) {
           );
         })}
       </div>
-    </Frame>
+    </>
   );
 }
 

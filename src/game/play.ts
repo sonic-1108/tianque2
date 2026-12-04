@@ -181,6 +181,7 @@ const TEA_TALES = [
 export function use(s: Sim, id: string): boolean {
   const P = s.progress, B = bag(P), p = s.player;
   if (!(B[id] > 0)) return false;
+  (s as any).healAt = s.time; // a boss watching sees you reach for it (bossmind.ts 断药)
   switch (id) {
     case 'peach':
       p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.15);

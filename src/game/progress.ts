@@ -65,8 +65,11 @@ export const costTo = (l: number) => {
   for (let k = 1; k <= l; k++) c += stepCost(k);
   return c;
 };
-export const pointsAtLevel = (level: number) => 2 + level + Math.floor(level / 5);
-export const spTotal = (p: Progress) => pointsAtLevel(p.level) + (p.skillPointBonus ?? 0);
+/** the owner's rule: 3 at the start, 2 more each level (it had drifted to about one a level, too few for the moves'
+ *  cost: a move to 10 takes 15) */
+export const pointsAtLevel = (level: number) => 3 + 2 * (level - 1);
+/** past 30 the points don't stop: every 修为 point (xiuwei.ts) brings one skill point too */
+export const spTotal = (p: Progress) => pointsAtLevel(p.level) + (p.skillPointBonus ?? 0) + (p.level >= MAX_LEVEL ? p.xw?.pts ?? 0 : 0);
 export const spUsed = (p: Progress) => Object.values(p.skills).reduce((a, l) => a + costTo(l), 0);
 export const spFree = (p: Progress) => spTotal(p) - spUsed(p);
 export const skillPower = (lvl: number) => (lvl <= 0 ? 0 : 0.85 + 0.04 * lvl);

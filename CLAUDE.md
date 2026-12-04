@@ -538,3 +538,20 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   rope out at the end. HUD `dgLine`, big map 墓 船 窟 once found, the book's 地方 and 宝物 lists include them. A shove while
   sailing can no longer run the boat aground (stepMounts), and no 追杀 band comes for you at sea. Test: scratch dg/dg.mts
   (node, every chamber of all three), dg/dgui.cjs (built game, scenes and pictures).
+- 首领心智 (owner: bosses go 红血 and learn their footwork from how you fight them, stronger and stronger, with a top;
+  `src/game/bossmind.ts`): any fighter with `boss` (giants too). Saved per boss name in `P.bm` (lessons in five branches,
+  fights, won, lost, best). Lessons come from what you do to it: 闪 your shots and long-range moves, 拆 your chain's
+  second and third hits, 绕 blows to its back, 避 time in your zones, big casts, R charges, 追 your dodges as it swings,
+  retreats, potions (play.ts `use` sets `sim.healAt`); a fight it wins teaches it more. Each branch opens four nodes at
+  `NEED` 6 / 18 / 36 / 64 (20 in all, `MAX_NODES`; 雷彪, ring 0, stops at two a branch). Nodes: sidestep shots, rush
+  you when far, zigzag in, bat shots aside / back off before the third cut, counter after two hits, no launch and a
+  lighter third, parry and riposte / guard its back, slip round to your side, press its blows, spin when struck from
+  behind / walk out of zones, break your R charge, dodge your casts, take a fifth less from moves / chase, punish your
+  roll, rush your potion, throw darts. Hooks: `bmTick` (every frame from think, before giants branch off: fight start
+  (max life x(1 + 0.02 n) when it starts whole, `bmBase`), 红血 below 35% (`f.red`: roar, knock back, +20% blows, x1.5
+  chances and learning), lessons, delayed reactions), `bmThink` (after its usual wish: footwork through `wish` and
+  `spdMul`), `bmTaken` / `bmDealt` in hitCore, `bmBeaten` / `bmWon` in kill (pay for what it knew, titles 知己知彼 at 10,
+  破尽千招 at 20). Rig glows a 红血 body red; the target bar and giant bar show 红血 and 已学 n / 20; the 图鉴 has a 首领 page.
+  Test: scratch bm/bm.mts (node: chains, shots, 红血, kill pay, reload, tougher return, cap), bm/bmui.cjs (built game).
+- Skill points: back to the owner's rule, 3 at the start and 2 a level (`pointsAtLevel`; it had drifted to about one a
+  level), and past 30 every 修为 point brings a skill point too (`spTotal`).

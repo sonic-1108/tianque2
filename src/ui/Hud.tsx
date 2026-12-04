@@ -1,5 +1,6 @@
 // On-screen: health and inner strength, level and experience, the six-slot bar with cooldowns, the target, messages,
 // a minimap. Reads the sim ten times a second.
+import { isRed, MAX_NODES, nodesOf } from '../game/bossmind';
 import { lpLine } from '../game/landplay';
 import { dgLine } from '../game/dungeon';
 import { EndBar } from './Endgame';
@@ -416,6 +417,7 @@ function GiantBar({ sim }: { sim: Sim }) {
     <div className={'giant-bar' + (open ? ' open' : '')}>
       <div className="gb-name">
         {fire ? '焚窟火僧 · 苦寒' : g.name} <span>{['', '一', '二', '三'][ph]}阶</span>
+        <span className="learned">{isRed(g) ? '红血 · ' : ''}已学 {nodesOf(sim, g)} / {MAX_NODES}</span>
         {open && <em>破绽！伤害翻倍</em>}
       </div>
       <div className="gb-bar">
@@ -497,9 +499,10 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
           ))}
       </div>
       {showT && (
-        <div className="target">
+        <div className={'target' + (isRed(t) ? ' red' : '')}>
           <div>
             {t.name} <span className="lvl">Lv {t.level}</span>
+            {(t as any).boss && <span className="learned">{isRed(t) ? '红血 · ' : ''}已学 {nodesOf(sim, t)} / {MAX_NODES}</span>}
           </div>
           <div className="bar hp">
             <i style={{ width: `${(t.hp / t.maxHp) * 100}%` }} />

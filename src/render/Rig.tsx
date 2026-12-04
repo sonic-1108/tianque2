@@ -493,12 +493,15 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       const base = new THREE.Color(gd.color).multiplyScalar(f.model.startsWith('giant-') ? pulse * 0.35 : pulse);
       if (gd.key === 'kuhan') base.set(ph === 3 ? '#ff7830' : '#8edfff').multiplyScalar(ph === 3 ? 0.44 + 0.12 * Math.sin(t * 7) : 0.2 + pulse * 0.35);
       if (open) base.lerp(new THREE.Color('#ffd84a'), 0.3 + Math.sin(t * 12) * 0.12);
+      if ((f as any).red) base.lerp(new THREE.Color('#ff2a1a'), 0.35 + Math.sin(t * 6) * 0.12); // 红血
       for (const m of mats) m.emissive.setRGB(base.r + k, base.g + k, base.b + k);
       body.flash *= Math.exp(-dt * 15);
-    } else if (mats && (body.flash > 0.01 || body.flashOn)) {
+    } else if (mats && (body.flash > 0.01 || body.flashOn || (f as any).red)) {
       const k = body.flash > 0.01 ? body.flash * body.flash * 0.9 : 0;
-      for (const m of mats) m.emissive.setRGB(k, k * 0.95, k * 0.85);
-      body.flashOn = k > 0;
+      // 红血 (bossmind.ts): blood up under the skin, pulsing
+      const r = (f as any).red && f.hp > 0 ? 0.16 + 0.1 * Math.sin(performance.now() / 160) : 0;
+      for (const m of mats) m.emissive.setRGB(k + r, k * 0.95 + r * 0.08, k * 0.85 + r * 0.05);
+      body.flashOn = k > 0 || r > 0;
       body.flash *= Math.exp(-dt * 15);
     }
     if (!mixer) return;
