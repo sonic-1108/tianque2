@@ -12,6 +12,11 @@ import { BAR_R, gainXp, save, skillPower } from '../game/progress';
 import { fullHp, gearOf } from '../game/jianghu';
 import { clockOf } from '../game/clock';
 import { openRelay, type Relay } from './relay';
+import { roomAt } from '../game/interiors';
+import { DG, dgDo, dgTouch, pushGates } from '../game/dungeon';
+import { stepExplore } from '../game/explore';
+import { nodesOf } from '../game/bossmind';
+import { saddleH } from '../game/mounts';
 
 export const COOP_SLOTS = 3;
 /** made once with the world (last, so no one else's number moves): the bodies guests will walk */
@@ -94,6 +99,8 @@ export const coop = {
   target: new Map<number, { x: number; y: number; z: number; yaw: number }>(),
   pending: { jump: false, dodge: false, attack: false, cast: [] as string[] },
   lastSnap: 0,
+  /** host: the room the host was in last tick (the party goes in and out with them) */
+  hostRoom: -1,
 };
 const mapId = (id: number) => (id === 0 ? coop.mySlot : id === coop.mySlot ? 0 : id); // host's numbers ↔ mine
 
@@ -204,6 +211,13 @@ function onHostMsg(s: Sim, m: any) {
     const a = s.fighters[p.slot] as any;
     const prev: RemoteIn = a.rin ?? { mx: 0, mz: 0, yaw: 0, cast: [] };
     a.rin = { mx: m.mx, mz: m.mz, yaw: m.yaw, jump: prev.jump || m.jump, dodge: prev.dodge || m.dodge, attack: prev.attack || m.attack, cast: [...(prev.cast ?? []), ...(m.cast ?? [])].slice(0, 4) };
+  } else if (m.t === 'use') {
+    // F in a dungeon: the host works the lever, crank or brazier by the guest's body
+    const t = dgTouch(s, s.fighters[p.slot]);
+    if (t && (t.kind === 'dglever' || t.kind === 'dgcrank' || t.kind === 'dgfire')) {
+      dgDo(s, t);
+      s.toast(`${p.name}${t.label}`);
+    }
   } else if (m.t === 'bye') {
     s.toast(`${p.name} 离开了`);
     bench(s, p.slot);
@@ -217,6 +231,7 @@ function wrapHost(s: Sim) {
   if (S.coopWrapped) return;
   S.coopWrapped = true;
   const vfx = s.vfx.bind(s), addFx = s.addFx.bind(s), emit = s.emit.bind(s);
+  S.payGuests = (xp: number, coins: number, who: string) => payGuests(s, xp, coins, who);
   s.vfx = (n: string, ...a: any[]) => {
     if (coop.role === 'host' && coop.peers.length && n !== 'shake' && coop.outV.length < 160) coop.outV.push([n, a]);
     vfx(n, ...a);
@@ -245,6 +260,21 @@ export function hostAfterStep(s: Sim, dt: number) {
   if (!coop.peers.length) {
     coop.outV.length = coop.outFx.length = coop.outEv.length = 0;
     return;
+  }
+  if (s.indoor !== coop.hostRoom) {
+    const me = s.player;
+    coop.peers.forEach((p, k) => {
+      const g = s.fighters[p.slot];
+      if (g.hp <= 0) return;
+      // into the room with you (a step to your side), or out beside you when you come out
+      if (s.indoor >= 0 || roomAt(g.pos[0], g.pos[2])) {
+        const a = me.yaw + Math.PI / 2, off = (k + 1) * 1.3 * (k % 2 ? -1 : 1);
+        g.pos = [me.pos[0] + Math.sin(a) * off, me.pos[1], me.pos[2] + Math.cos(a) * off];
+        g.vel = [0, 0, 0];
+        g.home = [g.pos[0], g.pos[2]];
+      }
+    });
+    coop.hostRoom = s.indoor;
   }
   coop.sendT -= dt;
   if (coop.sendT > 0) return;
@@ -279,10 +309,20 @@ export function hostAfterStep(s: Sim, dt: number) {
     fx: coop.outFx,
     ev: coop.outEv,
     end: s.end.ch ? { ch: { ...s.end.ch } } : s.end.tower ? { tower: { floor: s.end.tower.floor, state: s.end.tower.state, ids: s.end.tower.ids } } : null,
+    ...newThings(s, near),
   });
   coop.outV = [];
   coop.outFx = [];
   coop.outEv = [];
+}
+/** the host's haul that isn't a kill (a dungeon's chest, the caravan's pay): the guests near get a share */
+function payGuests(s: Sim, xp: number, coins: number, who: string) {
+  if (coop.role !== 'host' || !coop.peers.length) return;
+  const me = s.player;
+  for (const p of coop.peers) {
+    const g = s.fighters[p.slot];
+    if (Math.hypot(g.pos[0] - me.pos[0], g.pos[2] - me.pos[2]) < 80) coop.relay?.send({ t: 'pay', gid: p.gid, xp, coins, who });
+  }
 }
 /** a kill on the host pays the guests near it (their own saves) */
 export function hostKill(s: Sim, def: Fighter, xp: number, coins: number) {
@@ -291,6 +331,30 @@ export function hostKill(s: Sim, def: Fighter, xp: number, coins: number) {
     const g = s.fighters[p.slot];
     if (Math.hypot(g.pos[0] - def.pos[0], g.pos[2] - def.pos[2]) < 60) coop.relay?.send({ t: 'pay', gid: p.gid, xp, coins, who: def.name });
   }
+}
+/** the new things a guest needs to see (2026-12): the beasts walked by hand (your mount, the herders' horses, the
+ *  caravan's camels), the host on horseback or in the boat, the dungeon's run, the sandstorm, the bosses' 红血 and
+ *  what they've learned */
+function newThings(s: Sim, near: (f: Fighter) => boolean) {
+  const an: any[] = [];
+  s.animals.forEach((a, i) => {
+    const A = a as any;
+    if (!(A.scripted || A.mine || A.ridden) || A.away) return;
+    if (Math.hypot(a.x - s.player.pos[0], a.z - s.player.pos[2]) > 160) return;
+    an.push([i, r1(a.x), r2(a.y), r1(a.z), r2(a.yaw), r1(a.speed), A.coat ?? 0]);
+  });
+  const mt = (s as any).mt, own = (s.progress as any).mt?.boat;
+  const run = DG(s).run;
+  const bm: any[] = [];
+  for (const f of s.fighters) if ((f as any).boss && (f as any).bm?.on && near(f)) bm.push([f.id, nodesOf(s, f), (f as any).red ? 1 : 0]);
+  return {
+    an,
+    rd: s.riding >= 0 ? [s.riding, saddleH(s)] : null,
+    bt: own && mt ? [r1(mt.boat.x), r1(mt.boat.z), r2(mt.boat.yaw), mt.sailing ? 1 : 0, (s as any).lp?.storm ? 1 : 0] : null,
+    dg: run ? { ...run, hurt: {} } : null,
+    sand: r2((s as any).lp?.sand ?? 0),
+    bm,
+  };
 }
 function safe(o: any) {
   if (!o || typeof o !== 'object') return o;
@@ -409,12 +473,48 @@ function applySnap(s: Sim, m: any) {
   }
   // whoever the host didn't mention is out of sight (or benched): hide them
   for (const f of s.fighters) if (!seen.has(f.id) && f.id !== 0 && f.team !== 'npc' && !(f as any).folk) (f as any).benched = true;
+  // the herders the host has put away (landplay.ts) go too (they're 'npc', so the line above leaves them)
+  for (const f of s.fighters) if ((f as any).scripted && !seen.has(f.id)) (f as any).away = true;
   s.teles = m.tel.map((t: any[]) => ({ shape: t[0], x: t[1], z: t[2], yaw: t[3], r: t[4], r2: t[5], t: t[6], wind: t[7], color: t[8], owner: mapId(t[9]) }));
   s.zones = m.z.map((z: any) => ({ ...z, owner: mapId(z.owner) }));
   s.proj = m.p.map((p: any) => ({ ...p, owner: p.owner !== undefined ? mapId(p.owner) : p.owner }));
   for (const [n, a] of m.v) (s as any).vq.push({ n, a });
   for (const fx of m.fx) s.fx.push({ t: fx.max, ...fx, to: fx.to !== undefined ? mapId(fx.to) : fx.to, from: fx.from !== undefined ? mapId(fx.from) : fx.from });
   for (const e of m.ev) s.events.push({ ...e, id: e.id !== undefined ? mapId(e.id) : e.id, to: e.to !== undefined ? mapId(e.to) : e.to });
+  // the beasts walked by hand, the host's mount and boat, the dungeon, the sandstorm, the bosses' minds
+  const S = s as any;
+  const shown = new Set<number>();
+  for (const [i, x, y, z, yaw, speed, coat] of m.an ?? []) {
+    const a = s.animals[i] as any;
+    if (!a) continue;
+    shown.add(i);
+    a.away = false;
+    a.x = x;
+    a.y = y;
+    a.z = z;
+    a.yaw = yaw;
+    a.speed = speed;
+    if (coat) a.coat = coat;
+  }
+  s.animals.forEach((a, i) => {
+    const A = a as any;
+    if ((A.scripted || A.mine) && !shown.has(i)) A.away = true;
+  });
+  const hostBody = s.fighters[coop.mySlot] as any;
+  if (hostBody) {
+    hostBody.rider = !!m.rd;
+    hostBody.riderH = m.rd ? m.rd[1] : undefined;
+  }
+  S.hostBoat = m.bt ?? null;
+  DG(s).run = m.dg ? { ...m.dg, room: m.dg.room } : null;
+  if (S.lp) S.lp.sand = m.sand ?? 0;
+  const minds = new Map<number, [number, number]>((m.bm ?? []).map((r: number[]) => [mapId(r[0]), [r[1], r[2]]]));
+  for (const f of s.fighters) {
+    if (!(f as any).boss) continue;
+    const r = minds.get(f.id);
+    (f as any).red = !!r?.[1];
+    (f as any).bmN = r ? r[0] : undefined;
+  }
   s.end.ch = m.end?.ch ? { ...m.end.ch, id: mapId(m.end.ch.id) } : null;
   s.end.tower = m.end?.tower ? { ...m.end.tower, ids: m.end.tower.ids.map(mapId), t: 0, giant: -1 } : null;
 }
@@ -432,6 +532,16 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
   // walk, jump, roll here and now (no blows: those go to the host)
   S.control(me, { ...inp, attack: false, skills: inp.skills.map(() => false), ultHeld: false, interact: false });
   S.physics(me, dt);
+  // the room I'm in (the host takes the party in and out), its gates, my own exploring (my own save)
+  const R = roomAt(me.pos[0], me.pos[2]);
+  s.indoor = R ? R.id : -1;
+  const run = DG(s).run;
+  if (run && R && R.id === run.room) pushGates(run, R, me);
+  stepExplore(s, dt);
+  // F in a dungeon: the lever, crank or brazier by me (done on the host)
+  const dt0 = dgTouch(s);
+  s.touch = dt0 && (dt0.kind === 'dglever' || dt0.kind === 'dgcrank' || dt0.kind === 'dgfire') ? ({ kind: dt0.kind, id: dt0.id, label: dt0.label } as any) : null;
+  if (inp.interact && s.touch) coop.relay?.send({ t: 'use', gid: coop.gid });
   // everyone else: toward where the host last said
   const k = 1 - Math.exp(-dt * 10);
   for (const [id, t] of coop.target) {

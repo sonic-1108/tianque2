@@ -604,6 +604,7 @@ function stepCaravan(s: Sim, dt: number) {
 export function escortArrived(s: Sim, tag: string) {
   if (tag !== 'caravan') return;
   earn(s, 260, '驼队平安到了！康萨保付你 260 文');
+  (s as any).payGuests?.(300, 180, '驼队'); // 联机: the party's share
   addRep(s, 'west', 25, '护送驼队');
   bag(s.progress).grapewine = (bag(s.progress).grapewine ?? 0) + 1;
   s.toast('阿里塞给你一壶葡萄美酒（在包袱里）。');

@@ -555,3 +555,16 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   Test: scratch bm/bm.mts (node: chains, shots, 红血, kill pay, reload, tougher return, cap), bm/bmui.cjs (built game).
 - Skill points: back to the owner's rule, 3 at the start and 2 a level (`pointsAtLevel`; it had drifted to about one a
   level), and past 30 every 修为 point brings a skill point too (`spTotal`).
+- 联机 with the new things (net/coop.ts): the party goes in and out of rooms with the host (hostAfterStep watches the
+  host's room: guests' bodies are put beside the host, so dungeons, houses and halls are entered together); the guest
+  works out its own room (`s.indoor` from roomAt in guestStep), is held by closed gates (`pushGates`), and explores on
+  its own save (`stepExplore` in guestStep). The snapshot carries `newThings`: beasts walked by hand (own mounts, the
+  herders' horses, the caravan's camels, a ridden waystation horse), `rd` (the host on horseback: the host's stand-in
+  gets `rider` / `riderH`), `bt` (the host's boat, drawn by World.tsx MyBoat through `sim.hostBoat`, heaving in a
+  squall), `dg` (the dungeon's run: gates, traps, HUD), `sand` (the caravan's sandstorm), `bm` (bosses' 红血 and nodes,
+  read by the HUD as `bmN`). In a dungeon a guest's F (lever, crank, brazier) goes to the host as `use` and is done by
+  the guest's body (`dgTouch(s, f)`); plates and eggs count for anyone in the party; the chest and the caravan pay the
+  guests near through `sim.payGuests`. Not for guests yet: boarding the host's boat, riding, starting races / archery /
+  the caravan / dives, chests, talking to folk; the swamp's air doesn't touch them; bosses learn only from the host.
+  Test (two node processes through a local relay, two browser pages ran out of memory): `wrangler dev` in relay/ with
+  scratch wr's wrangler (port 8787), then scratch co/host.mts and co/guest.mts (common.mts fakes `location` for ?relay=).

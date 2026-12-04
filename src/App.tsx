@@ -26,8 +26,8 @@ import { attachInput, ui } from './input';
 import { Chat } from './ui/Chat';
 import { account, checkSession } from './net/account';
 import { world } from './net/world';
-import { coop } from './net/coop';
-(globalThis as any).__T2_NET = { world, account, coop }; // headless tests read the network state
+import { coop, hostRoom, joinRoom } from './net/coop';
+(globalThis as any).__T2_NET = { world, account, coop, hostRoom, joinRoom }; // headless tests read the network state (and open / join a room)
 (globalThis as any).__T2_PLAY = { startEvent, finishEvent, startLunhui, pickBless, BREAKABLES }; // headless tests start a 奇遇 or a 秘境 run
 
 declare const __BUILD_TIME__: string;

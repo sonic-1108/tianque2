@@ -150,16 +150,7 @@ export function stepDungeon(s: Sim, dt: number) {
   }
   if (!run.spawned[k] && D.chambers[k].foes && D.chambers[k].goal !== 'levers' && D.chambers[k].goal !== 'braziers') spawn(s, D, R, k);
   // the gates: closed until the chamber before is done; nobody walks through a closed one
-  for (let g = 0; g < 3; g++) {
-    if (run.cleared[g]) continue;
-    const gz = gateZ(g);
-    for (const f of s.fighters) {
-      if (f.hp <= 0 || (f as any).benched) continue;
-      const fx = f.pos[0] - R.ox, fz = f.pos[2] - R.oz;
-      if (Math.abs(fx) > R.w / 2 + 1 || Math.abs(fz) > R.d / 2 + 1) continue;
-      if (Math.abs(fx) < 2.4 && Math.abs(fz - gz) < 0.75) f.pos[2] = R.oz + gz + (fz >= gz ? 0.75 : -0.75);
-    }
-  }
+  for (const f of s.fighters) if (f.hp > 0 && !(f as any).benched) pushGates(run, R, f);
   const mine = ours(s, R);
   const inCh = (f: Fighter, c: number) => chamberAt(f.pos[2] - R.oz) === c;
   // ---- the traps, by dungeon
@@ -180,7 +171,7 @@ export function stepDungeon(s: Sim, dt: number) {
     // the plates: the mural's order
     if (!run.cleared[1] && k === 1) {
       (D.plates ?? []).forEach(([px, pz], i) => {
-        if (Math.hypot(lx - px, lz - pz) > 1.1 || run.order.indexOf(i) < run.step) return;
+        if (!mine.some((f) => Math.hypot(f.pos[0] - R.ox - px, f.pos[2] - R.oz - pz) < 1.1) || run.order.indexOf(i) < run.step) return;
         if (run.order[run.step] === i) {
           run.step++;
           s.say(R.ox + px, 1.5, R.oz + pz, GLYPH[i]);
@@ -229,11 +220,14 @@ export function stepDungeon(s: Sim, dt: number) {
     // 蛊道: the mist, unless 解瘴丹 wards you
     if (k === 0 && s.buffs.zhang <= 0) for (const f of mine) if (inCh(f, 0) && f.hp > f.maxHp * 0.2) trapHit(s, f, 0.012, '瘴毒', 1);
     // 卵室: your swings break the eggs; each bursts into a swarm
-    const swung = (p.act === 'attack' || p.act === 'cast') && p.actT < 0.12;
-    if (swung && run.swing <= run.t) {
-      run.swing = run.t + 0.3;
+    // (each body's own swing timer kept beside the trap cooldowns, under its negative number)
+    for (const sw of mine) {
+    const swung = (sw.act === 'attack' || sw.act === 'cast') && sw.actT < 0.12;
+    if (swung && (run.hurt[-sw.id - 1] ?? 0) <= run.t) {
+      run.hurt[-sw.id - 1] = run.t + 0.3;
+      const sx = sw.pos[0] - R.ox, sz = sw.pos[2] - R.oz;
       (D.eggs ?? []).forEach(([ex, ez], i) => {
-        if (run.eggs[i] <= 0 || Math.hypot(lx - ex, lz - ez) > 3) return;
+        if (run.eggs[i] <= 0 || Math.hypot(sx - ex, sz - ez) > 3) return;
         run.eggs[i]--;
         s.say(R.ox + ex, 2, R.oz + ez, run.eggs[i] > 0 ? '咔' : '破了！');
         if (run.eggs[i] <= 0) {
@@ -241,6 +235,7 @@ export function stepDungeon(s: Sim, dt: number) {
           if (run.eggs.every((h) => h <= 0)) clear(s, D, 1);
         }
       });
+    }
     }
     for (const w of run.swarms) {
       w.t -= dt;
@@ -271,6 +266,16 @@ function clear(s: Sim, D: DgSpec, c: number) {
   }
   giveXp(s, 80 + s.progress.level * 6);
 }
+/** a closed gate pushes a body back to the side it stands on */
+export function pushGates(run: DgRun, R: Room, f: Fighter) {
+  const fx = f.pos[0] - R.ox, fz = f.pos[2] - R.oz;
+  if (Math.abs(fx) > R.w / 2 + 1 || Math.abs(fz) > R.d / 2 + 1) return;
+  for (let g = 0; g < 3; g++) {
+    if (run.cleared[g]) continue;
+    const gz = gateZ(g);
+    if (Math.abs(fx) < 2.4 && Math.abs(fz - gz) < 0.75) f.pos[2] = R.oz + gz + (fz >= gz ? 0.75 : -0.75);
+  }
+}
 export const spikeUp = (t: number, fx: number, row: number) => {
   const tile = Math.floor((fx + 11) / 3.67);
   return (t * 0.7 + tile * 0.16 + row * 0.07) % 1 < 0.42;
@@ -283,10 +288,10 @@ export const dartX = (t: number, i: number) => {
 
 // ---- what F does in a dungeon
 export type DgTouch = { kind: 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit'; id: number; label: string; d: number };
-export function dgTouch(s: Sim): DgTouch | null {
+export function dgTouch(s: Sim, p: Fighter = s.player): DgTouch | null {
   const run = dgRun(s);
   if (!run) return null;
-  const R = ROOMS[run.room], D = dgById(run.id)!, p = s.player;
+  const R = ROOMS[run.room], D = dgById(run.id)!;
   const lx = p.pos[0] - R.ox, lz = p.pos[2] - R.oz;
   const near = (x: number, z: number, r = 1.8) => Math.hypot(lx - x, lz - z) < r;
   for (const [i, [x, z]] of (D.levers ?? []).entries()) if (!run.levers[i] && near(x, z)) return { kind: 'dglever', id: i, label: '扳动机关', d: 1 };
@@ -341,6 +346,7 @@ function openDgChest(s: Sim, D: DgSpec) {
   if (full) {
     Dn['dg:day:' + D.id] = today;
     earn(s, 300 + P.level * 15, `${D.name}的宝箱`);
+    (s as any).payGuests?.(400 + P.level * 20, 200 + P.level * 10, D.name); // 联机: the party's share
     giveMats(s, [[`${D.el}_r`, 3], [`${D.el}_x`, first ? 2 : 1]]);
     addRep(s, D.land, first ? 30 : 10, D.name);
   } else {

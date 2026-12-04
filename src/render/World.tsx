@@ -92,10 +92,13 @@ function MyBoat({ sim }: { sim: Sim }) {
   const [obj, setObj] = useState<THREE.Object3D | null>(null);
   const ref = useRef<THREE.Group>(null);
   const g = useMemo(() => fit('dh-boat.glb', 8), []);
-  const own = () => !!(sim.progress as any).mt?.boat;
+  // a 联机 guest sees the host's boat (net/coop.ts hostBoat: x, z, yaw, sailing, squall)
+  const hostB = () => (sim as any).hostBoat as number[] | null | undefined;
+  const own = () => !!hostB() || !!(sim.progress as any).mt?.boat;
   const asked = useRef(false);
   useFrame(({ camera, clock }) => {
-    const st = (sim as any).mt;
+    const hb = hostB();
+    const st = hb ? { boat: { x: hb[0], z: hb[1], yaw: hb[2] }, sailing: !!hb[3], storm: !!hb[4] } : (sim as any).mt;
     const on = own() && st && sim.indoor < 0;
     if (on && !asked.current && Math.hypot(camera.position.x - st.boat.x, camera.position.z - st.boat.z) < 500 && (asked.current = true))
       loadProp('dh-boat.glb').then((o) => setObj(o.clone())).catch(() => {});
@@ -107,7 +110,7 @@ function MyBoat({ sim }: { sim: Sim }) {
     const sp = st.sailing ? Math.hypot(sim.player.vel[0], sim.player.vel[2]) : 0;
     r.position.set(st.boat.x, WATER_Y - 0.7 + g.lift + Math.sin(t * 1.3) * 0.07, st.boat.z);
     // the bow is the model's -x: turned so it leads where you row
-    const heave = (sim as any).lp?.storm ? 4 : 1; // a squall at sea (landplay.ts) throws her about
+    const heave = (sim as any).lp?.storm || st.storm ? 4 : 1; // a squall at sea (landplay.ts) throws her about
     r.position.y += Math.sin(t * 1.7) * 0.18 * (heave - 1);
     r.rotation.set(Math.sin(t * 0.9) * 0.025 * heave - Math.min(0.05, sp * 0.006), st.boat.yaw + Math.PI + g.turn, Math.sin(t * 1.1 + 1) * 0.04 * heave, 'YXZ');
   });

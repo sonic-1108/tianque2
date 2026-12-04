@@ -417,7 +417,7 @@ function GiantBar({ sim }: { sim: Sim }) {
     <div className={'giant-bar' + (open ? ' open' : '')}>
       <div className="gb-name">
         {fire ? '焚窟火僧 · 苦寒' : g.name} <span>{['', '一', '二', '三'][ph]}阶</span>
-        <span className="learned">{isRed(g) ? '红血 · ' : ''}已学 {nodesOf(sim, g)} / {MAX_NODES}</span>
+        <span className="learned">{isRed(g) ? '红血 · ' : ''}已学 {(g as any).bmN ?? nodesOf(sim, g)} / {MAX_NODES}</span>
         {open && <em>破绽！伤害翻倍</em>}
       </div>
       <div className="gb-bar">
@@ -502,7 +502,7 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
         <div className={'target' + (isRed(t) ? ' red' : '')}>
           <div>
             {t.name} <span className="lvl">Lv {t.level}</span>
-            {(t as any).boss && <span className="learned">{isRed(t) ? '红血 · ' : ''}已学 {nodesOf(sim, t)} / {MAX_NODES}</span>}
+            {(t as any).boss && <span className="learned">{isRed(t) ? '红血 · ' : ''}已学 {(t as any).bmN ?? nodesOf(sim, t)} / {MAX_NODES}</span>}
           </div>
           <div className="bar hp">
             <i style={{ width: `${(t.hp / t.maxHp) * 100}%` }} />

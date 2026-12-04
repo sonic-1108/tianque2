@@ -440,7 +440,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       }
     }
     // in the saddle: sat up on the horse's back
-    const saddle = f.id === 0 && sim.riding >= 0 ? saddleH(sim) : (f as any).rider && !(f as any).away ? 1.05 : 0;
+    const saddle = f.id === 0 && sim.riding >= 0 ? saddleH(sim) : (f as any).rider && !(f as any).away ? (f as any).riderH ?? 1.05 : 0;
     g.position.set(f.pos[0], f.pos[1] - (f.act === 'burrow' ? 1.3 : 0) + saddle, f.pos[2]);
     g.rotation.y = f.yaw + Math.PI;
     // what the player wears (wardrobe.ts): his outfit's body (loaded when it changes), the pieces put on when they
