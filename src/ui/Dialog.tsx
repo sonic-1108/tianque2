@@ -16,6 +16,10 @@ import { VILLAGE_GAMES } from '../game/villagePlay';
 import { teaReady } from '../game/snowTea';
 import type { Sim as SimT } from '../game/sim';
 import { addFriend, chat, invite, world } from '../net/world';
+import { FV_TIERS, fvOf, fvTier, shortName } from '../game/folkFavor';
+import { askRumor, chatPool, chatted, dirWord, farWord, giftable, greeting, setWay, tasteOf, wayList, giveGift } from '../game/folk';
+import { acceptErrand, doStep, laterOf, offersOf, stepLack, stepOf, stepsAt, linesAfter, type Errand } from '../game/errands';
+import { QUAN_STAKE, STORY_COST, giveTqPages, storyReady, tellStory, tqPages } from '../game/furnish';
 import { GIFTS, PARTY_MAX, RIVALS, arenaState, callComp, comps, giftTo, party, setMode, startArena, type Comp } from '../game/jianghu';
 
 /** 1 to 9 press a talk's buttons in order (the mouse works too) */
@@ -69,7 +73,7 @@ const VILLAGE_LEADERS = {
 
 /** what you can do with a folk besides talk: buy, sell, give what they wished for, play their game */
 // (轮回秘境: lunhui.ts)
-function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () => void) {
+function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () => void, seller?: string) {
   const out: { label: string; go: () => void; hot?: boolean; off?: boolean }[] = [];
   const P = sim.progress, B = bag(P), D = done(P), c = sim.clock;
   for (const action of snowRouteActions(sim, name)) {
@@ -88,7 +92,7 @@ function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () 
   for (const id of SHOPS[name] ?? []) {
     const it = ITEMS[id];
     const lock = it.rep && repTier(sim.progress, it.rep[0]) < it.rep[1] ? `（要${REGION_NAME[it.rep[0]]}${REP_TIERS[it.rep[1]].name}）` : '';
-    out.push({ label: `买${it.name} · ${priceOf(sim, id)}文${lock}`, go: () => (buy(sim, id), changed()), off: (it.kind === 'tool' && (B[id] ?? 0) > 0) || !!lock });
+    out.push({ label: `买${it.name} · ${priceOf(sim, id, seller)}文${lock}`, go: () => (buy(sim, id, seller), changed()), off: (it.kind === 'tool' && (B[id] ?? 0) > 0) || !!lock });
   }
   if (name === '面摊 · 胖大海' && c.festival?.name === '中秋') out.push({ label: `买月饼 · ${priceOf(sim, 'mooncake')}文`, go: () => (buy(sim, 'mooncake'), changed()) });
   const kinds = BUYERS[name];
@@ -238,6 +242,196 @@ export function Dialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
   return <VillageDialog key={sim.dialog} sim={sim} onClose={onClose} onChange={onChange} />;
 }
 
+/** the favour line under a folk's name: the tier and five hearts */
+function Hearts({ sim, name }: { sim: Sim; name: string }) {
+  const f = fvOf(sim.progress, name), t = fvTier(sim.progress, name);
+  const n = Math.round(f / 20);
+  return (
+    <span className={`dialog-fv tier${t}`} title={`好感 ${Math.round(f)} / 100`}>
+      {FV_TIERS[t].name} {'♥'.repeat(n)}
+      {'♡'.repeat(5 - n)}
+    </span>
+  );
+}
+
+/** the extra things one can do with a folk beyond buying: 求签, 听书, 划拳, the 《天阙志》 pages */
+function moreFor(sim: SimT, name: string, setSay: (t: string) => void, startGame: () => void) {
+  const out: { label: string; go: () => void; hot?: boolean; off?: boolean }[] = [];
+  const D = done(sim.progress), c = sim.clock;
+  if (name === '庙中老僧 · 解签') {
+    out.push({ label: D.lot === c.day ? '求签（今天求过了）' : '求一支签', off: D.lot === c.day, hot: D.lot !== c.day, go: () => setSay(drawLot(sim)) });
+  }
+  if (/说书先生 · 铁嘴张|说书人 · 张铁嘴/.test(name)) {
+    const ok = storyReady(sim);
+    out.push({ label: ok ? `听书 · ${STORY_COST}文（说的是你的事）` : '听书（下一场还没开）', hot: ok, off: !ok || purse(sim.progress) < STORY_COST, go: () => {
+      const st = tellStory(sim, name);
+      if (st) {
+        sim.game = { kind: 'story', ...st };
+        startGame();
+      }
+    } });
+  }
+  if (['醉汉', '酒客', '镖师 · 雷五', '武生 · 燕七'].includes(name)) {
+    out.push({ label: `划拳 · ${QUAN_STAKE}文一局`, off: purse(sim.progress) < QUAN_STAKE, go: () => {
+      sim.game = { kind: 'quan', who: name };
+      startGame();
+    } });
+  }
+  if (name === '书摊 · 老夫子' && !D.tqzhi) {
+    const n = tqPages(sim);
+    if (n > 0) out.push({ label: n >= 3 ? '把三页《天阙志》残页给老夫子' : `《天阙志》残页（找到 ${n} / 3）`, hot: n >= 3, off: n < 3, go: () => giveTqPages(sim) });
+  }
+  return out;
+}
+const LOTS = [
+  ['上上签', '「云开月出照山河，归人自有归处。」', 'bless'],
+  ['上签', '「剑断犹可续，人散亦能聚。」', 'haste'],
+  ['中签', '「雪线之下，路在脚下，莫问前程。」', ''],
+  ['中签', '「七星不齐，钟声未鸣，且待。」', ''],
+  ['下签', '「锋芒太露，必有折损，宜守不宜攻。」', 'plaster'],
+  ['上上签', '「钟鸣天阙，万里同闻。」', 'bless'],
+] as const;
+function drawLot(sim: SimT) {
+  const P = sim.progress, D = done(P), B = bag(P);
+  if (D.lot === sim.clock.day) return '今天已经求过了。一天一支，求多了就不灵了。';
+  D.lot = sim.clock.day;
+  const [rank, text, eff] = LOTS[Math.floor(Math.random() * LOTS.length)];
+  let after = '';
+  if (eff === 'bless') {
+    D.incense = sim.clock.day;
+    after = '老僧点点头：“好签。今天出门，财气跟着你。”（今天得的铜钱多一成半）';
+  } else if (eff === 'haste') {
+    B.haste = (B.haste ?? 0) + 1;
+    after = '老僧从签筒底下摸出一张神行符：“这签主走，你拿着。”';
+  } else if (eff === 'plaster') {
+    B.plaster = (B.plaster ?? 0) + 1;
+    after = '老僧叹口气，塞给你一帖金疮药：“下签不是坏事，是提醒。带着，有备无患。”';
+  } else after = '老僧说：“中签最好。不上不下，自己走。”';
+  save(P);
+  return `你摇出一支${rank}：${text}\n\n${after}`;
+}
+
+/** a folk: talk, ask round (打听), the way (问路), a gift, their errands, and what they sell or play */
+function FolkDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => void; onChange: () => void }) {
+  const f = sim.fighters[sim.dialog];
+  const folk = ALL_FOLK[(f as any).folk];
+  const [say, setSay] = useState<string | null>(null);
+  const [turn, setTurn] = useState(-1);
+  const [menu, setMenu] = useState<'main' | 'gift' | 'way' | 'offer'>('main');
+  const [offer, setOffer] = useState<Errand | null>(null);
+  const [, bump] = useState(0);
+  const box = useNumberKeys();
+  const Q = sim.progress.quest;
+  const name = folk.name, short = shortName(name);
+  const refresh = () => {
+    bump((k) => k + 1);
+    onChange();
+  };
+  const want = wantOf(sim, name);
+  // 声望: in the four lands, folk who don't know you yet greet you by your standing there
+  const land = regionAt(f.pos[0], f.pos[2]);
+  const repSay = land && fvTier(sim.progress, name) === 0 ? repGreeting(sim.progress, land) : null;
+  const after = linesAfter(sim, folk);
+  const [first] = useState(() => want?.ask ?? after[0] ?? repSay ?? greeting(sim, folk));
+  const said = say ?? first;
+  const news = Q.idx > FERRY_STORY_END ? VILLAGE_NEWS[name] : undefined;
+  const pool = chatPool(sim, folk, after);
+  const chat = () => {
+    const k = (turn + 1) % pool.length;
+    setTurn(k);
+    setSay(pool[k]);
+    chatted(sim, name);
+    refresh();
+  };
+  const acts = actionsFor(sim, name, refresh, () => {
+    sim.dialog = -1;
+    onChange();
+  }, name);
+  const more = moreFor(sim, name, (t) => (setSay(t), refresh()), () => {
+    sim.dialog = -1;
+    onChange();
+  });
+  const steps = stepsAt(sim, name), offers = offersOf(sim, name), later = laterOf(sim, name);
+  const act = (f as any).plan?.act;
+  const t = tasteOf(folk), tier = fvTier(sim.progress, name);
+  const gifts = giftable(sim);
+
+  let buttons: { label: string; go: () => void; hot?: boolean; off?: boolean }[] = [];
+  if (menu === 'gift') {
+    buttons = gifts.map((g) => ({ label: `${ITEMS[g.id].name}（${g.n}）${tier >= 1 && t.like.includes(g.id) ? ' ♥' : ''}`, hot: tier >= 1 && t.like.includes(g.id), go: () => {
+      setSay(giveGift(sim, folk, g.id) || '……');
+      setMenu('main');
+      refresh();
+    } }));
+    buttons.push({ label: '算了', go: () => setMenu('main') });
+  } else if (menu === 'way') {
+    buttons = wayList(sim, folk).map((w) => ({ label: w.label, go: () => {
+      setWay(sim, w);
+      const p = sim.player.pos;
+      setSay(`${w.label}？往${dirWord(w.x - p[0], w.z - p[2])}走，${farWord(Math.hypot(w.x - p[0], w.z - p[2]))}就到。\n\n（小地图边上的青色箭头给你指着，大地图上也标了。）`);
+      setMenu('main');
+      refresh();
+    } }));
+    buttons.push({ label: '不问了', go: () => setMenu('main') });
+  } else if (menu === 'offer' && offer) {
+    buttons = [
+      { label: `应下「${offer.title}」`, hot: true, go: () => {
+        const why = acceptErrand(sim, offer);
+        setSay(why || `太好了！${offer.steps[0].hint}。`);
+        setMenu('main');
+        refresh();
+      } },
+      { label: '改天吧', go: () => (setMenu('main'), setSay('那……你得空了再来。')) },
+    ];
+  } else {
+    for (const e of steps) {
+      const st = stepOf(sim, e)!;
+      const lack = stepLack(sim, st);
+      buttons.push({ label: `${st.btn ?? e.title}${lack ? `（还差${lack}）` : ''}`, hot: !lack, go: () => {
+        setSay(doStep(sim, e));
+        refresh();
+      } });
+    }
+    for (const e of offers) buttons.push({ label: `人情 · ${e.title}`, hot: true, go: () => {
+      setOffer(e);
+      setSay(e.ask);
+      setMenu('offer');
+    } });
+    buttons.push({ label: '闲聊', go: chat });
+    buttons.push({ label: tier >= 1 ? '打听消息' : '打听消息 · 5文', go: () => (setSay(askRumor(sim, folk)), refresh()) });
+    buttons.push({ label: '问路', go: () => setMenu('way') });
+    if (gifts.length) buttons.push({ label: '送礼', go: () => setMenu('gift') });
+    if (news) buttons.push({ label: '打听渡口', go: () => setSay(news) });
+    if (folk.heal) buttons.push({ label: folk.heal, go: () => (sim.healFull(), refresh()) });
+    buttons.push(...more, ...acts);
+  }
+  const likes = tier >= 1 ? t.like.slice(0, 3).map((id) => ITEMS[id]?.name).filter(Boolean).join('、') : '';
+  return (
+    <div className="dialog talk-in" ref={box} key={f.id}>
+      <div className="dialog-name">
+        {name}
+        {act && <span className="dialog-act"> · {act}</span>}
+        <Hearts sim={sim} name={name} />
+      </div>
+      <div className="dialog-body" key={said}>
+        {said}
+      </div>
+      <div className="dialog-btns numbered">
+        {buttons.map((a, i) => (
+          <button key={i} className={a.hot ? 'hot' : ''} disabled={a.off} onClick={a.go}>
+            {a.label}
+          </button>
+        ))}
+        <button onClick={onClose}>离开 (F)</button>
+      </div>
+      <div className="dialog-purse">
+        铜钱 {purse(sim.progress)} 文{likes ? ` · ${short}喜欢${likes}` : ' · 常来聊聊、送对了礼，就熟了'}
+        {later && ` · 和${short}再熟一些，${short}有事想托你`}
+      </div>
+    </div>
+  );
+}
+
 function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => void; onChange: () => void }) {
   const f = sim.fighters[sim.dialog];
   const role = (f as any)?.role as 'elder' | 'doctor' | 'teller' | undefined;
@@ -249,60 +443,17 @@ function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
   const box = useNumberKeys();
   const Q = sim.progress.quest;
   const q = QUESTS[Q.idx];
-  if (f && folk) {
-    const want = wantOf(sim, folk.name);
-    // 声望: in the four lands the folk greet you by your standing there
-    const land = regionAt(f.pos[0], f.pos[2]);
-    const greet = land ? repGreeting(sim.progress, land) : null;
-    const said = say ?? want?.ask ?? greet ?? folk.lines[0];
-    const news = Q.idx > FERRY_STORY_END ? VILLAGE_NEWS[folk.name] : undefined;
-    const nextLine = () => {
-      const next = want && !say ? 0 : (turn + 1) % folk.lines.length;
-      setTurn(next);
-      setSay(folk.lines[next]);
-    };
-    const acts = actionsFor(sim, folk.name, () => onChange(), () => {
-      sim.dialog = -1;
-      onChange();
-    });
-    const act = (f as any).plan?.act;
-    return (
-      <div className="dialog talk-in" ref={box} key={f.id}>
-        <div className="dialog-name">
-          {folk.name}
-          {act && <span className="dialog-act"> · {act}</span>}
-        </div>
-        <div className="dialog-body" key={said}>{said}</div>
-        <div className="dialog-btns numbered">
-          <button onClick={nextLine}>
-            闲聊
-          </button>
-          {news && <button onClick={() => setSay(news)}>打听渡口</button>}
-          {folk.heal && (
-            <button
-              onClick={() => {
-                sim.healFull();
-                onChange();
-              }}
-            >
-              {folk.heal}
-            </button>
-          )}
-          {acts.map((a, i) => (
-            <button key={i} className={a.hot ? 'hot' : ''} disabled={a.off} onClick={a.go}>
-              {a.label}
-            </button>
-          ))}
-          <button onClick={onClose}>离开 (F)</button>
-        </div>
-        <div className="dialog-purse">铜钱 {purse(sim.progress)} 文</div>
-      </div>
-    );
-  }
+  if (f && folk) return <FolkDialog sim={sim} onClose={onClose} onChange={onChange} />;
   if (!f || !npc) return null;
   const mine = q && q.giver === role;
   let body = npc.greet;
-  const buttons: { label: string; go: () => void }[] = [];
+  const buttons: { label: string; go: () => void; hot?: boolean }[] = [];
+  // 人情事 that come to the village's three (石伯, 慧明, the storyteller)
+  for (const e of stepsAt(sim, npc.name)) {
+    const st = stepOf(sim, e)!;
+    const lack = stepLack(sim, st);
+    buttons.push({ label: `${st.btn ?? e.title}${lack ? `（还差${lack}）` : ''}`, hot: !lack, go: () => setSay(doStep(sim, e)) });
+  }
   if (mine && Q.state === 'offered') {
     body = q.intro;
     buttons.push({ label: `接受任务：${q.title}`, go: () => {
@@ -326,11 +477,20 @@ function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
       sim.game = { kind: 'village-play', village: 'herbs' };
     } });
   }
-  if (role === 'teller')
+  if (role === 'teller') {
     body =
       q?.goal.type === 'talk' && q.goal.npc === 'teller'
         ? '石伯让你来听天阙的事？好，听着。\n\n' + TELLER_LINES.slice(0, 3).join('\n\n') + '\n\n雷彪那封信上的印？那是天阙的金印。可盖印的人，不该还活着。'
         : line;
+    const ok = storyReady(sim);
+    buttons.push({ label: ok ? `听书 · ${STORY_COST}文（说的是你的事）` : '听书（下一场还没开）', hot: ok, go: () => {
+      const st = tellStory(sim, npc.name);
+      if (st) {
+        sim.dialog = -1;
+        sim.game = { kind: 'story', ...st };
+      } else sim.toast(ok ? `听书要 ${STORY_COST} 文茶钱` : '说书先生喝口茶歇着呢，过几个时辰再来。');
+    } });
+  }
   const storyTalk = q?.goal.type === 'talk' && q.goal.npc === role;
   if (!mine && !storyTalk) {
     const lines = VILLAGE_LEADERS[npc.role];
@@ -339,7 +499,7 @@ function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
       setSay(lines[turn % lines.length]);
       setTurn(turn + 1);
     } });
-  }
+  } else if (say) body = say;
   if (role === 'elder') {
     const recipient = letterRecipient(sim);
     if (recipient) buttons.push({ label: '查看送信差事', go: () => sim.toast(`这封信要送给${recipient}。`) });
@@ -355,6 +515,7 @@ function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
         {buttons.map((b) => (
           <button
             key={b.label}
+            className={b.hot ? 'hot' : ''}
             onClick={() => {
               b.go();
               onChange();

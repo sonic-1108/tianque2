@@ -27,6 +27,8 @@ import { snowRouteStatus } from '../game/snowRoute';
 import { heroOf } from '../game/heroes';
 import { BAR_KEYS, spFree } from '../game/progress';
 import { eventLine } from '../game/events';
+import { errandLine, errandWays } from '../game/errands';
+import { dirWord, freshRumors, wayOf } from '../game/folk';
 import { BLESS, inLunhui } from '../game/lunhui';
 import { realmName, xw, xwFor, xwFree, xwOpen } from '../game/xiuwei';
 import { cam } from '../render/Scene';
@@ -178,6 +180,53 @@ function Minimap({ sim }: { sim: Sim }) {
         g.fill();
         g.stroke();
       }
+      // 人情事's next stops (a green dot) and the way someone pointed (a cyan diamond, pinned to the edge)
+      if (sim.indoor < 0) {
+        const pin = (x: number, z: number) => {
+          let qx = X(x) - S / 2, qz = Z(z) - S / 2;
+          const ql = Math.hypot(qx, qz);
+          if (ql > S / 2 - 8) {
+            qx *= (S / 2 - 8) / ql;
+            qz *= (S / 2 - 8) / ql;
+          }
+          return [S / 2 + qx, S / 2 + qz];
+        };
+        for (const e of errandWays(sim)) {
+          const [x, y] = pin(e.x, e.z);
+          g.fillStyle = '#7ee08a';
+          g.strokeStyle = '#123a18';
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.arc(x, y, 4.5, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+        }
+        const w = wayOf(sim);
+        if (w) {
+          const [x, y] = pin(w.x, w.z);
+          g.fillStyle = '#5fe1e8';
+          g.strokeStyle = '#06333a';
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(x, y - 7);
+          g.lineTo(x + 5.5, y);
+          g.lineTo(x, y + 7);
+          g.lineTo(x - 5.5, y);
+          g.closePath();
+          g.fill();
+          g.stroke();
+        }
+        for (const r of freshRumors(sim)) {
+          if (Math.hypot(r.x - p[0], r.z - p[2]) > MM_R + r.r) continue;
+          g.strokeStyle = 'rgba(255, 220, 140, 0.8)';
+          g.setLineDash([3, 3]);
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.arc(X(r.x), Z(r.z), Math.max(4, r.r * sc), 0, Math.PI * 2);
+          g.stroke();
+          g.setLineDash([]);
+        }
+      }
       for (const f of sim.fighters)
         if (f.team === 'sect' && f.hp > 0 && f.aggro) {
           g.fillStyle = '#ff5050';
@@ -298,6 +347,28 @@ function QuestTracker({ sim }: { sim: Sim }) {
       <div className="quest-title">主线 · {q.title}</div>
       <div className="quest-what">{what}</div>
       {tgt && dist > 6 && dist < 2500 && ROOMS[sim.indoor]?.realm !== 'icecave' && <div className="quest-dist">距离 {dist} 米 · 跟着金色光柱走</div>}
+    </div>
+  );
+}
+
+/** 人情事 (errands.ts) and the way someone pointed (folk.ts 问路, 打听) */
+function ErrandTracker({ sim }: { sim: Sim }) {
+  const L = errandLine(sim), w = wayOf(sim), p = sim.player.pos;
+  if (!L && !w) return null;
+  const wd = w ? Math.round(Math.hypot(w.x - p[0], w.z - p[2])) : 0;
+  return (
+    <div className="quest er-box">
+      {L && (
+        <>
+          <div className="quest-title">人情 · {L.title}{L.more ? ` （另有 ${L.more} 件）` : ''}</div>
+          <div className="quest-what">{L.hint}</div>
+        </>
+      )}
+      {w && sim.indoor < 0 && (
+        <div className="quest-dist way-line">
+          指路 · {w.label} · 往{dirWord(w.x - p[0], w.z - p[2])} {wd} 米
+        </div>
+      )}
     </div>
   );
 }
@@ -546,6 +617,7 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
         <div className="help">WASD 移动 · 鼠标转视角 · 左键攻击 · Shift/右键 闪避 · 空格 跳 · 1-0 技能 · 按住 R 大招 · K 技能树 · M 地图 · C 衣装 · G 兵器谱 · P 同伴 · O 江湖（账号 好友 组队 排行）· Enter 聊天 · J 江湖志 · N 图鉴 · X 叫坐骑 · 滚轮 远近 · V 端详</div>
         <QuestTracker sim={sim} />
         <EventTracker sim={sim} />
+        <ErrandTracker sim={sim} />
         <LunhuiLine sim={sim} />
         <LandLine sim={sim} />
       </div>

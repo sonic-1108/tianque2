@@ -684,3 +684,36 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .boss-branch i { font-style: normal; text-align: center; padding: 2px 3px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.08); color: #6f6758; background: rgba(0, 0, 0, 0.2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .boss-branch i.got { color: #ffe0d6; background: rgba(160, 40, 30, 0.45); border-color: rgba(255, 120, 100, 0.5); }
 .boss-branch small { color: #8f8670; text-align: right; }
+/* 乡亲 (game/folk.ts): the favour badge in a talk, the errand box, the waypoint line */
+.dialog-fv { margin-left: 8px; font-size: 12px; font-weight: 400; letter-spacing: 1px; color: #a89878; white-space: nowrap; }
+.dialog-fv.tier1 { color: #d8c08a; }
+.dialog-fv.tier2 { color: #f0b860; }
+.dialog-fv.tier3 { color: #ff9a6a; }
+.dialog-fv.tier4 { color: #ff6f7f; text-shadow: 0 0 6px rgba(255, 110, 130, 0.5); }
+.er-box { border-left: 3px solid #6fcf7a; }
+.er-box .quest-title { color: #9ff0a8; }
+.way-line { color: #8eeef2; }
+/* 下厨, 划拳, 听书 (ui/Folk.tsx) */
+.cook-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.cook-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #fff8e6; border: 1px solid #d9c49a; border-radius: 4px; padding: 6px 10px; opacity: 0.7; }
+.cook-row.ok { opacity: 1; border-color: #8a6a3a; }
+.cook-row button { padding: 4px 14px; font-family: serif; background: #8a3a12; color: #ffe9a8; border: 1px solid #5a2a10; border-radius: 4px; cursor: pointer; }
+.cook-row button:disabled { background: #c9b08a; color: #6a5a40; cursor: default; }
+.cook-have { font-size: 12px; color: #2f6b2f; }
+.quan-cups { display: flex; justify-content: space-around; font-size: 15px; margin: 6px 0; }
+.quan-row { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; align-items: center; margin: 6px 0; font-size: 13px; }
+.quan-row button { padding: 4px 9px; font-family: serif; background: #fff8e6; border: 1px solid #8a6a3a; border-radius: 4px; cursor: pointer; color: #3a2a18; font-size: 13px; }
+.quan-row button.on { background: #8a3a12; color: #ffe9a8; }
+.story-text { margin: 10px 4px; }
+.story-text p { margin: 0 0 8px; line-height: 1.85; font-size: 15px; opacity: 0; animation: chFade 1s ease both; }
+.story-text p:first-child { font-weight: 700; color: #8a2a10; }
+/* 人情簿 (the codex) */
+.codex-card.on { border-color: rgba(90, 170, 100, 0.6); background: rgba(60, 120, 60, 0.12); }
+.codex-card.on b { color: #2f6b2f; }
+.codex-sub { margin: 12px 0 4px; font-weight: 700; letter-spacing: 2px; color: #6a2a10; }
+.people-list { display: flex; flex-direction: column; gap: 3px; }
+.people-row { display: grid; grid-template-columns: minmax(110px, 1.3fr) 44px 1fr minmax(80px, 1.2fr); align-items: center; gap: 6px; font-size: 13px; }
+.people-row .dialog-fv { margin: 0; color: #8a6a3a; }
+.people-bar { height: 6px; background: rgba(0, 0, 0, 0.12); border-radius: 3px; overflow: hidden; }
+.people-bar i { display: block; height: 100%; background: linear-gradient(90deg, #d8a860, #e8606a); }
+@media (max-width: 520px) { .people-row { grid-template-columns: 1fr 40px 1fr; } .people-row .bag-desc { display: none; } }

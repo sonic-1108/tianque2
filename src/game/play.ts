@@ -9,7 +9,8 @@ import { REGION_NAME, regionAt } from './outer';
 import { kitOf } from './kit';
 import { chestNear, noteFish, openChest, placed } from './explore';
 import type { Sim } from './sim';
-import { BUYERS, CASES, DEBATES, EXAM_RANKS, FISH, HERB_N, ITEMS, POLICY, SHOPS, WANTS, type ItemKind, type Want } from './economy';
+import { BUYERS, CASES, DEBATES, DISHES, EXAM_RANKS, FISH, HERB_N, ITEMS, POLICY, SHOPS, WANTS, type ItemKind, type Want } from './economy';
+import { fvOff } from './folkFavor';
 import { DAY_S, weatherMix } from './clock';
 import { okSpot } from './animals';
 import { groundHeight } from './world';
@@ -80,7 +81,7 @@ export function deliverVillageLetter(s: Sim, folk: string) {
 
 export function earn(s: Sim, n: number, why?: string) {
   const P = s.progress;
-  if (n > 0) n = Math.round(n * (1 + xwOf(P).coin)); // 修为 · 机缘
+  if (n > 0) n = Math.round(n * (1 + xwOf(P).coin) * (done(P).incense === s.clock.day ? 1.15 : 1)); // 修为 · 机缘; 土地庙's incense today
   P.coins = purse(P) + n;
   if (n > 0) s.text(s.player, `铜钱 +${n}`, '#ffd36a');
   if (why) s.toast(why);
@@ -105,15 +106,16 @@ export function giveXp(s: Sim, n: number) {
 
 /** the court's counsel now standing (three days), and what it does to prices, bandits and horses */
 export const policyNow = (s: Sim) => (s.policy && s.policy.until > s.worldT ? POLICY[s.policy.id] : null);
-export const priceOf = (s: Sim, id: string) => {
+export const priceOf = (s: Sim, id: string, seller?: string) => {
   const base = ITEMS[id].price;
-  const k = (policyNow(s)?.price ?? 1) * warPrice(s) * (1 - repOffHere(s));
+  // 声望 in the land and 好感 with the seller don't add up: the better one counts
+  const k = (policyNow(s)?.price ?? 1) * warPrice(s) * (1 - Math.max(repOffHere(s), fvOff(s.progress, seller)));
   return Math.max(1, Math.round(base * k));
 };
 
 /** buys one: food is eaten on the spot, a service done, the rest goes in the bag (a tool only once) */
-export function buy(s: Sim, id: string): boolean {
-  const P = s.progress, it = ITEMS[id], cost = priceOf(s, id);
+export function buy(s: Sim, id: string, seller?: string): boolean {
+  const P = s.progress, it = ITEMS[id], cost = priceOf(s, id, seller);
   if ((it.kind === 'tool' && (bag(P)[id] ?? 0) > 0) || (it.kind === 'gear' && owned(P).includes(id))) {
     s.toast(`你已经有${it.name}了`);
     return false;
@@ -162,6 +164,17 @@ export function buy(s: Sim, id: string): boolean {
 const FOOD_HEAL: Record<string, number> = { noodle: 0.6, mooncake: 1, feast: 1, tofu: 0.3, tea: 0.2, ginger: 0.2 };
 function eat(s: Sim, id: string) {
   const it = ITEMS[id], p = s.player;
+  const dish = DISHES.find((d) => d.id === id);
+  if (dish) {
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * dish.heal);
+    if (dish.buff) s.buffs[dish.buff.k] = Math.max(s.buffs[dish.buff.k], dish.buff.t);
+    if (dish.warm) {
+      s.snow.warmUntil = s.worldT + dish.warm;
+      s.snow.cold = 0;
+    }
+    s.toast(`吃了${it.name}。${dish.desc}`);
+    return;
+  }
   if (id === 'feast') s.buffs.regen = 180;
   if (id === 'ginger') {
     s.snow.warmUntil = s.worldT + 240;
@@ -310,7 +323,7 @@ export function makeHerbs(): Herb[] {
 }
 export { BOARDS, DRUM };
 
-export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit'; id: number; label: string };
+export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn'; id: number; label: string };
 /** what's within reach to do something with (when nobody is there to talk to and no door) */
 export function touchable(s: Sim): Touch | null {
   const p = s.player.pos;

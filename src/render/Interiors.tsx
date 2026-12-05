@@ -11,6 +11,7 @@ import { Builder, Built, type Mat } from './build';
 import { ROOMS, ROOM_Y, type Furn, type Room, type RoomTheme } from '../game/interiors';
 import type { Sim } from '../game/sim';
 import { RealmScene } from './Realm';
+import { Tudigong } from './Statue';
 
 const rnd = (a: number, b = 0) => {
   const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -187,7 +188,13 @@ function piece(f: Furn, theme: RoomTheme, seed: number): Builder {
       for (const s of [-1, 1]) b.box('gold', s * 1.25, 0.012, 0, 0.1, 0.02, 12);
       break;
     case 'statue': {
-      // 土地公: a round old man seated on his plinth, gold robed, white bearded, a staff
+      // 土地庙: only the plinth; the god on it is the Tripo statue (render/Statue.tsx)
+      if (theme === 'shrine') {
+        b.box('stone', 0, 0, 0.05, 1.6, 0.36, 1.25);
+        b.box('wood', 0, 0.36, 0.05, 1.7, 0.06, 1.35);
+        break;
+      }
+      // (the halls of 轮回 and the 天魔's cave keep the old carved figure)
       b.box('stone', 0, 0, 0, 1.2, 0.9, 0.9);
       b.add('gold', new THREE.CylinderGeometry(0.38, 0.5, 0.9, 14), 0, 1.35, 0);
       b.box('gold', 0, 0.9, 0.2, 0.9, 0.35, 0.6);
@@ -461,6 +468,10 @@ export function Interiors({ sim }: { sim: Sim }) {
         <pointLight key={i} position={[x, r.h - 1.2, z]} color={r.theme === 'throne' ? '#ffd890' : '#ffb46a'} intensity={r.theme === 'throne' ? 34 : 18} distance={r.w * 1.2} decay={1.4} />
       ))}
       <pointLight position={[0, 2.2, r.d / 2 - 0.8]} color="#fff2d8" intensity={6} distance={7} decay={1.6} />
+      {r.theme === 'shrine' &&
+        r.furn
+          .filter((f) => f.k === 'statue')
+          .map((f, i) => <Tudigong key={'god' + i} x={f.x} y={0.42} z={f.z + 0.05} rot={f.ry ?? 0} h={2.2} />)}
       {r.furn
         .filter((f) => f.k === 'map')
         .map((f, i) => (

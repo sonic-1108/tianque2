@@ -1,4 +1,5 @@
 // The page: the start screen until a path is chosen, then the 3D view with the HUD over it.
+import * as FOLK_T from './game/furnish';
 import { whistle } from './game/mounts';
 import { placed } from './game/explore';
 import * as LPT from './game/landplay';
@@ -45,6 +46,7 @@ export function App() {
   (globalThis as any).__T2_SKILLS = SKILLS;
   (globalThis as any).__T2_GROUND = groundHeight;
   (globalThis as any).__T2_ROOMS = ROOMS;
+  (globalThis as any).__T2_FOLK = FOLK_T; // tests: 乡亲, 人情事, 家什
   (globalThis as any).__T2_ROOM_EXIT = roomExit;
   (globalThis as any).__T2_TQ = { c: TQ_POS, gate: tqWorld(0, 30), far: roadPoint(TQ_ROAD, 560), road: roadPoint(TQ_ROAD, 735) };
   const [bigMap, setBigMap] = useState(false);

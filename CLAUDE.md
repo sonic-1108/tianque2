@@ -568,3 +568,34 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   the caravan / dives, chests, talking to folk; the swamp's air doesn't touch them; bosses learn only from the host.
   Test (two node processes through a local relay, two browser pages ran out of memory): `wrangler dev` in relay/ with
   scratch wr's wrangler (port 8787), then scratch co/host.mts and co/guest.mts (common.mts fakes `location` for ?relay=).
+- 乡亲 / 人情事 / 家什 (owner: link everything up; the folk, the facilities and the houses were dull).
+  好感 (`src/game/folkFavor.ts`, a leaf: `P.fv[name]` 0 to 100, tiers 生人 / 相识 10 / 熟络 30 / 交好 60 / 知己 100,
+  `fvOff` a tenth off at 熟络 and a sixth at 知己 through play.ts `priceOf(s, id, seller)` / `buy(s, id, seller)`, the
+  better of it and 声望 counts). `src/game/folk.ts`: tastes by body (`sortOf`, `LIKE_OWN`), `giveGift` (one a day,
+  liked +12, monks and kids refuse wine), the first chat of a day +2, `tierUp` (相识: free 打听; 熟络: a gift back;
+  交好: `HEART` card; 知己: keepsake `ks:<name>` (kind `quest`), titles at 5 / 15 知己), `greeting` (hour, weather,
+  title, `worldRemark` from life.ts, which was never wired before), `chatPool` with `GOSSIP`. 打听: `tellRumor(s, kinds)`
+  picks the nearest unfound chest / cave / view / wonder / den / rival / event / dungeon / gate / herb (by who asks,
+  `newsKinds`), keeps `P.rum` (target in tx / tz, three days), sets the waypoint; 5 文 from strangers. 问路: `wayList`,
+  `s.way` (cyan diamond on minimap and big map, a line in the HUD's 人情 box, cleared within 12 m). `folkNotice`
+  (sim think, master folk): a slip as you pass every ~90 s from one who knows you, wants something or has an errand.
+  人情事 (`src/game/errands.ts`): 18 chains `ERRANDS` (steps: talk `who`, `visit` (some at night), `give` / `pay` /
+  `gain`; errand items `er_*` kind `quest`), `P.er` (step index, 99 done, three at once), offered by the giver once
+  their tier ≥ `need`; rewards coins, xp, favour to all in it, 声望, titles, flags `done['er:'+flag]` that change the
+  world (`errandPlan` in sim live(): the boys train with 赵铁臂 at dawn, 三只手 washes bowls at the noodle stall, 老叫花
+  listens at the teahouse; `cryOf` in render/Calls.tsx: the troupe cries 《青石夜守》; `linesAfter`). HUD `ErrandTracker`,
+  map marks 人 (`errandWays`, installed on the sim as `errandWays` / `errandAt` so folk.ts needn't import errands).
+  家什 (`src/game/furnish.ts`): `furnNear` (nearest piece with something to do, in the piece's own frame; indoors a
+  piece clearly nearer than the person takes F, sim near block) → Touch kind `furn` → `doFurn`: shelves (`BOOKS`,
+  three 《天阙志》 pages: scholar, throne, 石伯's splat room anywhere inside → 书摊老夫子 takes them, title), stoves
+  (panel `cook`, `DISHES` in economy.ts eaten from the bag with buffs; stoves added to tavern, inn, home), inn beds
+  (12 / 6 文, free on a raid night, jianghu `sleep`), shrine altar (3 文: coins x1.15 today, `done.incense`, also 上上签),
+  the throne (title), loom / workbench / desk / drawers (panel `chore`, once a day each), owners' chests at 知己
+  (`CHESTS`), hens, the tavern's brew. Facilities: 听书 (`tellStory`: your chronicle's deeds in the storyteller's words
+  and a rumour, 4 文, every quarter day; 铁嘴张, 张铁嘴, the square's 说书人), 划拳 (`quanThrow`, panel `quan`, 醉汉 / 酒客
+  / 雷五 / 燕七), 求签 at the shrine's old monk (`drawLot` in ui/Dialog.tsx). Dialog: `FolkDialog` (hearts, menus
+  gift / way / offer); panels in `ui/Folk.tsx`; codex tab 人情簿 (`PeopleBook`). Test hook `__T2_FOLK` (furnish.ts).
+  Test: scratch folk/folk.mts (node: every errand end to end, every room's things reachable past the folk, favour
+  tiers, rumours, the way, cooking, story, 划拳, greetings) and folk/folkui.cjs (built game).
+- 土地公: the Tripo statue `public/props/prop-tudigong.glb` (render/Statue.tsx `Tudigong`) on the shrine room's plinth
+  (Interiors) and in the shrine's niche outside (Places.tsx `ShrineGod`); 轮回 and 天魔窟 keep the old carved figure.

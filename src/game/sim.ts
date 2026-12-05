@@ -17,6 +17,9 @@ import { CT_POS } from './court';
 import { makePools, newWar, raidOn, marketShut, shiftDread, stepWar, type War } from './conflict';
 import type { VillageGame } from './villagePlay';
 import { addTitle, bag, doTouch, earn, makeHerbs, policyNow, stepSpar, touchable, type Herb, type Touch } from './play';
+import { folkNotice, stepWay } from './folk';
+import { errandAt, errandPlan, errandWays, stepErrands } from './errands';
+import { doFurn, furnNear, furnTouch } from './furnish';
 import { clockOf, newWeather, stepWeather, SEASONS, type ClockInfo, type Weather } from './clock';
 import { dateOf, hauntsFor, planFor, type Entry, type Plan } from './life';
 import type { Folk } from './places';
@@ -330,6 +333,9 @@ export class Sim {
 
   constructor(progress?: Progress) {
     this.progress = progress ?? load();
+    // 人情事 (errands.ts) as folk.ts sees them, without the two importing each other
+    (this as any).errandWays = () => errandWays(this);
+    (this as any).errandAt = (name: string) => errandAt(this, name);
     try {
       const w = JSON.parse(localStorage.getItem('tq2_world_v1') ?? 'null');
       if (w && typeof w.t === 'number' && isFinite(w.t)) {
@@ -1332,6 +1338,8 @@ export class Sim {
       stepEvents(this, dt);
       stepBreakables(this, dt);
       stepLunhui(this, dt);
+      stepErrands(this, dt);
+      stepWay(this);
       {
         // 修为 past level 30 (xiuwei.ts): a point made
         const xu = takeXwUps();
@@ -1342,7 +1350,7 @@ export class Sim {
           if (xw(P).pts % 10 === 0) this.chron(`你的修为到了「${realmName(xw(P).pts)}」。`);
         }
       }
-      this.touch = (this.near < 0 || (this.fighters[this.near] as any).comp) && this.door === -1 && this.dialog < 0 ? (touchable(this) ?? jhTouch(this) ?? (endTouch(this) as any)) : null;
+      this.touch = (this.near < 0 || (this.fighters[this.near] as any).comp) && this.door === -1 && this.dialog < 0 ? (touchable(this) ?? jhTouch(this) ?? furnTouch(this) ?? (endTouch(this) as any)) : null;
       for (const b of this.bubbles) b.t -= dt;
       if (this.bubbles.length) this.bubbles = this.bubbles.filter((b) => b.t > 0);
     }
@@ -1385,6 +1393,11 @@ export class Sim {
       const t = this.fighters[this.dialog];
       if (!t || t.hp <= 0 || (t as any).away || this.dist(t, pl) > 6) this.dialog = -1;
       else this.near = this.dialog;
+    }
+    // indoors, a thing to do that's clearly nearer than the person (the loom beside the weaver) takes F (furnish.ts)
+    if (this.dialog < 0 && this.near >= 0 && this.indoor >= 0) {
+      const fn = furnNear(this);
+      if (fn && fn.d < nearD - 0.45) this.near = -1;
     }
     // standing on a 传送阵, F is the gate's, however many folk crowd round it (step off the ring to talk to them)
     if (this.dialog < 0 && pl.hp > 0 && gateAt(this)) this.near = -1;
@@ -1516,7 +1529,8 @@ export class Sim {
     }
     else if (inp.interact && this.near < 0 && this.door !== -1 && this.dialog < 0) this.useDoor();
     else if (inp.interact && this.near < 0 && this.touch && this.dialog < 0 && !this.game) {
-      if (JH_TOUCH.includes(this.touch.kind)) doJhTouch(this, this.touch);
+      if (this.touch.kind === 'furn') doFurn(this, this.touch);
+      else if (JH_TOUCH.includes(this.touch.kind)) doJhTouch(this, this.touch);
       else if (END_TOUCH.includes(this.touch.kind)) doEndTouch(this, this.touch);
       else doTouch(this, this.touch);
     }
@@ -1648,6 +1662,8 @@ export class Sim {
     if ((a.planT = (a.planT ?? 0) - dt) <= 0) {
       a.planT = 0.8 + Math.random() * 0.6;
       a.plan = planFor(folk, (a.haunts ??= hauntsFor(folk)), this.clock, this.weather, { alarm: raidOn(this) && Math.hypot(f.pos[0], f.pos[2]) < 220, shut: marketShut(this) });
+      // what you did for them bends their day (errands.ts: the boys at their training, the thief at the noodle stall)
+      if (!raidOn(this)) a.plan = errandPlan(this, folk, a.plan) ?? a.plan;
     }
     const pl: Plan = a.plan;
     let dx = pl.at[0] - f.pos[0], dz = pl.at[1] - f.pos[2];
@@ -1764,6 +1780,8 @@ export class Sim {
         this.live(f, folk, dt);
         if (a.away) return;
       }
+      // one who knows you calls out as you pass (folk.ts)
+      if (folk) folkNotice(this, f, folk, this.dist(f, p));
       const talking = p.hp > 0 && this.dist(f, p) < (folk?.walk || folk?.life ? 4 : 10);
       if (talking || this.fighters[this.dialog] === f) {
         a.wish = [0, 0];

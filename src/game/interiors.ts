@@ -188,6 +188,7 @@ const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'p
         { k: 'table' as const, x, z }, { k: 'bench' as const, x, z: z - 1 }, { k: 'bench' as const, x, z: z + 1 },
       ])),
       { k: 'barrel', x: 7, z: 4.6 }, { k: 'barrel', x: 6.2, z: 5 },
+      { k: 'stove', x: -7, z: -4.6 }, // (furnish.ts: cook here)
     ],
   },
   // a waystation's hall: long tables, the keeper's counter, beds behind screens, travellers' packs
@@ -198,6 +199,7 @@ const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'p
       { k: 'longtable', x: -2.4, z: 0.4 }, { k: 'bench', x: -2.4, z: -0.6 }, { k: 'bench', x: -2.4, z: 1.4 },
       { k: 'longtable', x: -2.4, z: 3.4 }, { k: 'bench', x: -2.4, z: 2.4 }, { k: 'bench', x: -2.4, z: 4.2 },
       { k: 'screen', x: 2.4, z: -1, ry: Math.PI / 2 }, { k: 'bed', x: 4.8, z: -3.4 }, { k: 'bed', x: 4.8, z: 0.4 }, { k: 'chest', x: 3.6, z: 3.8 },
+      { k: 'stove', x: -5.8, z: 2 },
     ],
   },
   // 清风茶楼: the storyteller's desk before a painted screen, tea tables all round, the tea counter and its caddies
@@ -218,7 +220,7 @@ const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'p
     furn: [
       { k: 'bed', x: -2.8, z: -1.6 }, { k: 'screen', x: -1.2, z: -0.4 }, { k: 'rack', x: 3.5, z: -1.2, ry: Math.PI / 2 },
       { k: 'table', x: 0.9, z: 0.9 }, { k: 'stool', x: 0.9, z: 1.8 }, { k: 'stool', x: 0.1, z: 0.9 }, { k: 'chest', x: 3.2, z: 2.1 },
-      { k: 'shelf', x: 1.2, z: -2.8 },
+      { k: 'shelf', x: 1.2, z: -2.8 }, { k: 'stove', x: -2.9, z: 2.1 },
     ],
   },
   // 金銮殿: the dragon throne on its dais under a golden screen, two rows of red pillars, bronze tripods, the red way
@@ -414,7 +416,7 @@ export const ROOM_FOLK: (Folk & { room: number })[] = (() => {
         break;
       case 'elders':
         put('王婆婆', 'npc-granny.glb', -1.8, -1.6, ['孩子，吃了没？锅里还有粥。', '我家老头子年轻时给天阙挑过水呢。', '鸡又跑出去了，看见帮我赶回来。'], { walk: 1.2 });
-        put('王老汉', 'npc-oldman.glb', 2.2, 1.4, ['咳咳，人老了，坐着都累。', '那年天阙的火，烧了三天三夜，山下都看得见。', '你像一个人……算了，老眼昏花。']);
+        put('王老汉', 'npc-oldman.glb', -0.9, 1.1, ['咳咳，人老了，坐着都累。', '那年天阙的火，烧了三天三夜，山下都看得见。', '你像一个人……算了，老眼昏花。']);
         break;
       case 'tavern':
         put('跑堂 · 小六子', 'npc-noodle.glb', 0.5, -3.4, ['客官里边请！要酒要菜您吩咐！', '掌柜的在外头招呼，里头有我。', '那桌划拳的已经喝了三坛了。'], { walk: 4 });

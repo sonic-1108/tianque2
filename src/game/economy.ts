@@ -6,7 +6,7 @@ import { EL, GRADE_NAME, MATS } from './mats';
 import { SHOES, shoeLine } from './shoes';
 import { BREEDS, HOOVES, SADDLES, mountWare } from './mounts';
 
-export type ItemKind = 'food' | 'service' | 'keep' | 'tool' | 'fish' | 'catch' | 'mat' | 'game' | 'gear' | 'mount' | 'pearl';
+export type ItemKind = 'food' | 'service' | 'keep' | 'tool' | 'fish' | 'catch' | 'mat' | 'game' | 'gear' | 'mount' | 'pearl' | 'quest';
 export interface Item {
   id: string;
   name: string;
@@ -78,6 +78,37 @@ export const ITEMS: Record<string, Item> = {
   // the nine elements' stuff for 铸兵 (mats.ts): each foe drops its own
   ...Object.fromEntries(Object.values(MATS).map((m) => [m.id, { id: m.id, name: m.name, price: m.price, kind: 'mat' as ItemKind, desc: `${EL[m.el].name} · ${GRADE_NAME[m.grade]}料。${m.desc}。来自：${m.from}` }])),
 };
+
+/** 下厨 (furnish.ts): what a stove makes of what you fished, hunted and picked; eaten from the bag like any food */
+export interface Dish {
+  id: string;
+  name: string;
+  need: Record<string, number>;
+  /** of your full life, when eaten */
+  heal: number;
+  buff?: { k: 'speed' | 'dmg' | 'regen' | 'haste'; t: number };
+  /** keeps 雪岭's cold off this long (s) */
+  warm?: number;
+  desc: string;
+}
+export const DISHES: Dish[] = [
+  { id: 'd_crucian', name: '鲫鱼汤', need: { crucian: 2 }, heal: 0.5, buff: { k: 'regen', t: 60 }, desc: '奶白的鱼汤，回五成气血，一分钟里慢慢回血' },
+  { id: 'd_shrimp', name: '油爆河虾', need: { shrimp: 2 }, heal: 0.4, buff: { k: 'speed', t: 90 }, desc: '红亮酥脆，回四成气血，一阵子跑得快' },
+  { id: 'd_carp', name: '红烧鲤鱼', need: { carp: 1, wine: 1 }, heal: 0.8, buff: { k: 'dmg', t: 90 }, desc: '杏花酿烧的鲤鱼，回八成气血，一分半里出手更重' },
+  { id: 'd_mandarin', name: '清蒸鳜鱼', need: { mandarin: 1 }, heal: 0.6, buff: { k: 'regen', t: 150 }, desc: '桃花流水鳜鱼肥，回六成气血，两分半里慢慢回血' },
+  { id: 'd_eel', name: '黄鳝面', need: { eel: 1, noodle: 1 }, heal: 1, buff: { k: 'dmg', t: 120 }, desc: '雨天的黄鳝配一碗面，回满气血，两分钟里出手更重' },
+  { id: 'd_crab', name: '蟹黄面', need: { crab: 1, noodle: 1 }, heal: 1, buff: { k: 'regen', t: 90 }, desc: '秋天的蟹黄拌面，回满气血，一分半里慢慢回血' },
+  { id: 'd_sturgeon', name: '鲟鱼汤', need: { sturgeon: 1 }, heal: 1, buff: { k: 'regen', t: 240 }, warm: 300, desc: '冬天凿冰钓的鲟鱼熬汤，回满气血，四分钟里慢慢回血，五分钟不怕冷' },
+  { id: 'd_venison', name: '炙鹿肉', need: { venison: 1 }, heal: 0.4, buff: { k: 'dmg', t: 150 }, desc: '炭火炙的鹿肉，回四成气血，两分半里出手更重' },
+  { id: 'd_hare', name: '红焖兔肉', need: { hare: 1 }, heal: 0.4, buff: { k: 'speed', t: 120 }, desc: '酱色发亮，回四成气血，两分钟里跑得快' },
+  { id: 'd_ginseng', name: '血参汤', need: { herb: 1 }, heal: 1, buff: { k: 'regen', t: 180 }, desc: '一株血参熬的浓汤，回满气血，三分钟里慢慢回血' },
+  { id: 'd_tofu', name: '鱼头豆腐', need: { grass: 1, tofu: 1 }, heal: 0.7, buff: { k: 'regen', t: 90 }, desc: '草鱼头炖豆花，回七成气血，一分半里慢慢回血' },
+  { id: 'd_peach', name: '桃花酥', need: { peach: 3 }, heal: 0.3, buff: { k: 'haste', t: 45 }, desc: '鲜桃做馅的酥饼，回三成气血，跑得飞快一小会儿' },
+];
+for (const d of DISHES) {
+  const cost = Object.entries(d.need).reduce((a, [id, n]) => a + (ITEMS[id]?.price ?? 5) * n, 0);
+  ITEMS[d.id] = { id: d.id, name: d.name, price: Math.round(cost * 1.6), kind: 'food', desc: d.desc };
+}
 
 /** who sells what (by the folk's name) */
 // 坐骑 (mounts.ts): horses, camels, tack and the boat, as wares (buying one gives it)

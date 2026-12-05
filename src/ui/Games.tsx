@@ -6,6 +6,7 @@ import { REGION_NAME } from '../game/outer';
 import { BOOK_NAME, BOOK_PAY, bookCount, bookList, ex, EXPLORE_PAY, explored, known, ZONE_NAME, type BookKind } from '../game/explore';
 import { breed, bondOf, chooseMount, curBreed, HOOVES, mt, SADDLES } from '../game/mounts';
 import { Online } from './Online';
+import { Chore, Cook, PeopleBook, Quan, Story } from './Folk';
 import { Dive, Gudou } from './LandGames';
 import { LunhuiPick } from './Lunhui';
 import { VillagePlay } from './VillagePlay';
@@ -151,6 +152,14 @@ export function Games({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       return <Online sim={sim} onClose={close} />;
     case 'party':
       return <Party sim={sim} onClose={close} />;
+    case 'cook':
+      return <Cook sim={sim} onClose={close} />;
+    case 'chore':
+      return <Chore sim={sim} chore={g.chore} onClose={close} />;
+    case 'quan':
+      return <Quan sim={sim} who={g.who} onClose={close} />;
+    case 'story':
+      return <Story title={g.title} lines={g.lines} onClose={close} />;
   }
   return null;
 }
@@ -384,7 +393,7 @@ function BossBook({ sim }: { sim: Sim }) {
 }
 
 function Codex({ sim, onClose }: { sim: Sim; onClose: () => void }) {
-  const [tab, setTab] = useState<BookKind | 'boss'>('p');
+  const [tab, setTab] = useState<BookKind | 'boss' | 'people'>('p');
   const P = sim.progress;
   const share = explored(sim);
   const next = EXPLORE_PAY.find(([at]) => !ex(P).rw['ex' + at]);
@@ -408,8 +417,11 @@ function Codex({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         <button aria-pressed={tab === 'boss'} onClick={() => setTab('boss')}>
           首领
         </button>
+        <button aria-pressed={tab === 'people'} onClick={() => setTab('people')}>
+          人情簿
+        </button>
       </nav>
-      {tab === 'boss' ? <BossBook sim={sim} /> : <BookPage sim={sim} tab={tab} />}
+      {tab === 'boss' ? <BossBook sim={sim} /> : tab === 'people' ? <PeopleBook sim={sim} /> : <BookPage sim={sim} tab={tab} />}
     </Frame>
   );
 }

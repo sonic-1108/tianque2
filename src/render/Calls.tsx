@@ -6,6 +6,7 @@ import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import { ALL_FOLK } from '../game/interiors';
 import { ANIMALS } from '../game/animals';
+import { cryOf } from '../game/errands';
 
 const texCache = new Map<string, { tex: THREE.CanvasTexture; aspect: number }>();
 function textTex(text: string) {
@@ -77,7 +78,7 @@ export function Calls({ sim }: { sim: Sim }) {
       for (const f of sim.fighters) {
         const i = (f as any).folk;
         if (i === undefined) continue;
-        const cry = ALL_FOLK[i].cry;
+        const cry = cryOf(sim, ALL_FOLK[i]);
         if (!cry?.length || sim.dialog === f.id || (f as any).away) continue;
         // those who keep hours call only while at it (the stall open, the watchman on his round)
         if (ALL_FOLK[i].life && !(f as any).plan?.cry) continue;

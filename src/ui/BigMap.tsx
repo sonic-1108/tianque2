@@ -24,6 +24,8 @@ import { cam } from '../render/Scene';
 import { ex, explored, FOG_N, fogBits, placed } from '../game/explore';
 import { lpPlaces } from '../game/landplay';
 import { DUNGEONS } from '../game/dungeonLayout';
+import { errandWays } from '../game/errands';
+import { freshRumors, wayOf } from '../game/folk';
 
 const mapImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'terrain_color.jpg' }) : null;
 /** the whole 4 km (tools/worldmap.mts); the owner's painted map lies over its middle */
@@ -332,6 +334,49 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         label(`奇遇 · ${EV_NAME[ev.kind]}`, x, y - 12 * u, 12, '#e9d5ff');
       }
       // the quest's goal
+      // 打听 (folk.ts): a dashed circle where the rumour points; 人情事's next stops; the way someone pointed
+      for (const r of freshRumors(sim)) {
+        const x = X(r.x), y = Z(r.z);
+        g.strokeStyle = 'rgba(255, 214, 130, 0.9)';
+        g.lineWidth = 1.6 * u;
+        g.setLineDash([5 * u, 4 * u]);
+        g.beginPath();
+        g.arc(x, y, Math.max(9 * u, r.r * (X(1) - X(0))), 0, Math.PI * 2);
+        g.stroke();
+        g.setLineDash([]);
+        label('闻', x, y + 4 * u, 12, '#ffe0a0');
+        label(r.label, x, y - 14 * u, 11, '#ffe0a0');
+      }
+      for (const e of errandWays(sim)) {
+        const x = X(e.x), y = Z(e.z);
+        g.fillStyle = '#2f7a3a';
+        g.strokeStyle = '#d8f5d0';
+        g.lineWidth = 1.5 * u;
+        g.beginPath();
+        g.arc(x, y, 8 * u, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        label('人', x, y + 4 * u, 11, '#eaffea');
+        label(e.label, x, y - 13 * u, 11, '#bff0c0');
+      }
+      {
+        const w = wayOf(sim);
+        if (w) {
+          const x = X(w.x), y = Z(w.z);
+          g.fillStyle = '#5fe1e8';
+          g.strokeStyle = '#06333a';
+          g.lineWidth = 1.5 * u;
+          g.beginPath();
+          g.moveTo(x, y - 11 * u);
+          g.lineTo(x + 8 * u, y);
+          g.lineTo(x, y + 11 * u);
+          g.lineTo(x - 8 * u, y);
+          g.closePath();
+          g.fill();
+          g.stroke();
+          label(`指路 · ${w.label}`, x, y + 24 * u, 12, '#9ff3f7');
+        }
+      }
       const qt = questTarget(sim);
       const q = QUESTS[sim.progress.quest.idx];
       if (qt) {

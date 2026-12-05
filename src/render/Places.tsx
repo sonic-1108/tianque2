@@ -3,6 +3,7 @@
 // house.glb props listed in BUILDINGS (drawn by World's Village).
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { Tudigong } from './Statue';
 import { Builder, Built } from './build';
 import { groundHeight } from '../game/world';
 import { PLACES, placeAt, type Place } from '../game/places';
@@ -89,8 +90,9 @@ function shrine() {
   b.box('wood', 0, 3.55, 0, 5, 0.3, 4.6);
   b.roof(0, 3.85, 0, 4.6, 4.2, 2.2, 1.0, 'tile');
   // the god's niche and the altar, a bronze burner with smoke-dark sticks, a stone lantern each side
-  b.box('dark', 0, 1.6, -0.25, 1.6, 1.6, 0.1);
-  b.box('stone', 0, 1.6, -0.5, 0.7, 1.1, 0.5);
+  b.box('dark', 0, 1.45, -0.3, 1.8, 1.9, 0.1);
+  // the ledge the god sits on (the god is the Tripo statue, render/Statue.tsx)
+  b.box('stone', 0, 1.3, -0.05, 1.4, 0.15, 0.6);
   b.box('plank', 0, 0.55, 0.6, 2, 0.9, 0.8);
   b.col('bronze', 0, 0, 4.6, 0.55, 0.7, 10);
   for (let k = 0; k < 3; k++) b.box('dark', -0.15 + k * 0.15, 0.7, 4.6, 0.03, 0.5, 0.03);
@@ -333,11 +335,19 @@ function Carved() {
   );
 }
 
+/** 土地公 in the shrine's niche, over the altar */
+function ShrineGod() {
+  const p = PLACES.find((q) => q.kind === 'shrine');
+  if (!p) return null;
+  const [x, z] = placeAt(p, 0, 0.05);
+  return <Tudigong x={x} y={groundHeight(p.x, p.z) - 0.05 + 1.45} z={z} rot={p.rot} h={1.3} view={160} />;
+}
 export function Places() {
   const parts = useMemo(buildPlaces, []);
   return (
     <>
       <Built parts={parts} />
+      <ShrineGod />
       <Banners />
       <Carved />
     </>
