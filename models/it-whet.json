@@ -1,8 +1,8 @@
 {
   "name": "it-whet",
   "kind": "prop",
-  "prompt": "A long whetstone with a sharpened steel blade lying across it, game asset, realistic, detailed textures, clean topology, isolated object, no surroundings",
-  "task": "ef102783-419b-4439-84fa-ae3866c6cd55",
+  "prompt": "A long grey sharpening whetstone on a small wooden block, with an old Chinese saber blade resting across it, game asset, realistic, detailed textures, clean topology, isolated object, no surroundings",
+  "task": "cfc0e2b6-d88f-4089-aad4-2e0713d80390",
   "faces": 10000,
   "credits": 30
 }
