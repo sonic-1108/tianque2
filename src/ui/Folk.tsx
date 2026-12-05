@@ -9,6 +9,8 @@ import { CHORES, QUAN_CALL, QUAN_STAKE, choreDone, cook, cookable, quanDone, qua
 import { ERRANDS, erDone, erState, stepOf } from '../game/errands';
 import { FV_TIERS, fvAll, fvTier, shortName } from '../game/folkFavor';
 import { folkByName, tasteOf } from '../game/folk';
+import { Pic, facePic } from './Codex';
+import { NPCS } from '../game/quests';
 
 function Frame({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
   return (
@@ -242,6 +244,7 @@ export function Story({ title, lines, onClose }: { title: string; lines: string[
 }
 
 // ---------------------------------------------------------------- 人情簿 (a page of the codex)
+const modelOf = (name: string) => folkByName(name)?.model ?? NPCS.find((n) => n.name === name)?.model ?? '';
 export function PeopleBook({ sim }: { sim: Sim }) {
   const P = sim.progress;
   const st = erState(sim);
@@ -251,37 +254,37 @@ export function PeopleBook({ sim }: { sim: Sim }) {
   const doneN = ERRANDS.filter((e) => erDone(sim, e)).length;
   return (
     <>
-      <div className="codex-pay">
-        人情事办成 {doneN}/{ERRANDS.length} · 办成 6 件得名号「古道热肠」，全办成得「有求必应」 · 知己 5 位「人缘极好」，15 位「四海之内皆兄弟」
-      </div>
-      <div className="codex-grid">
+      <div className="codex-pay">人情事办成 {doneN}/{ERRANDS.length} · 6 件得「古道热肠」，全办成得「有求必应」 · 知己 5 位「人缘极好」，15 位「四海之内皆兄弟」</div>
+      <div className="cx-wall people">
         {ERRANDS.map((e) => {
           const k = st[e.id];
           const isDone = erDone(sim, e);
           const on = k !== undefined && !isDone;
           const met = (fvAll(P)[e.from]?.f ?? 0) > 0 || on || isDone;
           return (
-            <div key={e.id} className={'codex-card' + (isDone ? ' got' : on ? ' on' : '')}>
+            <div key={e.id} className={'cx-card' + (isDone ? ' got' : on ? ' on' : '')} title={on ? stepOf(sim, e)?.hint : ''}>
+              <Pic src={facePic(modelOf(e.from))} name={e.from} dark={!met} />
               <b>{met ? e.title : '？？？'}</b>
-              <span>{isDone ? `办成了 · ${shortName(e.from)}` : on ? stepOf(sim, e)?.hint : met ? `去找${shortName(e.from)}${e.need ? `（要先${FV_TIERS[e.need].name}）` : ''}` : '多跟乡亲聊聊'}</span>
+              <span>{isDone ? `办成了 · ${shortName(e.from)}` : on ? stepOf(sim, e)?.hint : met ? `找${shortName(e.from)}${e.need ? `（先${FV_TIERS[e.need].name}）` : ''}` : '多跟乡亲聊聊'}</span>
             </div>
           );
         })}
       </div>
       <div className="codex-sub">乡亲 · 好感</div>
-      <div className="people-list">
-        {fv.length === 0 && <div className="game-tip">还没跟谁熟起来。天天打个招呼，送对了礼，就熟了。</div>}
+      {fv.length === 0 && <div className="game-tip">还没跟谁熟起来。天天打个招呼，送对了礼，就熟了。</div>}
+      <div className="cx-wall people">
         {fv.map(([name, r]) => {
           const t = fvTier(P, name), folk = folkByName(name);
           const likes = folk && t >= 1 ? tasteOf(folk).like.slice(0, 3).map((id) => ITEMS[id]?.name).filter(Boolean).join('、') : '';
           return (
-            <div key={name} className="people-row">
-              <b>{name}</b>
+            <div key={name} className="cx-card got" title={likes ? `喜欢${likes}` : ''}>
+              <Pic src={facePic(modelOf(name))} name={name} />
+              <b>{shortName(name)}</b>
               <span className={`dialog-fv tier${t}`}>{FV_TIERS[t].name}</span>
               <i className="people-bar">
                 <i style={{ width: `${r.f}%` }} />
               </i>
-              <span className="bag-desc">{likes ? `喜欢${likes}` : ''}</span>
+              {likes && <span>喜欢{likes}</span>}
             </div>
           );
         })}

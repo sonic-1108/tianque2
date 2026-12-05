@@ -599,3 +599,10 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   tiers, rumours, the way, cooking, story, 划拳, greetings) and folk/folkui.cjs (built game).
 - 土地公: the Tripo statue `public/props/prop-tudigong.glb` (render/Statue.tsx `Tudigong`) on the shrine room's plinth
   (Interiors) and in the shrine's niche outside (Places.tsx `ShrineGod`); 轮回 and 天魔窟 keep the old carved figure.
+- 图鉴 as pictures (owner: all text, nobody reads it; `ui/Codex.tsx` `PicBook`, `Pic`, `facePic`, `bodyPic`): cards on
+  a wall, dark shapes for what isn't found, a detail view with a big picture. Pictures in `public/codex/`: beasts
+  `b-<kind>`, folk faces `p-npc-*` and bosses `boss-*` cut from the Tripo previews on the tripo-models branch, fish
+  `cx-f-<id>` and treasures `cx-<id with dashes>` made for it on Tripo (Tripo names take no underscores), places
+  `pl-<site id>` and wonders `w-<id>` round windows on the map. Scripts in scratch codex/: pull.py (previews → 384 px
+  webp; `p` cuts a portrait round the head), places.py (map windows, needs sites.json from dump.mts). 人情簿 and the
+  boss book show faces and bodies. Wonders are still map windows (in-engine pictures would be better).

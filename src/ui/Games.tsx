@@ -7,6 +7,7 @@ import { BOOK_NAME, BOOK_PAY, bookCount, bookList, ex, EXPLORE_PAY, explored, kn
 import { breed, bondOf, chooseMount, curBreed, HOOVES, mt, SADDLES } from '../game/mounts';
 import { Online } from './Online';
 import { Chore, Cook, PeopleBook, Quan, Story } from './Folk';
+import { Pic, PicBook, bodyPic } from './Codex';
 import { Dive, Gudou } from './LandGames';
 import { LunhuiPick } from './Lunhui';
 import { VillagePlay } from './VillagePlay';
@@ -364,6 +365,9 @@ function BossBook({ sim }: { sim: Sim }) {
       <div className="codex-pay">首领从你身上学招：你用暗器它学闪，你打连招它学拆，你绕背它学绕，你放阵和大招它学避，你闪躲、后撤、吃药它学追。学得越多越难打，打赢给得越多。红血（三成五血以下）时更快更狠，学得也更快。</div>
       {all.map(([name, m]) => (
         <div key={name} className="boss-card">
+          <div className="boss-pic">
+            <Pic src={bodyPic(sim.fighters.find((f) => f.name === name)?.model ?? '')} name={name} />
+          </div>
           <div className="boss-head">
             <b>{name}</b>
             <span>
@@ -436,17 +440,7 @@ function BookPage({ sim, tab }: { sim: Sim; tab: BookKind }) {
       <div className="codex-pay">
         {n}/{all} · 收齐一半 {half} 文{E.rw[tab + 'half'] ? '（已得）' : ''} · 收全 {full} 文和名号「{title}」{E.rw[tab + 'all'] ? '（已得）' : ''}
       </div>
-      <div className="codex-grid">
-        {list.map((x) => {
-          const got = known(P, tab, x.id);
-          return (
-            <div key={tab + x.id} className={'codex-card' + (got ? ' got' : '')}>
-              <b>{got ? x.name : '？？？'}</b>
-              <span>{got ? (x.zone ? ZONE_NAME[x.zone] : '已收录') : x.hint || '还没见过'}</span>
-            </div>
-          );
-        })}
-      </div>
+      <PicBook key={tab} sim={sim} kind={tab} />
     </>
   );
 }
