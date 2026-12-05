@@ -605,4 +605,13 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   `cx-f-<id>` and treasures `cx-<id with dashes>` made for it on Tripo (Tripo names take no underscores), places
   `pl-<site id>` and wonders `w-<id>` round windows on the map. Scripts in scratch codex/: pull.py (previews → 384 px
   webp; `p` cuts a portrait round the head), places.py (map windows, needs sites.json from dump.mts). 人情簿 and the
-  boss book show faces and bodies. Wonders are still map windows (in-engine pictures would be better).
+  boss book show faces and bodies. Wonders are still map windows: software-rendered shots here came out dark and flat
+  (scratch codex/shoot.cjs + shots.json from shots.mts, kept for a GPU), and Atlas text-to-image still says
+  CREDITS_UNAVAILABLE (2026-12-05).
+- Pictures everywhere (owner: less text): talks show the speaker's face (`dialog-face`, `facePic(model)` for folk and
+  the three village NPCs); wares, gifts, the bag and the stove show each thing's picture (`itemPic` in ui/Codex.tsx:
+  Tripo renders `public/codex/it-<id with _ and : as ->` made for it (scratch codex/items.tsv), fish and pearls from
+  the codex, beasts for mounts, a keepsake shows its giver's face; materials and errand things get a seal with the
+  first character). 组队: a guest talks to folk and uses a room's things on its own save (`guestFolk` in net/coop.ts;
+  not the inn's bed, it would run the guest's clock away from the host's); guests run `stepErrands` / `stepWay` too.
+  Test: scratch folk/guest.mts, codex/ui3.cjs (built game: face, wares, gift menu, bag, stove).

@@ -7,7 +7,8 @@ import { BOOK_NAME, BOOK_PAY, bookCount, bookList, ex, EXPLORE_PAY, explored, kn
 import { breed, bondOf, chooseMount, curBreed, HOOVES, mt, SADDLES } from '../game/mounts';
 import { Online } from './Online';
 import { Chore, Cook, PeopleBook, Quan, Story } from './Folk';
-import { Pic, PicBook, bodyPic } from './Codex';
+import { Pic, PicBook, bodyPic, itemPic } from './Codex';
+import { folkByName } from '../game/folk';
 import { Dive, Gudou } from './LandGames';
 import { LunhuiPick } from './Lunhui';
 import { VillagePlay } from './VillagePlay';
@@ -475,8 +476,9 @@ function Bag({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       {items.length === 0 && <div className="game-tip">包袱里空空的。去青石集逛逛吧。</div>}
       <div className="bag-list">
         {items.filter(([id]) => !MATS[id]).map(([id, n]) => (
-          <div key={id} className="bag-item">
-            <div>
+          <div key={id} className="bag-item with-ico">
+            <Pic src={itemPic(id, (nm) => folkByName(nm)?.model)} name={ITEMS[id]?.name ?? id} small />
+            <div className="bag-text">
               <b>{ITEMS[id]?.name ?? id}</b> × {n}
               <div className="bag-desc">{ITEMS[id]?.desc}</div>
             </div>

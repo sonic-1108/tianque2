@@ -744,3 +744,21 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .boss-pic { grid-row: span 2; }
 .boss-pic .cx-pic { background: radial-gradient(circle at 50% 40%, #6a3a2a, #2a1610); border-radius: 8px; }
 @media (max-width: 560px) { .cx-detail { grid-template-columns: 1fr; } .boss-card { grid-template-columns: 64px 1fr; } }
+/* faces in talks, pictures on wares, gifts, the bag, the stove */
+.dialog.has-face { padding-left: 128px; min-height: 120px; }
+.dialog-face { position: absolute; left: 12px; top: 12px; width: 104px; height: 104px; border-radius: 8px; overflow: hidden; border: 1px solid var(--gold); background: radial-gradient(circle at 50% 38%, #6a5638, #2a2016); }
+.dialog-face .cx-pic { width: 100%; height: 100%; object-fit: cover; filter: none; }
+.cx-pic.small { width: 30px; height: 30px; flex: none; aspect-ratio: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+.cx-none.small { display: inline-flex; width: 26px; height: 26px; margin: 2px; font-size: 13px; border-width: 1px; }
+.dialog-btns button.with-ico { display: inline-flex; align-items: center; gap: 5px; padding-left: 5px; }
+.dialog-btns button.with-ico .cx-pic.small { width: 28px; height: 28px; }
+.bag-item.with-ico { gap: 10px; }
+.bag-item.with-ico .cx-pic.small { width: 44px; height: 44px; }
+.bag-item.with-ico .bag-text { flex: 1; }
+.cook-row .cx-pic.small { width: 54px; height: 54px; }
+.cook-text { flex: 1; }
+.cook-need { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px 0; font-size: 12px; color: #9a5a3a; }
+.cook-need span { display: inline-flex; align-items: center; gap: 3px; }
+.cook-need span.have { color: #2f6b2f; }
+.cook-need .cx-pic.small { width: 22px; height: 22px; }
+@media (max-width: 560px) { .dialog.has-face { padding-left: 18px; padding-top: 74px; } .dialog-face { width: 60px; height: 60px; } }

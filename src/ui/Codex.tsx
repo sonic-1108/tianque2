@@ -16,6 +16,21 @@ export const picOf = (kind: BookKind, id: string) => {
   return `${BASE}w-${id}.webp`;
 };
 export const facePic = (model: string) => `${BASE}p-${model.replace(/\.glb$/, '')}.webp`;
+const FISH_IDS = new Set(['crucian', 'grass', 'carp', 'eel', 'mandarin', 'goldcarp', 'shrimp', 'crab', 'sturgeon']);
+/** a bag thing's picture: the Tripo render made for it (it-*), the codex's own for fish, beasts for mounts, the
+ *  giver's face for a keepsake; materials and errand things have none (Pic draws a seal) */
+export function itemPic(id: string, faceOf?: (name: string) => string | undefined): string {
+  if (FISH_IDS.has(id)) return `${BASE}cx-f-${id}.webp`;
+  if (id === 'nanzhu') return `${BASE}cx-sea-pearl.webp`;
+  if (id === 'hen') return `${BASE}b-hen.webp`;
+  if (id.startsWith('m:')) return `${BASE}b-${/tuo/.test(id) ? 'camel' : 'horse'}.webp`;
+  if (id.startsWith('ks:')) {
+    const m = faceOf?.(id.slice(3));
+    return m ? facePic(m) : `${BASE}none.webp`;
+  }
+  if (id.startsWith('er_') || /_(c|r|x)$/.test(id) || id === 'iron' || id === 'hide' || id === 'xuan') return `${BASE}none.webp`;
+  return `${BASE}it-${id.replace(/[_:]/g, '-')}.webp`;
+}
 export const bodyPic = (model: string) => `${BASE}${model.replace(/\.glb$/, '')}.webp`;
 
 const BEAST_TEXT: Record<string, string> = {
@@ -53,10 +68,13 @@ const CURIO_TEXT: Record<string, string> = {
 const PLACE_KIND: Record<string, string> = { town: '城镇', place: '去处', view: '望景', cave: '秘洞', wild: '野外' };
 
 /** a picture that hides itself if the file isn't there yet (a seal-like circle with the first character stands in) */
-export function Pic({ src, name, dark, round }: { src: string; name: string; dark?: boolean; round?: boolean }) {
+export function Pic({ src, name, dark, round, small }: { src: string; name: string; dark?: boolean; round?: boolean; small?: boolean }) {
   const [bad, setBad] = useState(false);
-  if (bad) return <div className={'cx-pic cx-none' + (dark ? ' dark' : '')}>{dark ? '？' : name.slice(0, 1)}</div>;
-  return <img className={'cx-pic' + (dark ? ' dark' : '') + (round ? ' round' : '')} src={src} alt={dark ? '' : name} loading="lazy" onError={() => setBad(true)} />;
+  const sm = small ? ' small' : '';
+  // the first character of the name stands in (skipping 买 / 卖 / 送 on a shop's button)
+  const ch = name.replace(/^(买|卖|送上|送)/, '').slice(0, 1);
+  if (bad || src.endsWith('/none.webp')) return <span className={'cx-pic cx-none' + sm + (dark ? ' dark' : '')}>{dark ? '？' : ch}</span>;
+  return <img className={'cx-pic' + sm + (dark ? ' dark' : '') + (round ? ' round' : '')} src={src} alt={dark ? '' : name} loading="lazy" onError={() => setBad(true)} />;
 }
 
 type Entry = { id: string; name: string; hint: string; zone?: string; got: boolean; pic: string; text: string; sub: string };

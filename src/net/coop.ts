@@ -15,6 +15,9 @@ import { openRelay, type Relay } from './relay';
 import { roomAt } from '../game/interiors';
 import { DG, dgDo, dgTouch, pushGates } from '../game/dungeon';
 import { stepExplore } from '../game/explore';
+import { doFurn, furnNear, furnTouch } from '../game/furnish';
+import { stepErrands } from '../game/errands';
+import { stepWay } from '../game/folk';
 import { nodesOf } from '../game/bossmind';
 import { saddleH } from '../game/mounts';
 
@@ -519,6 +522,38 @@ function applySnap(s: Sim, m: any) {
   s.end.tower = m.end?.tower ? { ...m.end.tower, ids: m.end.tower.ids.map(mapId), t: 0, giant: -1 } : null;
 }
 
+/** a guest talks to folk and uses a house's things on its own save (favour, gifts, rumours, errands, shops, the
+ *  stove, the books); the inn's bed is left out (sleeping would run my clock away from the host's) */
+function guestFolk(s: Sim, interact: boolean) {
+  const S = s as any, me = s.player;
+  const d = (f: Fighter) => Math.hypot(f.pos[0] - me.pos[0], f.pos[2] - me.pos[2]);
+  if (s.dialog >= 0) {
+    const t = s.fighters[s.dialog];
+    if (!t || (t as any).away || d(t) > 6 || (interact && !s.game)) s.dialog = -1;
+    s.near = s.dialog;
+    return;
+  }
+  s.near = -1;
+  let nd = 3.6;
+  for (const f of s.fighters)
+    if (f.master && !(f as any).away && !(f as any).ghost && d(f) < nd) {
+      s.near = f.id;
+      nd = d(f);
+    }
+  const fn = s.indoor >= 0 ? furnNear(s) : null;
+  if (fn && fn.act !== 'inn' && fn.d < nd - 0.45) {
+    s.near = -1;
+    s.touch = furnTouch(s);
+  }
+  if (!interact || s.game || me.hp <= 0) return;
+  if (s.near >= 0) {
+    s.dialog = s.near;
+    const t = s.fighters[s.dialog] as any;
+    S.faceTo(me, t.pos[0], t.pos[2]);
+    s.talk(t.role, t.folk !== undefined ? t.name : undefined);
+  } else if (s.touch?.kind === 'furn') doFurn(s, s.touch);
+}
+
 /** the guest's frame in place of the sim's step: my own walking at once, everyone else eased toward the host's word */
 export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: number; attack: boolean; dodge: boolean; jump: boolean; skills: boolean[]; ultHeld: boolean; interact: boolean }) {
   const S = s as any;
@@ -542,6 +577,10 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
   const dt0 = dgTouch(s);
   s.touch = dt0 && (dt0.kind === 'dglever' || dt0.kind === 'dgcrank' || dt0.kind === 'dgfire') ? ({ kind: dt0.kind, id: dt0.id, label: dt0.label } as any) : null;
   if (inp.interact && s.touch) coop.relay?.send({ t: 'use', gid: coop.gid });
+  else guestFolk(s, inp.interact);
+  // my own errands' places to reach, and the way someone pointed me (errands.ts, folk.ts)
+  stepErrands(s, dt);
+  stepWay(s);
   // everyone else: toward where the host last said
   const k = 1 - Math.exp(-dt * 10);
   for (const [id, t] of coop.target) {

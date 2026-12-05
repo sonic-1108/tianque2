@@ -9,7 +9,7 @@ import { CHORES, QUAN_CALL, QUAN_STAKE, choreDone, cook, cookable, quanDone, qua
 import { ERRANDS, erDone, erState, stepOf } from '../game/errands';
 import { FV_TIERS, fvAll, fvTier, shortName } from '../game/folkFavor';
 import { folkByName, tasteOf } from '../game/folk';
-import { Pic, facePic } from './Codex';
+import { Pic, facePic, itemPic } from './Codex';
 import { NPCS } from '../game/quests';
 
 function Frame({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
@@ -67,13 +67,17 @@ export function Cook({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       <div className="cook-list">
         {list.map(({ d, ok }) => (
           <div key={d.id} className={'cook-row' + (ok ? ' ok' : '')}>
-            <div>
+            <Pic src={itemPic(d.id)} name={d.name} small />
+            <div className="cook-text">
               <b>{d.name}</b>
               {(B[d.id] ?? 0) > 0 && <span className="cook-have"> · 包袱里 {B[d.id]}</span>}
-              <div className="bag-desc">
-                {Object.entries(d.need)
-                  .map(([id, n]) => `${ITEMS[id]?.name ?? id} ${Math.min(B[id] ?? 0, n)}/${n}`)
-                  .join(' · ')}
+              <div className="cook-need">
+                {Object.entries(d.need).map(([id, n]) => (
+                  <span key={id} className={(B[id] ?? 0) >= n ? 'have' : ''}>
+                    <Pic src={itemPic(id)} name={ITEMS[id]?.name ?? id} small />
+                    {ITEMS[id]?.name ?? id} {Math.min(B[id] ?? 0, n)}/{n}
+                  </span>
+                ))}
               </div>
               <div className="bag-desc">{d.desc}</div>
             </div>

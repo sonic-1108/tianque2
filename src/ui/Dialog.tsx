@@ -20,6 +20,7 @@ import { FV_TIERS, fvOf, fvTier, shortName } from '../game/folkFavor';
 import { askRumor, chatPool, chatted, dirWord, farWord, giftable, greeting, setWay, tasteOf, wayList, giveGift } from '../game/folk';
 import { acceptErrand, doStep, laterOf, offersOf, stepLack, stepOf, stepsAt, linesAfter, type Errand } from '../game/errands';
 import { QUAN_STAKE, STORY_COST, giveTqPages, storyReady, tellStory, tqPages } from '../game/furnish';
+import { Pic, facePic, itemPic } from './Codex';
 import { GIFTS, PARTY_MAX, RIVALS, arenaState, callComp, comps, giftTo, party, setMode, startArena, type Comp } from '../game/jianghu';
 
 /** 1 to 9 press a talk's buttons in order (the mouse works too) */
@@ -74,7 +75,7 @@ const VILLAGE_LEADERS = {
 /** what you can do with a folk besides talk: buy, sell, give what they wished for, play their game */
 // (轮回秘境: lunhui.ts)
 function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () => void, seller?: string) {
-  const out: { label: string; go: () => void; hot?: boolean; off?: boolean }[] = [];
+  const out: { label: string; icon?: string; go: () => void; hot?: boolean; off?: boolean }[] = [];
   const P = sim.progress, B = bag(P), D = done(P), c = sim.clock;
   for (const action of snowRouteActions(sim, name)) {
     out.push({ label: action.label, hot: true, go: () => (action.act(), changed()) });
@@ -92,7 +93,7 @@ function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () 
   for (const id of SHOPS[name] ?? []) {
     const it = ITEMS[id];
     const lock = it.rep && repTier(sim.progress, it.rep[0]) < it.rep[1] ? `（要${REGION_NAME[it.rep[0]]}${REP_TIERS[it.rep[1]].name}）` : '';
-    out.push({ label: `买${it.name} · ${priceOf(sim, id, seller)}文${lock}`, go: () => (buy(sim, id, seller), changed()), off: (it.kind === 'tool' && (B[id] ?? 0) > 0) || !!lock });
+    out.push({ label: `买${it.name} · ${priceOf(sim, id, seller)}文${lock}`, icon: itemPic(id), go: () => (buy(sim, id, seller), changed()), off: (it.kind === 'tool' && (B[id] ?? 0) > 0) || !!lock });
   }
   if (name === '面摊 · 胖大海' && c.festival?.name === '中秋') out.push({ label: `买月饼 · ${priceOf(sim, 'mooncake')}文`, go: () => (buy(sim, 'mooncake'), changed()) });
   const kinds = BUYERS[name];
@@ -356,9 +357,9 @@ function FolkDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => void;
   const t = tasteOf(folk), tier = fvTier(sim.progress, name);
   const gifts = giftable(sim);
 
-  let buttons: { label: string; go: () => void; hot?: boolean; off?: boolean }[] = [];
+  let buttons: { label: string; go: () => void; hot?: boolean; off?: boolean; icon?: string }[] = [];
   if (menu === 'gift') {
-    buttons = gifts.map((g) => ({ label: `${ITEMS[g.id].name}（${g.n}）${tier >= 1 && t.like.includes(g.id) ? ' ♥' : ''}`, hot: tier >= 1 && t.like.includes(g.id), go: () => {
+    buttons = gifts.map((g) => ({ label: `${ITEMS[g.id].name}（${g.n}）${tier >= 1 && t.like.includes(g.id) ? ' ♥' : ''}`, icon: itemPic(g.id), hot: tier >= 1 && t.like.includes(g.id), go: () => {
       setSay(giveGift(sim, folk, g.id) || '……');
       setMenu('main');
       refresh();
@@ -407,7 +408,10 @@ function FolkDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => void;
   }
   const likes = tier >= 1 ? t.like.slice(0, 3).map((id) => ITEMS[id]?.name).filter(Boolean).join('、') : '';
   return (
-    <div className="dialog talk-in" ref={box} key={f.id}>
+    <div className="dialog talk-in has-face" ref={box} key={f.id}>
+      <div className="dialog-face">
+        <Pic src={facePic(folk.model)} name={name} />
+      </div>
       <div className="dialog-name">
         {name}
         {act && <span className="dialog-act"> · {act}</span>}
@@ -418,7 +422,8 @@ function FolkDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => void;
       </div>
       <div className="dialog-btns numbered">
         {buttons.map((a, i) => (
-          <button key={i} className={a.hot ? 'hot' : ''} disabled={a.off} onClick={a.go}>
+          <button key={i} className={(a.hot ? 'hot' : '') + (a.icon ? ' with-ico' : '')} disabled={a.off} onClick={a.go}>
+            {a.icon && <Pic src={a.icon} name={a.label} small />}
             {a.label}
           </button>
         ))}
@@ -508,7 +513,10 @@ function VillageDialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => vo
     }
   }
   return (
-    <div className="dialog talk-in" ref={box}>
+    <div className="dialog talk-in has-face" ref={box}>
+      <div className="dialog-face">
+        <Pic src={facePic(npc.model)} name={npc.name} />
+      </div>
       <div className="dialog-name">{npc.name}</div>
       <div className="dialog-body">{body}</div>
       <div className="dialog-btns numbered">
