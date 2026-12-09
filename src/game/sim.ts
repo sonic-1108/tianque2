@@ -4,6 +4,8 @@ import { addRep } from './rep';
 import { stepExplore } from './explore';
 import { makeLandPlay, stepLandPlay } from './landplay';
 import { makeDungeons, stepDungeon } from './dungeon';
+import { makeTwin, stepTwin, twFilter, twRespawn, twSpd, twTaken, twThink, twWish, twinFloor, TW } from './twin';
+import { twDown } from './twinBoss';
 import { bmBeaten, bmDealt, bmTaken, bmThink, bmTick, bmWon } from './bossmind';
 import { freezes, regionAt } from './outer';
 import { REGION_FOLK } from './regions';
@@ -36,6 +38,7 @@ const floorAt = (x: number, z: number, y?: number) => {
   if (room) {
     const R = roomRealm(room);
     if (R) return realmFloor(R, x, z); // a 秘境: the floor its splats show
+    if (room.theme === 'twin') return Math.max(twinFloor(room, x, z), y === undefined ? -Infinity : buildingFloor(x, z, y)); // 天工阙: its pit and chasm drop away
     return Math.max(ROOM_Y, y === undefined ? -Infinity : buildingFloor(x, z, y)); // in a room: its floor, or the bench you're on
   }
   return Math.max(groundHeight(x, z), ICE.on && freezes(x, z) ? WATER_Y : WATER_Y - 1.1, y === undefined ? -Infinity : buildingFloor(x, z, y));
@@ -441,6 +444,8 @@ export class Sim {
     makeLandPlay(this);
     // 副本 (dungeon.ts): each dungeon's men, benched in its room
     makeDungeons(this);
+    // 双人副本 天工阙 (twin.ts): its automatons, 公输灵 and the colossus, benched in its hall
+    makeTwin(this);
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -774,6 +779,11 @@ export class Sim {
       dmg = r.dmg;
       o = r.o;
     }
+    // 天工阙: the seals and shields, the shield bearers' fronts, 阴阳合击, the colossus' armour and cores
+    if ((def as any).tw) {
+      dmg = twTaken(this, att, def, dmg, o);
+      if (dmg <= 0) return 0;
+    }
     if ((def as any).giant) dmg = giantTakes(def, dmg);
     dmg = Math.max(1, Math.round(dmg));
     // 萧承乾 never falls as a man: at half his life he becomes the avatar
@@ -898,15 +908,26 @@ export class Sim {
       onPlayerDown(this);
       if (this.lh.run) endLunhui(this, 'down');
       eventPlayerDown(this);
-      const at = inTower ? null : giantRespawn(this);
+      const tw = twRespawn(this, def);
+      if (tw) twDown(this, def); // 天工阙: a lamp of life goes out
+      const at = inTower ? null : tw ?? giantRespawn(this);
       (def as any).giantRes = at;
       this.toast(at ? `你被${att.name}打倒了 · 4 秒后在战场边上站起来，它的伤还在` : `你被${att.name}打倒了 · 4 秒后回到村子`);
       return;
     }
     if ((def as any).remote) {
-      // a guest's body gets up beside you a few seconds later
+      // a guest's body gets up beside you a few seconds later (in 天工阙, at the start of the stretch, a lamp out)
       def.respawn = 6;
-      def.home = [this.player.pos[0] + 2, this.player.pos[2] + 2];
+      const tw = twRespawn(this, def);
+      if (tw) twDown(this, def);
+      def.home = tw ?? [this.player.pos[0] + 2, this.player.pos[2] + 2];
+      return;
+    }
+    if ((def as any).twPartner) {
+      // 公输灵 patches herself up and is back in a few seconds
+      def.respawn = 8;
+      def.home = twRespawn(this, def) ?? def.home;
+      this.toast('公输灵倒下了：「机关还能修……给我几息！」');
       return;
     }
     if (def.team === 'ally') {
@@ -1310,7 +1331,7 @@ export class Sim {
       const ride = this.riding >= 0 ? rideMul(this, this.animals[this.riding]) * (policyNow(this)?.ride ?? 1) * (1 + G.ride) : sailing(this) ? 1.75 : 1;
       // (a 糖葫芦 and a 神行符 don't add up: the stronger one counts; sure-footed boots on 雪岭 never slow)
       const boost = Math.max(B.speed > 0 ? 1.25 : 1, B.haste > 0 ? 1.4 : 1);
-      (pl as any).spdMul = boost * ride * (1 + G.spd) * (1 + xwOf(this.progress).spd) * (lhMods(this)?.spd ?? 1) * kitSpeed(pl) * (this.riding >= 0 ? 1 : G.snow ? Math.max(1, snowSpeed(this, pl)) : snowSpeed(this, pl));
+      (pl as any).spdMul = boost * ride * (1 + G.spd) * (1 + xwOf(this.progress).spd) * (lhMods(this)?.spd ?? 1) * kitSpeed(pl) * twSpd(this, pl) * (this.riding >= 0 ? 1 : G.snow ? Math.max(1, snowSpeed(this, pl)) : snowSpeed(this, pl));
       if (this.riding >= 0) {
         const a = this.animals[this.riding];
         const sp = Math.hypot(pl.vel[0], pl.vel[2]);
@@ -1330,6 +1351,7 @@ export class Sim {
       stepExplore(this, dt);
       stepLandPlay(this, dt, input);
       stepDungeon(this, dt);
+      stepTwin(this, dt);
       stepSpar(this, dt);
       stepArena(this, dt);
       stepRivals(this, dt);
@@ -1506,6 +1528,7 @@ export class Sim {
       return;
     }
     if (this.riding >= 0 || sailing(this)) inp = { ...inp, attack: false, dodge: false, jump: false, ultHeld: false, skills: inp.skills.map(() => false) };
+    if (TW(this).run) inp = twFilter(this, f, inp); // 天工阙: the core in your arms, the mirror, the winch
     const cy = inp.camYaw;
     const fx = -Math.sin(cy);
     const fz = -Math.cos(cy);
@@ -1519,6 +1542,7 @@ export class Sim {
       mz /= ml;
     }
     (f as any).wish = this.ultCharge !== null ? [0, 0] : [mx, mz];
+    if (TW(this).run) twWish(this, f);
     if (inp.interact && this.riding >= 0) doTouch(this, { kind: 'dismount', id: this.riding, label: '' });
     else if (inp.interact && sailing(this)) {
       if (this.door >= 0) {
@@ -1752,7 +1776,13 @@ export class Sim {
       (f as any).wish = [0, 0];
       return;
     }
-    if ((f as any).remote) return controlRemote(this, f);
+    if ((f as any).remote) {
+      controlRemote(this, f);
+      twWish(this, f); // the mirror's holder walks only round it, the winch's stands (twin.ts)
+      return;
+    }
+    // 天工阙 (twin.ts): 公输灵, the 镇光傀 and the colossus have minds of their own there
+    if ((f as any).tw && twThink(this, f, dt)) return;
     if ((f as any).helper !== undefined) return helperThink(this, f, dt);
     if (f.team === 'ally') return allyThink(this, f, dt);
     // 首领心智 (bossmind.ts): 红血, and what it has learned of you; giants too
@@ -1855,6 +1885,12 @@ export class Sim {
         f.aggro = false;
         return;
       }
+      // one set on someone (天工阙: whoever carries the core) goes for them
+      const fo = (f as any).focus;
+      if (fo !== undefined && fo >= 0) {
+        const o = this.fighters[fo];
+        if (o && o.hp > 0 && this.dist(f, o) < 40) tg = o;
+      }
     }
     const s = this.kindOf(f)!;
     const d2 = this.dist(f, tg);
@@ -1897,7 +1933,7 @@ export class Sim {
     const wish: [number, number] = (f as any).wish ?? [0, 0];
     // swimming (owner: in deep water you swim, not walk): out of your depth and afloat; the body glides on (slow to
     // start, slow to stop, slow to turn); Rig lays the body flat in a stroke, or treads water when still
-    const gh = groundHeight(f.pos[0], f.pos[2]);
+    const gh = f.pos[0] > 3200 && roomAt(f.pos[0], f.pos[2]) ? ROOM_Y : groundHeight(f.pos[0], f.pos[2]);
     const iced = ICE.on && freezes(f.pos[0], f.pos[2]);
     const deck = f.id === PLAYER ? sailFloor(this) : null;
     const swim = deck === null && !iced && gh < WATER_Y - 1.2 && f.pos[1] < WATER_Y - 0.9 && f.hp > 0 && bodyR(f) === 0;

@@ -111,6 +111,15 @@ export const GIANT_MOTION: Record<string, GMotion> = {
   cross: PUSH,
   leap: LEAP(1),
   nova: ROAR,
+  // 千机巨像 (天工阙): the hammer pounded, arms swept round, the beam pushed out and turned, saws flung, the lock's
+  // crouch and leap, the chest thrown open on its cores, the burst
+  qj_hammer: POUND,
+  qj_sweep: { ...SWEEP, spin: 1 },
+  qj_beam: { ...PUSH, strike: 0.3 },
+  qj_saws: { ...THROW, at: 0.6 },
+  qj_lock: LEAP(0.6),
+  qj_cores: { clip: 'g_roar', seg: [0.05, 0.3, 0.34, 0.4], strike: 0.4 },
+  qj_nova: ROAR,
 };
 
 /** how long a rush travels before its blow lands (sim and render agree on this) */

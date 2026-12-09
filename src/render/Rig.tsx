@@ -467,7 +467,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     g.rotation.x = bow;
     // a giant (giants.ts): drawn many times life size
     const gd = giantOf(f);
-    g.scale.setScalar(gd ? gd.scale : 1);
+    g.scale.setScalar(gd ? gd.scale : (f as any).bodyScale ?? 1); // (天工阙's 镇光傀 stand half again as tall)
     // struck: a white flash and a jolt back (on render time, so they play through the hit-stop)
     const ha = (f as any).hitAt;
     if (ha !== undefined && ha !== body.lastHit) {

@@ -14,6 +14,7 @@ import { clockOf } from '../game/clock';
 import { openRelay, type Relay } from './relay';
 import { roomAt } from '../game/interiors';
 import { DG, dgDo, dgTouch, pushGates } from '../game/dungeon';
+import { twApply, twBusy, twDo, twGuestStep, twSnap, twSpd, twSwap, twTouch } from '../game/twin';
 import { stepExplore } from '../game/explore';
 import { doFurn, furnNear, furnTouch } from '../game/furnish';
 import { stepErrands } from '../game/errands';
@@ -53,6 +54,11 @@ export function controlRemote(s: Sim, f: Fighter) {
   const inp: RemoteIn | undefined = a.rin;
   if (!inp) return;
   a.wish = [inp.mx, inp.mz];
+  if (twBusy(s, f)) {
+    // 天工阙: hands full (the core, the mirror, the winch)
+    inp.attack = false;
+    inp.cast = [];
+  }
   if (inp.dodge) (s as any).dodge(f, inp.mx, inp.mz);
   if (inp.jump) (s as any).jump(f);
   if (inp.attack && (s as any).free(f)) {
@@ -214,7 +220,15 @@ function onHostMsg(s: Sim, m: any) {
     const a = s.fighters[p.slot] as any;
     const prev: RemoteIn = a.rin ?? { mx: 0, mz: 0, yaw: 0, cast: [] };
     a.rin = { mx: m.mx, mz: m.mz, yaw: m.yaw, jump: prev.jump || m.jump, dodge: prev.dodge || m.dodge, attack: prev.attack || m.attack, cast: [...(prev.cast ?? []), ...(m.cast ?? [])].slice(0, 4) };
+  } else if (m.t === 'twswap') {
+    twSwap(s, s.fighters[p.slot]);
   } else if (m.t === 'use') {
+    // 天工阙: the mirror, the winch, the core, by the guest's body
+    const tt = twTouch(s, s.fighters[p.slot]);
+    if (tt && tt.kind !== 'twexit') {
+      twDo(s, tt, s.fighters[p.slot]);
+      return;
+    }
     // F in a dungeon: the host works the lever, crank or brazier by the guest's body
     const t = dgTouch(s, s.fighters[p.slot]);
     if (t && (t.kind === 'dglever' || t.kind === 'dgcrank' || t.kind === 'dgfire')) {
@@ -355,6 +369,7 @@ function newThings(s: Sim, near: (f: Fighter) => boolean) {
     rd: s.riding >= 0 ? [s.riding, saddleH(s)] : null,
     bt: own && mt ? [r1(mt.boat.x), r1(mt.boat.z), r2(mt.boat.yaw), mt.sailing ? 1 : 0, (s as any).lp?.storm ? 1 : 0] : null,
     dg: run ? { ...run, hurt: {} } : null,
+    tw: twSnap(s),
     sand: r2((s as any).lp?.sand ?? 0),
     bm,
   };
@@ -510,6 +525,7 @@ function applySnap(s: Sim, m: any) {
   }
   S.hostBoat = m.bt ?? null;
   DG(s).run = m.dg ? { ...m.dg, room: m.dg.room } : null;
+  twApply(s, m.tw ?? null, mapId);
   if (S.lp) S.lp.sand = m.sand ?? 0;
   const minds = new Map<number, [number, number]>((m.bm ?? []).map((r: number[]) => [mapId(r[0]), [r[1], r[2]]]));
   for (const f of s.fighters) {
@@ -566,7 +582,9 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
   S.timers(me, dt);
   // walk, jump, roll here and now (no blows: those go to the host)
   S.control(me, { ...inp, attack: false, skills: inp.skills.map(() => false), ultHeld: false, interact: false });
+  (me as any).spdMul = twSpd(s, me); // 天工阙: slow with the core, slower round the mirror
   S.physics(me, dt);
+  twGuestStep(s, dt, me);
   // the room I'm in (the host takes the party in and out), its gates, my own exploring (my own save)
   const R = roomAt(me.pos[0], me.pos[2]);
   s.indoor = R ? R.id : -1;
@@ -574,8 +592,8 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
   if (run && R && R.id === run.room) pushGates(run, R, me);
   stepExplore(s, dt);
   // F in a dungeon: the lever, crank or brazier by me (done on the host)
-  const dt0 = dgTouch(s);
-  s.touch = dt0 && (dt0.kind === 'dglever' || dt0.kind === 'dgcrank' || dt0.kind === 'dgfire') ? ({ kind: dt0.kind, id: dt0.id, label: dt0.label } as any) : null;
+  const dt0 = dgTouch(s), tw0 = twTouch(s);
+  s.touch = tw0 && tw0.kind !== 'twexit' ? ({ kind: tw0.kind, id: tw0.id, label: tw0.label } as any) : dt0 && (dt0.kind === 'dglever' || dt0.kind === 'dgcrank' || dt0.kind === 'dgfire') ? ({ kind: dt0.kind, id: dt0.id, label: dt0.label } as any) : null;
   if (inp.interact && s.touch) coop.relay?.send({ t: 'use', gid: coop.gid });
   else guestFolk(s, inp.interact);
   // my own errands' places to reach, and the way someone pointed me (errands.ts, folk.ts)
@@ -620,4 +638,10 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
     leave(s);
   }
   void rearmGiant;
+}
+
+/** T: trade seals with the one beside you (a guest asks the host) */
+export function twSwapKey(s: Sim) {
+  if (coop.role === 'guest' && s.netGuest) coop.relay?.send({ t: 'twswap', gid: coop.gid });
+  else twSwap(s);
 }

@@ -297,6 +297,32 @@ export const GIANTS: Record<string, GiantDef> = {
       { id: 'jundertow', name: '回潮断岸', shape: 'ring', at: 'self', r: 17, r2: 7, wind: 1.8, dmg: 0.29, knock: 12, open: 3.3, phase: 3, weight: 3, anim: 'skill_slash', fx: 'water' },
     ],
   },
+  // 天工阙's colossus (twin.ts / twinBoss.ts run it; these moves are its poses and what 联机 guests are told)
+  qianji: {
+    key: 'qianji',
+    name: '千机巨像',
+    model: 'giant-qianji.glb',
+    scale: 3.4,
+    bodyR: 2.4,
+    bodyH: 7.4,
+    hpMul: 1, // its life is set when it wakes (twinBoss.ts)
+    color: '#ffb347',
+    look: 'bronze',
+    ground: 18,
+    adds: [],
+    helpers: [],
+    intro: '',
+    phaseLines: ['千机运转', '阴阳逆乱'],
+    moves: [
+      { id: 'qj_hammer', name: '巨锤', shape: 'circle', at: 'target', r: 4.2, wind: 1.3, dmg: 0.24, launch: 7, phase: 1, weight: 0, anim: 'attack_3', fx: 'slam' },
+      { id: 'qj_sweep', name: '千臂横扫', shape: 'cone', at: 'self', r: 12, r2: 1.05, wind: 1.0, dmg: 0.2, knock: 11, phase: 1, weight: 0, anim: 'attack_2', fx: 'sweep' },
+      { id: 'qj_beam', name: '光柱扫射', shape: 'cone', at: 'self', r: 24, r2: 1.25, wind: 1.5, dmg: 0.09, phase: 1, weight: 0, anim: 'skill_spell', fx: 'beam' },
+      { id: 'qj_saws', name: '回旋锯', shape: 'line', at: 'self', r: 20, r2: 0.8, wind: 0.95, dmg: 0.1, phase: 1, weight: 0, anim: 'skill_slash', fx: 'sweep' },
+      { id: 'qj_lock', name: '锁定重压', shape: 'circle', at: 'target', r: 5.5, wind: 3.8, dmg: 0.36, launch: 9, phase: 1, weight: 0, anim: 'attack_3', fx: 'slam' },
+      { id: 'qj_cores', name: '双核显露', shape: 'ring', at: 'self', r: 6, r2: 0, wind: 7, dmg: 0, phase: 1, weight: 0, anim: 'skill_spell', fx: 'gold' },
+      { id: 'qj_nova', name: '核爆', shape: 'circle', at: 'self', r: 13, wind: 1.3, dmg: 0.3, knock: 13, phase: 1, weight: 0, anim: 'skill_slash', fx: 'roar' },
+    ],
+  },
 };
 (globalThis as any).__T2_GIANTS = GIANTS; // headless tests pose giants by move
 

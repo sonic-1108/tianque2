@@ -3,6 +3,7 @@
 import { isRed, MAX_NODES, nodesOf } from '../game/bossmind';
 import { lpLine } from '../game/landplay';
 import { dgLine } from '../game/dungeon';
+import { twLine } from '../game/twin';
 import { EndBar } from './Endgame';
 import { look } from '../render/Scene';
 import { GATES, lit } from '../game/gates';
@@ -394,7 +395,7 @@ function EventTracker({ sim }: { sim: Sim }) {
 
 /** 四方玩法 (landplay.ts): a race, the archery, the caravan, a squall at sea, the swamp's air */
 function LandLine({ sim }: { sim: Sim }) {
-  const L = dgLine(sim) ?? lpLine(sim);
+  const L = twLine(sim) ?? dgLine(sim) ?? lpLine(sim);
   if (!L) return null;
   return (
     <div className="quest ev-box land-box">

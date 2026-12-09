@@ -4,6 +4,7 @@
 // (world.ts adds them to BUILDINGS), so the camera stops at the walls and a bench is a step. Pure data: no imports
 // from world.ts (it imports this).
 import { DUNGEONS, DG_D, DG_W, gateZ, type DgId } from './dungeonLayout';
+import { GATE_HALF, GATE_Z, TW_AT, TW_D, TW_DOOR, TW_DOOR_YAW, TW_H, TW_W } from './twinLayout';
 import { REGION_FOLK } from './regions';
 import { TOWER, ABYSS, END_ROOMS_AT } from './endLayout';
 import { ROADS } from './layout';
@@ -57,7 +58,7 @@ export interface Furn {
   z: number;
   ry?: number;
 }
-export type RoomTheme = 'elder' | 'hunter' | 'weaver' | 'herbalist' | 'carpenter' | 'scholar' | 'elders' | 'tavern' | 'inn' | 'shrine' | 'teahouse' | 'throne' | 'home' | 'realm' | 'trial' | 'abyss' | 'lunhui' | DgId;
+export type RoomTheme = 'elder' | 'hunter' | 'weaver' | 'herbalist' | 'carpenter' | 'scholar' | 'elders' | 'tavern' | 'inn' | 'shrine' | 'teahouse' | 'throne' | 'home' | 'realm' | 'trial' | 'abyss' | 'lunhui' | DgId | 'twin';
 export interface Room {
   id: number;
   name: string;
@@ -88,6 +89,8 @@ const BASE_X = 3300, BASE_Z = 3300;
 const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'plank' | 'stone'; wall?: 'wall' | 'plank' }> = {
   // a 秘境: sized from its grid when it's added
   realm: { w: 1, d: 1, furn: [] },
+  // 天工阙 (twinLayout.ts): its own hall, drawn by render/Twin.tsx
+  twin: { w: TW_W, d: TW_D, furn: [] },
   // 天阙试炼塔: one floor of the trial tower, a stone hall ringed by columns, fire in the corners (endgame.ts fills it)
   trial: {
     w: 40, d: 40, floor: 'stone',
@@ -246,7 +249,7 @@ const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'p
 const HOUSE_THEMES: RoomTheme[] = ['hunter', 'weaver', 'herbalist', 'carpenter', 'scholar', 'elders'];
 const HOUSE_NAMES: Record<RoomTheme, string> = {
   elder: '石伯家', hunter: '猎户韩家', weaver: '织娘柳家', herbalist: '药农孙家', carpenter: '木匠鲁家', scholar: '书生顾家', elders: '王家老两口',
-  tavern: '杏花酒肆', inn: '驿站', shrine: '土地庙', teahouse: '清风茶楼', throne: '金銮殿', home: '你的家', realm: '秘境', trial: '天阙试炼塔', abyss: '天魔窟', lunhui: '轮回秘境', tomb: '流沙故城地宫', wreck: '海底沉船', gucave: '万蛊窟',
+  tavern: '杏花酒肆', inn: '驿站', shrine: '土地庙', teahouse: '清风茶楼', throne: '金銮殿', home: '你的家', realm: '秘境', trial: '天阙试炼塔', abyss: '天魔窟', lunhui: '轮回秘境', tomb: '流沙故城地宫', wreck: '海底沉船', gucave: '万蛊窟', twin: '天工阙',
 };
 function villageHouses() {
   const out: { x: number; z: number; rot: number }[] = [];
@@ -337,6 +340,12 @@ export const ROOMS: Room[] = (() => {
     const walls: NonNullable<Room['walls']> = [];
     for (let k = 0; k < 3; k++) for (const sx of [-1, 1]) walls.push({ x: sx * (D.w / 2 + 2.2) / 2, z: gateZ(k), hx: (D.w / 2 - 2.2) / 2, hz: 0.5, h: D.h });
     out.push({ id: out.length, name: D.name, theme: D.id, ox: D.at[0], oz: D.at[1], w: D.w, d: D.d, h: D.h, door: [...D.door] as [number, number], doorYaw: D.doorYaw, furn: [], floor: D.floor, wall: D.floor === 'plank' ? 'plank' : 'wall', walls });
+  }
+  // 双人副本 天工阙: after the dungeons; a cross wall at each gate, the gap in the middle
+  {
+    const walls: NonNullable<Room['walls']> = [];
+    for (const gz of GATE_Z) for (const sx of [-1, 1]) walls.push({ x: sx * (TW_W / 2 + GATE_HALF) / 2, z: gz, hx: (TW_W / 2 - GATE_HALF) / 2, hz: 0.6, h: TW_H });
+    out.push({ id: out.length, name: '天工阙', theme: 'twin', ox: TW_AT[0], oz: TW_AT[1], w: TW_W, d: TW_D, h: TW_H, door: [...TW_DOOR] as [number, number], doorYaw: TW_DOOR_YAW, furn: [], floor: 'stone', wall: 'wall', walls });
   }
   return out;
 })();

@@ -1,6 +1,7 @@
 // The page: the start screen until a path is chosen, then the 3D view with the HUD over it.
 import * as FOLK_T from './game/furnish';
 import { whistle } from './game/mounts';
+import { twSwapKey } from './net/coop';
 import { placed } from './game/explore';
 import * as LPT from './game/landplay';
 import { finish as finishEvent, startEvent } from './game/events';
@@ -93,6 +94,7 @@ export function App() {
       else if (e.code === 'KeyC' && sim.game?.kind === 'ward') sim.game = null;
       if (e.code === 'KeyH' && !sim.game && sim.dialog < 0) use(sim, 'plaster') || sim.toast('包袱里没有金疮药（云游道人那里有卖）');
       if (e.code === 'KeyX' && !sim.game && sim.dialog < 0) whistle(sim);
+      if (e.code === 'KeyT' && !sim.game && sim.dialog < 0) twSwapKey(sim); // 天工阙: trade seals with the one beside you
       if (e.code === 'KeyN' && sim.dialog < 0) sim.game = sim.game?.kind === 'codex' ? null : !sim.game || sim.game.kind === 'bag' ? { kind: 'codex' } : sim.game;
       if (e.code === 'Escape') {
         setTree(false);
