@@ -44,7 +44,7 @@ import { LandPlayThings } from './LandPlay';
 const propCache = new Map<string, Promise<THREE.Group>>();
 const propLoader = new GLTFLoader();
 propLoader.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
-function loadProp(file: string) {
+export function loadProp(file: string) {
   let p = propCache.get(file);
   if (!p) {
     p = propLoader.loadAsync(import.meta.env.BASE_URL + 'props/' + file).then((g) => {

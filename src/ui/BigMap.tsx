@@ -26,6 +26,7 @@ import { lpPlaces } from '../game/landplay';
 import { DUNGEONS } from '../game/dungeonLayout';
 import { errandWays } from '../game/errands';
 import { freshRumors, wayOf } from '../game/folk';
+import { TW_DOOR } from '../game/twinLayout';
 
 const mapImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'terrain_color.jpg' }) : null;
 /** the whole 4 km (tools/worldmap.mts); the owner's painted map lies over its middle */
@@ -294,6 +295,8 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
           label('射', X(LPP.lane.a[0]), Z(LPP.lane.a[1]) + 4 * u, 12, '#f0c870');
           for (const b of LPP.beds) label('珠', X(b.x), Z(b.z) + 4 * u, 11, '#cfe8ff');
           for (const d of DUNGEONS) if (ex(sim.progress).seen['p:dg-' + d.id]) label(d.id === 'tomb' ? '墓' : d.id === 'wreck' ? '船' : '窟', X(d.door[0]), Z(d.door[1]) + 4 * u, 13, '#ff9b7a');
+          // 双人副本 天工阙: always marked (it's the place to bring a friend)
+          label('阙', X(TW_DOOR[0]), Z(TW_DOOR[1]) + 4 * u, 14, '#ffb347');
         }
         // the fog: a soft cut-out of the cells not yet seen
         const N = FOG_N, bits = fogBits(sim);

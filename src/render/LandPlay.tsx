@@ -9,6 +9,7 @@ import { lp, lpPlaces, type Spot } from '../game/landplay';
 import { groundHeight, WATER_Y } from '../game/world';
 import { done } from '../game/play';
 import { DUNGEONS } from '../game/dungeonLayout';
+import { TwinDoor } from './Twin';
 
 const near = (cam: THREE.Vector3, x: number, z: number, r: number) => Math.hypot(cam.x - x, cam.z - z) < r;
 const GLOW = (() => {
@@ -292,6 +293,7 @@ export function LandPlayThings({ sim }: { sim: Sim }) {
       <Herbs sim={sim} list={P.nests} kind="nest" />
       <Beds sim={sim} />
       <DungeonDoors />
+      <TwinDoor sim={sim} />
     </>
   );
 }

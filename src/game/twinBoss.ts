@@ -76,7 +76,7 @@ export function bossRevive(s: Sim, bench: boolean) {
   }
   const L0 = Math.max(20, s.progress.level) + 4;
   f.level = L0;
-  f.maxHp = f.hp = Math.round((180 + L0 * 55) * 15);
+  f.maxHp = f.hp = Math.round((180 + L0 * 55) * 26);
   a.benched = false;
   f.respawn = undefined;
   const [x, z] = f.home!;
@@ -385,7 +385,7 @@ function runAct(s: Sim, R: Room, run: TwRun, f: Fighter, b: BossState, us: Fight
     b.act = null;
     b.beam = null;
     g.move = null;
-    b.cd = ([1.6, 1.15, 0.8][b.phase - 1] ?? 1) + Math.random() * 0.6;
+    b.cd = ([1.3, 0.95, 0.7][b.phase - 1] ?? 1) + Math.random() * 0.5;
   };
   const inMk = (o: Fighter, m: Tele, pad = 0.3) => {
     const dx = o.pos[0] - m.x, dz = o.pos[2] - m.z, d = Math.hypot(dx, dz);

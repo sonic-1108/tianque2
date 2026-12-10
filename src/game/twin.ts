@@ -210,7 +210,7 @@ function callMan(s: Sim, R: Room, lx: number, lz: number, o: { pol?: Pol; guard?
   f.level = L0;
   a.tw.guard = !!o.guard;
   f.name = o.guard ? '持盾铜卫' : a.tw.pol === 'yang' ? '阳甲铜人' : '阴甲铜人';
-  f.maxHp = Math.round((180 + L0 * 55) * (o.guard ? 1.5 : 0.85));
+  f.maxHp = Math.round((180 + L0 * 55) * (o.guard ? 1.2 : 0.7));
   const [x, z] = W(R, lx, lz);
   f.home = [x, z];
   a.benched = false;
@@ -300,6 +300,11 @@ export function stepTwin(s: Sim, dt: number) {
   stepArray(s, R, run, us, dt);
   bossStep(s, R, run, us, dt);
   // falls: into the pit or the chasm. You climb back at the start of the stretch, hurt (an automaton is lost)
+  // 公输灵 never falls far: her grapple bites the ledge and pulls her up
+  if (pf && run.partner >= 0 && pf.hp > 0 && pf.pos[1] < -1.2 && !(pf as any).twFly) {
+    const [cx, cz] = checkpoint(run, (pf as any).twLastZ ?? pf.pos[2] - R.oz);
+    (pf as any).twFly = { pts: [[cx + 1.5, cz]], k: 0, t: 0, from: [pf.pos[0] - R.ox, pf.pos[2] - R.oz] };
+  }
   for (const f of s.fighters) {
     if ((f as any).benched || f.hp <= 0 || !inside(R, f) || f.pos[1] > -3.2) continue;
     if (isParty(s, f)) fallBack(s, R, f);
@@ -396,6 +401,7 @@ export function twTaken(s: Sim, att: Fighter, def: Fighter, dmg: number, o: { ra
   const run = twRun(s), R = twRoom();
   if (!run || !R || !inside(R, def)) return dmg;
   const ours = isParty(s, att);
+  if (def.id === run.partner && !ours) return dmg * 0.6; // 公输灵's mechanical armour
   if (!ours) return dmg;
   const tw = (def as any).tw as { pol?: Pol; guard?: boolean; blocker?: boolean } | undefined;
   if (!tw && def.id !== run.boss) return dmg;
@@ -698,8 +704,7 @@ function stepBridge(s: Sim, R: Room, run: TwRun, us: Fighter[], dt: number) {
   if (!hit && was && us.some((f) => onBridge(R, f))) s.toast('光被挡住了！桥在闪：快跑！');
   if (run.blockers === 1 && TW(s).blk.every((id) => s.fighters[id].hp <= 0)) run.blockers = 2;
   // across: men on the near ledge come for whoever stayed (the crosser is under the crossbows)
-  const across = us.filter((f) => f.pos[2] - R.oz < CHASM.z1 - 0.5 && f.pos[2] - R.oz > GATE_Z[2]);
-  if (run.guards2 === 0 && across.length && !run.gates[2]) {
+  if (run.guards2 === 0 && run.cranker >= 0 && !run.gates[2]) {
     run.guards2 = 1;
     callMan(s, R, -16, 34, { pol: 'yang' });
     callMan(s, R, 16, 34, { pol: 'yin' });
@@ -1116,40 +1121,45 @@ function goTo(s: Sim, R: Room, f: Fighter, tx: number, tz: number, run: TwRun, s
   const [lx, lz] = L(R, f);
   let wx = tx, wz = tz;
   const sf = stageAt(lz), sT = stageAt(tz);
+  if (sf === sT) {
+    // never along the face of a cross wall
+    const hi = sf === 0 ? 99 : GATE_Z[sf - 1] - 1.3, lo = sf === 4 ? -99 : GATE_Z[sf] + 1.3;
+    wz = Math.max(lo, Math.min(hi, wz));
+  }
   if (sf !== sT) {
-    // through the gate between (the gate gap is in the middle)
+    // first to the gate out of this stretch (the gap is in the middle), then through it
     const g = sT > sf ? sf : sf - 1;
     const gz = GATE_Z[g];
-    const side = sT > sf ? 1 : -1; // inward is -z
-    if (Math.abs(lx) > GATE_HALF - 0.8 || Math.sign(lz - gz) === side) {
-      wx = Math.abs(lx) > GATE_HALF - 0.8 ? 0 : lx;
-      wz = gz + side * (Math.abs(lx) > GATE_HALF - 0.8 ? 1.6 : -1.6);
-      if (Math.abs(lx) <= GATE_HALF - 0.8) wz = gz - side * 2;
+    const sg = Math.sign(lz - gz) || 1;
+    if (Math.abs(lx) < GATE_HALF - 0.9 && Math.abs(lz - gz) < 2.2) {
+      wx = 0;
+      wz = gz - sg * 2.4;
+    } else {
+      wx = 0;
+      wz = gz + sg * 1.7;
     }
-  } else if (sf === 2) {
+  }
+  // the obstacles inside the stretch, toward (wx, wz)
+  if (sf === 2) {
     // the chasm: over a bridge that stands
     const near = (z: number) => z > CHASM.z0 - 0.5, far = (z: number) => z < CHASM.z1 + 0.5;
-    if ((near(lz) && far(tz)) || (far(lz) && near(tz)) || (lz < CHASM.z0 && lz > CHASM.z1)) {
+    if ((near(lz) && wz < CHASM.z0) || (far(lz) && wz > CHASM.z1) || (lz < CHASM.z0 && lz > CHASM.z1)) {
       const bx = run.drawn >= 1 ? (DRAWBRIDGE.x0 + DRAWBRIDGE.x1) / 2 : run.litK > 0.9 ? (LIGHT_BRIDGE.x0 + LIGHT_BRIDGE.x1) / 2 : null;
       if (bx === null) {
         a.wish = [0, 0];
         return Infinity;
       }
-      const onIt = lz < CHASM.z0 + 0.6 && lz > CHASM.z1 - 0.6 && Math.abs(lx - bx) < 0.9;
-      if (!onIt) {
-        wx = bx;
-        wz = near(lz) || lz > (CHASM.z0 + CHASM.z1) / 2 ? CHASM.z0 + 1.2 : CHASM.z1 - 1.2;
-        if (Math.abs(lx - bx) < 0.6) wz = tz < lz ? CHASM.z1 - 1.5 : CHASM.z0 + 1.5;
-      } else {
-        wx = bx;
-        wz = tz < lz ? CHASM.z1 - 1.5 : CHASM.z0 + 1.5;
-      }
+      const goIn = wz < lz;
+      // lined up at the bridge's head (or on it): straight over; else to the head first
+      const onIt = Math.abs(lx - bx) < 0.6 && lz < CHASM.z0 + 1.5 && lz > CHASM.z1 - 1.5;
+      wx = bx;
+      wz = onIt ? (goIn ? CHASM.z1 - 1.6 : CHASM.z0 + 1.6) : goIn ? CHASM.z0 + 1.2 : CHASM.z1 - 1.2;
     }
   } else if (sf === 1) {
     // the pit: she swings across on her grapple from gear to gear
     const nearSide = lz > PIT.z0 - 0.3, farSide = lz < PIT.z1 + 0.3;
-    if ((nearSide && tz < PIT.z1) || (farSide && tz > PIT.z0) || (!nearSide && !farSide)) {
-      startGrapple(s, R, f, tz < lz ? 'in' : 'out');
+    if ((nearSide && wz < PIT.z1) || (farSide && wz > PIT.z0) || (!nearSide && !farSide)) {
+      startGrapple(s, R, f, wz < lz ? 'in' : 'out');
       return Infinity;
     }
   }

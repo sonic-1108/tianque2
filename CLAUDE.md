@@ -615,3 +615,26 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   first character). 组队: a guest talks to folk and uses a room's things on its own save (`guestFolk` in net/coop.ts;
   not the inn's bed, it would run the guest's clock away from the host's); guests run `stepErrands` / `stepWay` too.
   Test: scratch folk/guest.mts, codex/ui3.cjs (built game: face, wares, gift menu, bag, stove).
+
+- 双人副本 天工阙 · 阴阳机关城 (owner: deep 3D co-op play, hard but possible): door north of 飞狐关 (`TW_DOOR` in
+  twinLayout.ts, the Tripo gate, 阙 on the big map), the hall a room (theme `twin`, 36 x 200 m at `TW_AT`, cross walls
+  at `GATE_Z`), layout `src/game/twinLayout.ts` (a leaf), logic `src/game/twin.ts`, the colossus `src/game/twinBoss.ts`,
+  drawn by `render/Twin.tsx` (Tripo props `tg-*.glb`, bodies `foe-jia-yang/yin`, `ally-gongshu`, `giant-qianji`).
+  Seals: each takes 阳 or 阴 off a pedestal (`run.seal`); a shielded automaton takes x0.2 from its own seal, x1.35 from
+  the other; two of you on one foe within 0.7 s = 阴阳合击 (x1.8, stagger); T swaps seals standing close (`twSwap`,
+  guests send `twswap`). Five stretches: 双生台, 齿轮廊 (gears carry bodies, `ventState` steam, `pendAngle` blades, pit
+  floor -16 through sim floorAt → `twinFloor`, falls climb back at `checkpoint` -10%), ambush then two plates held by the
+  right seals; 悬光桥 (F on the mirror's arm, walk round it: `mirA` follows your bearing, a detent locks it on the
+  crystal, the bridge of light is solid while lit (`TW_LIVE`), 镇光傀 (`bodyScale` 1.55) cut the beam, crossbow turrets
+  break in three swings, the winch (F) lets the drawbridge down, a hit stops it); 铜人阵 (three waves, shield bearers
+  block blows from the front, then the core: carried slow with no blows (`twFilter`, `twSpd`), F throws it (to the other
+  if ahead), automatons `focus` the carrier, into the socket); 千机殿 (hammer, sweep, beam swept across the hall that pillars
+  stop and wear down, ricochet saws, a lock-on leap broken by three blows to its back, 双核: hit each side's core with
+  the other seal within 2 s → kneel 7 s; missed → 核爆; phase 3 cores swap mid-window; the ring floor turns faster each
+  phase; three lamps of life, a wipe restarts the fight). Alone, 公输灵 (`partnerThink`) does the other half: takes the
+  other seal, grapples over the gears, stands the other plate, holds the mirror or crosses and works the winch, guards the
+  carrier or carries, flanks, interrupts the lock, strikes her core. With a guest she stands aside. 联机: snapshot `tw`
+  (`twSnap` / `twApply`), guests' F goes to the host (`twTouch` / `twDo` by their body), `twGuestStep` carries and holds the
+  guest's own body. Rooms no longer slow everyone to a wade (physics treated the sea floor under the rooms as water).
+  Tests: scratch twin/t/tw.mts (node bot, `MODE=hold` lets her hold the mirror; whole run ~6 min). Software rendering
+  here crashes on the hall at normal sizes (too heavy for swiftshader): the look is checked on a real GPU only.
