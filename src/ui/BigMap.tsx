@@ -295,8 +295,6 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
           label('射', X(LPP.lane.a[0]), Z(LPP.lane.a[1]) + 4 * u, 12, '#f0c870');
           for (const b of LPP.beds) label('珠', X(b.x), Z(b.z) + 4 * u, 11, '#cfe8ff');
           for (const d of DUNGEONS) if (ex(sim.progress).seen['p:dg-' + d.id]) label(d.id === 'tomb' ? '墓' : d.id === 'wreck' ? '船' : '窟', X(d.door[0]), Z(d.door[1]) + 4 * u, 13, '#ff9b7a');
-          // 双人副本 天工阙: always marked (it's the place to bring a friend)
-          label('阙', X(TW_DOOR[0]), Z(TW_DOOR[1]) + 4 * u, 14, '#ffb347');
         }
         // the fog: a soft cut-out of the cells not yet seen
         const N = FOG_N, bits = fogBits(sim);
@@ -312,6 +310,19 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         fg.putImageData(img, 0, 0);
         g.imageSmoothingEnabled = true;
         g.drawImage(fogCv, X(-WORLD_R), Z(-WORLD_R), 2 * WORLD_R * k, 2 * WORLD_R * k);
+      }
+      // 双人副本 天工阙: over the fog, always (it used to sit under it where the north wasn't explored yet)
+      {
+        const x = X(TW_DOOR[0]), y = Z(TW_DOOR[1]);
+        g.fillStyle = '#7a4a12';
+        g.strokeStyle = '#ffd38a';
+        g.lineWidth = 2 * u;
+        g.beginPath();
+        g.arc(x, y, 10 * u, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        label('阙', x, y + 5.5 * u, 13, '#fff1d0');
+        label('天工阙 · 双人副本', x, y - 14 * u, 13, '#ffd38a');
       }
       // 江湖奇遇 (events.ts): a purple 奇 where it's happening (the treasure's circle drawn round it)
       const ev = sim.ev.cur;
