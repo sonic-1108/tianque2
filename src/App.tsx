@@ -2,6 +2,10 @@
 import * as FOLK_T from './game/furnish';
 import { whistle } from './game/mounts';
 import { twSwapKey } from './net/coop';
+import { DPR, GFX, readGpu, toggleGfxPanel, useGfx } from './render/gfx';
+import { Perf } from './ui/Perf';
+/** made once (a new object each render could make the canvas think its options changed) */
+const GL_OPTS = { antialias: true, powerPreference: 'high-performance' as const };
 import { placed } from './game/explore';
 import * as LPT from './game/landplay';
 import { finish as finishEvent, startEvent } from './game/events';
@@ -36,6 +40,7 @@ declare const __BUILD_TIME__: string;
 
 export function App() {
   const sim = useMemo(() => new Sim(), []);
+  const gfx = useGfx(); // 画质 (F9)
   const [started, setStarted] = useState(sim.progress.chosen);
   const [tree, setTree] = useState(false);
   const [tick, setTick] = useState(0);
@@ -95,6 +100,10 @@ export function App() {
       if (e.code === 'KeyH' && !sim.game && sim.dialog < 0) use(sim, 'plaster') || sim.toast('包袱里没有金疮药（云游道人那里有卖）');
       if (e.code === 'KeyX' && !sim.game && sim.dialog < 0) whistle(sim);
       if (e.code === 'KeyT' && !sim.game && sim.dialog < 0) twSwapKey(sim); // 天工阙: trade seals with the one beside you
+      if (e.code === 'F9') {
+        e.preventDefault();
+        toggleGfxPanel(); // 性能 and 画质 (render/gfx.ts)
+      }
       if (e.code === 'KeyN' && sim.dialog < 0) sim.game = sim.game?.kind === 'codex' ? null : !sim.game || sim.game.kind === 'bag' ? { kind: 'codex' } : sim.game;
       if (e.code === 'Escape') {
         setTree(false);
@@ -115,17 +124,22 @@ export function App() {
         <>
           <Canvas
             shadows
-            dpr={[1, 1.75]}
+            dpr={DPR[gfx]}
             camera={{ fov: 62, near: 0.15, far: 2000 }}
-            gl={{ antialias: true, powerPreference: 'high-performance' }}
+            gl={GL_OPTS}
             onCreated={({ gl }) => {
               gl.toneMapping = THREE.NoToneMapping; // the post pass does ACES
               gl.shadowMap.type = THREE.PCFShadowMap;
+              // which GPU the browser really draws with (none at all: drawn on the CPU, say so and drop to 低)
+              readGpu(gl.getContext());
+              if (GFX.soft) sim.toast('浏览器没有用显卡（软件渲染），画质已自动调到最低。按 F9 看详情');
+              else if (GFX.igpu) sim.toast('浏览器在用核显，可能会卡。按 F9 看怎么切到独显');
             }}
           >
             <Scene sim={sim} version={version} />
           </Canvas>
           <Hud sim={sim} tick={tick} />
+          <Perf />
           {sim.dialog >= 0 && !tree && <Dialog sim={sim} onClose={() => (sim.dialog = -1)} onChange={() => setTick((n) => n + 1)} />}
           {note && <NoteCard sim={sim} onClose={() => setTick((n) => n + 1)} />}
           {card && <ChapterCard sim={sim} onClose={() => setTick((n) => n + 1)} />}

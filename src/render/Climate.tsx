@@ -4,7 +4,8 @@
 // weather in the air round the camera: rain, snow, spring petals, autumn leaves, summer fireflies.
 import { inSwamp } from '../game/landplay';
 import { biomeAt } from '../game/world';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useGfx } from './gfx';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
@@ -70,6 +71,16 @@ const BIO: [number, number, number, number] = [0, 0, 0, 0];
 export function Climate({ sim }: { sim: Sim }) {
   const scene = useThree((s) => s.scene);
   const sun = useRef<THREE.DirectionalLight>(null);
+  // 画质 (F9): sharp shadows on 高, coarser on 中, none on 低; a new size needs its old map thrown away
+  const lv = useGfx();
+  const shadowSize = lv === 'high' ? 2048 : 1024;
+  useEffect(() => {
+    const L = sun.current;
+    if (!L) return;
+    L.shadow.map?.dispose();
+    (L.shadow as any).map = null;
+    L.shadow.mapSize.set(shadowSize, shadowSize);
+  }, [shadowSize]);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const target = useMemo(() => new THREE.Object3D(), []);
   const sky = useMemo(() => {
@@ -194,8 +205,8 @@ export function Climate({ sim }: { sim: Sim }) {
         target={target}
         intensity={2.2}
         color="#fff1d6"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
+        castShadow={lv !== 'low'}
+        shadow-mapSize={[shadowSize, shadowSize]}
         shadow-camera-left={-30}
         shadow-camera-right={30}
         shadow-camera-top={30}

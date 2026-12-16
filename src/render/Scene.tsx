@@ -3,6 +3,7 @@ import { KuhanLava } from './KuhanLava';
 import { coop, guestStep, hostAfterStep } from '../net/coop';
 import { useRef } from 'react';
 import * as THREE from 'three';
+import { gfxFrame } from './gfx';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import { groundHeight, inBuilding } from '../game/world';
@@ -77,6 +78,8 @@ function pickLook(sim: Sim) {
   return best < 0 ? p.id : best;
 }
 
+/** the sim's time last frame (the F9 panel shows it) */
+let simMs = 0;
 function Loop({ sim }: { sim: Sim }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const gl = useThree((s) => s.gl);
@@ -88,6 +91,9 @@ function Loop({ sim }: { sim: Sim }) {
     // last frame's draw calls and triangles, every pass together (headless tests read them)
     gl.info.autoReset = false;
     (globalThis as any).__T2_INFO = { calls: gl.info.render.calls, tris: gl.info.render.triangles };
+    const info = gl.info.render;
+    const cv = gl.domElement;
+    gfxFrame(dt, simMs, info.calls, info.triangles, (gl.info as any).programs?.length ?? 0, `${cv.width}×${cv.height} @${gl.getPixelRatio().toFixed(2)}`);
     gl.info.reset();
     if (sim.camSnap !== null) {
       cam.yaw = sim.camSnap; // through a door: look the way you're walking
@@ -131,11 +137,13 @@ function Loop({ sim }: { sim: Sim }) {
       sim.slowmo -= dt;
       sdt = dt * (0.3 + 0.7 * (1 - Math.min(1, sim.slowmo / 0.35)) ** 2);
     }
+    const t0 = performance.now();
     if (coop.role === 'guest' && sim.netGuest) guestStep(sim, sdt, readInput(cam.yaw));
     else {
       for (let k = 0; k < turbo; k++) sim.step(sdt, readInput(cam.yaw));
       hostAfterStep(sim, sdt);
     }
+    simMs = performance.now() - t0;
     // the big 江湖: say where I am, walk the others here (net/world.ts)
     stepWorld(sim, dt, sim.player.model === 'wanderer_m.glb' ? outfitBody(sim.progress) ?? sim.player.model : sim.player.model);
     // camera: over the right shoulder, the player in the left third; wheeled in close it comes up to the head

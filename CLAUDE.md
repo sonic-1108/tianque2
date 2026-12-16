@@ -638,3 +638,13 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   guest's own body. Rooms no longer slow everyone to a wade (physics treated the sea floor under the rooms as water).
   Tests: scratch twin/t/tw.mts (node bot, `MODE=hold` lets her hold the mirror; whole run ~6 min). Software rendering
   here crashes on the hall at normal sizes (too heavy for swiftshader): the look is checked on a real GPU only.
+- 性能 / 画质 (owner: the Windows laptop ran it terribly; its Chrome is managed by an organisation, chrome://gpu blocked):
+  `render/gfx.ts` reads the GPU the browser really draws with (WEBGL_debug_renderer_info: SwiftShader / llvmpipe / Basic
+  Render = drawn on the CPU, `GFX.soft`; a Radeon / Intel built-in = `GFX.igpu`), keeps frame stats fed by Scene's loop
+  (`gfxFrame`: fps, worst frame, sim ms, draw calls, triangles, shader programs, hitches over 70 ms), and a level 高 / 中 /
+  低 picked by hand (localStorage `tq2_gfx`) or 自动 (CPU drawing starts at 低; four slow seconds step down, twenty fast ones
+  back up, twice at most). 高: pixel ratio up to 1.75, 2048 shadows, bloom, bent air, MSAA; 中: ratio 1, 1024 shadows, bloom;
+  低: ratio 0.75, no shadows, no post pass (the renderer does ACES itself, `PlainTone`). F9 shows the panel (`ui/Perf.tsx`),
+  opened by itself when drawn on the CPU, with what to do. Level listeners (`useGfx`) re-render only on a change; the
+  panel has its own (`usePerfPanel`). The start screen's sign-in box is `position: fixed` (`.acct-wrap`): inside the corner
+  box it was squeezed to the button's width with its fields pushed off the top.

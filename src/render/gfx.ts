@@ -1,0 +1,160 @@
+// 画质 and the performance numbers (owner: the Windows laptop ran it terribly). Which GPU the browser really draws with
+// (WebGL's unmasked renderer: a browser with hardware acceleration off, or a managed one, draws on the CPU with
+// SwiftShader and everything crawls), frames per second, the worst frame, the sim's share, draw calls, triangles,
+// shader programs, hitches. A level 高 / 中 / 低, picked by hand (saved in localStorage `tq2_gfx`) or 自动: drawn on the
+// CPU starts low; a long run of slow frames steps it down, a long run of fast ones back up (not past what was asked).
+//   高: sharp (pixel ratio up to 1.75), 2048 sun shadows, bloom, bent air, multisampling
+//   中: pixel ratio 1, 1024 shadows, bloom, no bent air, no multisampling
+//   低: pixel ratio 0.75, no shadows, no post pass at all (the renderer does the tone curve itself)
+import { useEffect, useState } from 'react';
+
+export type GfxPick = 'auto' | 'high' | 'mid' | 'low';
+export type GfxLevel = 'high' | 'mid' | 'low';
+const KEY = 'tq2_gfx';
+const load = (): GfxPick => {
+  try {
+    const v = localStorage.getItem(KEY);
+    return v === 'high' || v === 'mid' || v === 'low' || v === 'auto' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+};
+export const GFX = {
+  pick: load() as GfxPick,
+  /** what 自动 settled on */
+  auto: 'high' as GfxLevel,
+  gpu: '',
+  vendor: '',
+  /** drawn on the CPU (no GPU at all) */
+  soft: false,
+  /** a weak built-in GPU (the laptop's own, not the graphics card) */
+  igpu: false,
+  fps: 0,
+  ms: 0,
+  worst: 0,
+  sim: 0,
+  calls: 0,
+  tris: 0,
+  programs: 0,
+  hitches: 0,
+  canvas: '',
+  /** the panel (F9) */
+  show: false,
+  ups: 0,
+};
+// two kinds of listener: the level (App, Climate, Post re-render only when it changes) and the panel's numbers
+const subs = new Set<() => void>();
+const panelSubs = new Set<() => void>();
+let lastLevel: GfxLevel | null = null;
+const notify = () => {
+  const lv = gfxLevel();
+  if (lv !== lastLevel) {
+    lastLevel = lv;
+    subs.forEach((f) => f());
+  }
+  panelSubs.forEach((f) => f());
+};
+export const gfxLevel = (): GfxLevel => (GFX.pick === 'auto' ? GFX.auto : GFX.pick);
+export function setGfx(p: GfxPick) {
+  GFX.pick = p;
+  try {
+    localStorage.setItem(KEY, p);
+  } catch {
+    /* private window */
+  }
+  slow = fast = 0;
+  notify();
+}
+export function toggleGfxPanel() {
+  GFX.show = !GFX.show;
+  notify();
+}
+/** re-render when the level changes */
+export function useGfx() {
+  const [, set] = useState(0);
+  useEffect(() => {
+    const f = () => set((n) => n + 1);
+    subs.add(f);
+    return () => {
+      subs.delete(f);
+    };
+  }, []);
+  return gfxLevel();
+}
+/** re-render the panel (its numbers, shown or not) */
+export function usePerfPanel() {
+  const [, set] = useState(0);
+  useEffect(() => {
+    const f = () => set((n) => n + 1);
+    panelSubs.add(f);
+    return () => {
+      panelSubs.delete(f);
+    };
+  }, []);
+}
+export const DPR: Record<GfxLevel, number | [number, number]> = { high: [1, 1.75], mid: 1, low: 0.75 };
+
+/** read what the browser really draws with (once, when the canvas is made) */
+export function readGpu(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+  try {
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    GFX.gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    GFX.vendor = String(ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR));
+  } catch {
+    GFX.gpu = '（读不到）';
+  }
+  const g = GFX.gpu.toLowerCase();
+  GFX.soft = /swiftshader|llvmpipe|softpipe|basic render|software|microsoft basic/.test(g);
+  // the laptop's own graphics (AMD's in a Ryzen, Intel's): fine for the start screen, weak for this
+  GFX.igpu = !GFX.soft && !/nvidia|geforce|rtx|gtx|radeon rx|apple m|apple gpu|arc\(tm\) a/i.test(GFX.gpu) && /radeon|intel|uhd|iris|vega/.test(g);
+  if (GFX.soft) {
+    GFX.auto = 'low';
+    GFX.show = true;
+  }
+  notify();
+}
+
+// ---------------------------------------------------------------- frame stats (Scene's loop feeds them)
+let acc = 0, n = 0, worst = 0, simAcc = 0, slow = 0, fast = 0;
+const hitchTimes: number[] = [];
+export function gfxFrame(dt: number, simMs: number, calls: number, tris: number, programs: number, canvas: string) {
+  acc += dt;
+  n++;
+  simAcc += simMs;
+  worst = Math.max(worst, dt);
+  const now = performance.now();
+  if (dt > 0.07) hitchTimes.push(now);
+  while (hitchTimes.length && now - hitchTimes[0] > 10000) hitchTimes.shift();
+  GFX.calls = calls;
+  GFX.tris = tris;
+  GFX.programs = programs;
+  GFX.canvas = canvas;
+  if (acc < 1) return;
+  GFX.fps = n / acc;
+  GFX.ms = (acc / n) * 1000;
+  GFX.worst = worst * 1000;
+  GFX.sim = simAcc / n;
+  GFX.hitches = hitchTimes.length;
+  acc = n = worst = simAcc = 0;
+  // 自动: four slow seconds in a row step down; twenty fast ones step back up (twice at most, so it can't see-saw)
+  if (GFX.pick === 'auto' && !document.hidden) {
+    if (GFX.fps < 33) {
+      slow++;
+      fast = 0;
+    } else if (GFX.fps > 55) {
+      fast++;
+      slow = 0;
+    } else slow = fast = 0;
+    if (slow >= 4 && GFX.auto !== 'low') {
+      GFX.auto = GFX.auto === 'high' ? 'mid' : 'low';
+      slow = 0;
+      notify();
+    } else if (fast >= 20 && GFX.auto !== 'high' && !GFX.soft && GFX.ups < 2) {
+      GFX.auto = GFX.auto === 'low' ? 'mid' : 'high';
+      GFX.ups++;
+      fast = 0;
+      notify();
+    }
+  }
+  if (GFX.show) panelSubs.forEach((f) => f());
+}
