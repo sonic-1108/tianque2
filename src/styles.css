@@ -515,6 +515,7 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #a89a80; vertical-align: middle; }
 .dot.on { background: #3aa856; box-shadow: 0 0 4px #3aa856; }
 .acct-me { text-align: center; }
+.acct-wrap, .acct-wrap-host > .game-wrap { position: fixed; z-index: 60; }
 .start-acct { position: absolute; top: 14px; right: 18px; display: flex; align-items: center; gap: 8px; color: #f1e6cb; font-family: serif; z-index: 5; }
 .start-acct button { padding: 5px 14px; font-family: serif; font-size: 14px; background: #e6d6b0; color: #5a3a1e; border: 1px solid #a8864e; border-radius: 4px; cursor: pointer; }
 .start-acct button.hot { background: #8a3a12; color: #ffe9a8; border-color: #5a2a10; }

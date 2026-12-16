@@ -23,6 +23,7 @@ function StartAccount() {
   }, []);
   const a = account.auth;
   return (
+    <>
     <div className="start-acct">
       {a ? (
         <>
@@ -34,19 +35,25 @@ function StartAccount() {
           登录 / 注册
         </button>
       )}
-      {open && !a && (
-        <div className="game-wrap">
-          <div className="game-box online-box">
-            <div className="game-title">账 号</div>
-            <AccountForm onDone={() => setOpen(false)} />
-            <button className="game-close" onClick={() => setOpen(false)}>
-              关闭
-            </button>
-          </div>
+    </div>
+    {/* the sign-in box covers the whole screen: inside the small corner box above it was squeezed to the button's
+        width and its top (the email and password fields) pushed off the screen, so nobody could type in it */}
+    {open && !a && (
+      <div className="game-wrap acct-wrap">
+        <div className="game-box online-box">
+          <div className="game-title">账 号</div>
+          <AccountForm onDone={() => setOpen(false)} />
+          <button className="game-close" onClick={() => setOpen(false)}>
+            关闭
+          </button>
         </div>
-      )}
+      </div>
+    )}
+    {/* (the "which save to keep" box after signing in, likewise over the whole screen) */}
+    <div className="acct-wrap-host">
       <SaveChoice />
     </div>
+    </>
   );
 }
 
