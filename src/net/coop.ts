@@ -696,7 +696,7 @@ function applySnap(s: Sim, m: any) {
       // (my own body is mine: I know what I wear)
       if (id !== 0 && f.model !== row[15] && BODY_OK.test(row[15] ?? '')) f.model = row[15];
       if (id !== 0) a.worn = cleanWorn(row[18]);
-      f.name = row[16];
+      if (id !== 0) f.name = row[16]; // (my own name stays mine: the host calls my body "… （同伴）")
       if (id !== 0) f.team = row[17];
     }
     a.benched = false;

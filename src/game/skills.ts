@@ -92,6 +92,15 @@ const chest = (s: Sim, f: Fighter, d = 0.5) => {
 const front = (s: Sim, f: Fighter, range: number, cos = 0.2) => s.inCone(f, range, cos);
 const near = (s: Sim, f: Fighter, x: number, z: number, r: number, dy = 2.5, y = f.pos[1]) =>
   s.enemiesOf(f).filter((o) => Math.hypot(o.pos[0] - x, o.pos[2] - z) < r && Math.abs(o.pos[1] - y) < dy);
+/** the caster and those on their side (you, your 联机 friends and companions; a foe's own fellows) inside a circle */
+const friendsIn = (s: Sim, f: Fighter, x: number, z: number, r: number, dy = 2.5, y = f.pos[1]) => {
+  const side = (t: string) => (t === 'player' || t === 'ally' ? 'us' : t);
+  return s.fighters.filter((o) => {
+    const a = o as any;
+    if (o.hp <= 0 || a.benched || a.away || a.ghost || o.team === 'npc' || side(o.team) !== side(f.team)) return false;
+    return Math.hypot(o.pos[0] - x, o.pos[2] - z) < r && Math.abs(o.pos[1] - y) < dy;
+  });
+};
 /** 悬壶: heals on someone under 30% are a fifth stronger */
 const mercy = (f: Fighter, n: number) => (f.hp < f.maxHp * 0.3 ? n * 1.2 : n);
 /** a heal shown as a green number; returns what it really restored */
@@ -1465,7 +1474,7 @@ def({
 });
 def({
   id: 'earth_spring', name: '地脉回春', sect: 'dixian', icon: '🌿', mp: 30, cd: 16, aiRange: 6,
-  desc: '鹤头杖往地上一点，前方展开半径 4.5 米的金色地脉法阵，持续 8 秒。自己在阵里每秒回复 2% 最大生命；敌人一踏进来就被地里钻出的树根缠住 1.2 秒（每个阵每人一次），之后在阵里走路慢三成。',
+  desc: '鹤头杖往地上一点，前方展开半径 4.5 米的金色地脉法阵，持续 8 秒。自己和队友（联机的朋友、同伴）在阵里每秒回复 2% 最大生命；敌人一踏进来就被地里钻出的树根缠住 1.2 秒（每个阵每人一次），之后在阵里走路慢三成。',
   cast: (s, f) => {
     s.setAct(f, 'cast', 0.55, 'dx_spring');
     title(s, f, '地脉回春', '#e9b949');
@@ -1500,7 +1509,12 @@ def({
     z.data.tick += dt;
     if (z.data.tick < 1) return;
     z.data.tick -= 1;
-    if (f.hp < f.maxHp && Math.hypot(f.pos[0] - z.x, f.pos[2] - z.z) < z.r && Math.abs(f.pos[1] - z.y) < 2) heal(s, f, mercy(f, f.maxHp * 0.02));
+    // (owner: teammates in the circle mend too: the caster, a 联机 friend, companions)
+    for (const o of friendsIn(s, f, z.x, z.z, z.r, 2, z.y))
+      if (o.hp < o.maxHp) {
+        heal(s, o, mercy(o, o.maxHp * 0.02));
+        if (o.id !== f.id) s.vfx('embers', P(o.pos[0], o.pos[1] + 1, o.pos[2]), 4, '#86efac', 0.5, 0.8, 0.06);
+      }
   },
 });
 def({
