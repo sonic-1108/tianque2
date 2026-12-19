@@ -8,7 +8,7 @@ import type { Sim } from '../game/sim';
 import type { Fighter } from '../game/types';
 import { RELAY_URL } from './relay';
 import { account, onAuth } from './account';
-import { coop, hostRoom, joinRoom } from './coop';
+import { cleanWorn, coop, hostRoom, joinRoom, lookOf } from './coop';
 import { HEROES } from '../game/heroes';
 import { GARMENTS } from '../game/wardrobe';
 import { groundHeight } from '../game/world';
@@ -243,6 +243,18 @@ export const ghostOf = (s: Sim, id: string) => {
   return k === undefined ? null : s.fighters[(s as any).ghostIds[k]];
 };
 
+// what a 散人 wears over the body (hat, cloak, belt) rides in the presence's spare field `g`: "hat:hat-li,cloak:..."
+function wornText(s: Sim) {
+  const w = lookOf(s).worn;
+  return w ? Object.entries(w).filter(([, v]) => v).map(([k, v]) => `${k}:${v}`).join(',') : '';
+}
+const wornCache = new Map<string, any>();
+function wornFrom(g: string | undefined) {
+  if (!g) return null;
+  if (!wornCache.has(g)) wornCache.set(g, cleanWorn(Object.fromEntries(g.split(',').map((x) => x.split(':')))));
+  return wornCache.get(g);
+}
+
 // ---------------------------------------------------------------- every frame
 export function stepWorld(s: Sim, dt: number, body: string) {
   simRef = s;
@@ -252,7 +264,7 @@ export function stepWorld(s: Sim, dt: number, body: string) {
   if (on && (world.sendT -= dt) <= 0) {
     world.sendT = 0.25;
     const p = s.player;
-    send({ t: 'st', x: +p.pos[0].toFixed(2), y: +p.pos[1].toFixed(2), z: +p.pos[2].toFixed(2), yaw: +p.yaw.toFixed(2), vx: +p.vel[0].toFixed(1), vz: +p.vel[2].toFixed(1), a: p.hp <= 0 ? 'dead' : (p as any).swim ? 'swim' : p.anim, m: body, l: s.progress.level, h: p.maxHp ? +(p.hp / p.maxHp).toFixed(2) : 1, r: s.indoor });
+    send({ t: 'st', x: +p.pos[0].toFixed(2), y: +p.pos[1].toFixed(2), z: +p.pos[2].toFixed(2), yaw: +p.yaw.toFixed(2), vx: +p.vel[0].toFixed(1), vz: +p.vel[2].toFixed(1), a: p.hp <= 0 ? 'dead' : (p as any).swim ? 'swim' : p.anim, m: body, g: wornText(s), l: s.progress.level, h: p.maxHp ? +(p.hp / p.maxHp).toFixed(2) : 1, r: s.indoor });
     sayParty();
   }
   if (on && (world.pingT -= dt) <= 0) {
@@ -293,6 +305,7 @@ export function stepWorld(s: Sim, dt: number, body: string) {
     f.name = o.n;
     f.level = o.l;
     if (BODIES.has(o.m) && f.model !== o.m) f.model = o.m;
+    a.worn = wornFrom(o.g);
     // eased toward where they say they are (a little ahead, by their speed)
     const tx = o.x + o.vx * 0.12, tz = o.z + o.vz * 0.12;
     const d = Math.hypot(tx - f.pos[0], tz - f.pos[2]);

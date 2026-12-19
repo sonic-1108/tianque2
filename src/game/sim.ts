@@ -1256,7 +1256,7 @@ export class Sim {
       return false;
     }
     // the player's moves hit by their level; foes by a flat share
-    f.castMult = f.id === PLAYER ? skillPower(this.progress.skills[id] ?? 1) : 1;
+    f.castMult = f.id === PLAYER ? skillPower(this.progress.skills[id] ?? 1) : (f as any).remote ? skillPower((f as any).levels?.[id] ?? 1) : 1; // (a guest's body: by the guest's own levels)
     if (!sk.cast(this, f)) return false;
     // an old move with a look of its own (game/looksOld.ts): drawn at the press (the kit's moves draw theirs)
     if (!sk.kit && LOOKS[id]?.cast) LOOKS[id].cast!(new LookCtx(this, f, null, houseCol(f, sk.sect)));
@@ -1482,7 +1482,7 @@ export class Sim {
     for (const k of Object.keys(s) as (keyof Status)[]) if (s[k] > 0) s[k] = Math.max(0, s[k] - dt);
     for (const k of Object.keys(f.cds)) f.cds[k] = Math.max(0, f.cds[k] - dt);
     if (s.wardT <= 0) f.ward = 0;
-    if (f.hp > 0) f.mp = Math.min(f.maxMp, f.mp + dt * (f.team === 'player' ? 7 * (1 + gearOf(this.progress).mp + xwOf(this.progress).mp) * (lhMods(this)?.mp ?? 1) : 5));
+    if (f.hp > 0) f.mp = Math.min(f.maxMp, f.mp + dt * (f.team === 'player' ? 7 * (1 + gearOf(this.progress).mp + xwOf(this.progress).mp) * (lhMods(this)?.mp ?? 1) : (f as any).mpk ?? 5)); // (a guest's body comes back at the guest's own rate: net/coop.ts)
     // (no healing up out of a fight: owner, life comes back only from healers, things you use, moves, food and medicine)
     if (f.hp > 0 && f.act === 'dead') this.setAct(f, 'idle', 0, 'idle'); // never alive and lying dead
     if (f.respawn !== undefined && f.hp <= 0) {
@@ -1939,7 +1939,8 @@ export class Sim {
     const swim = deck === null && !iced && gh < WATER_Y - 1.2 && f.pos[1] < WATER_Y - 0.9 && f.hp > 0 && bodyR(f) === 0;
     (f as any).swim = swim ? 1 : 0;
     const canWalk = f.hp > 0 && f.st.root <= 0 && f.st.stun <= 0 && f.st.kneel <= 0 && (f.act === 'idle' || f.act === 'run' || f.act === 'jump' || (f.act === 'attack' && f.team === 'player' && f.actT > f.actDur * 0.7));
-    const sk = f.run && !SKILLS[f.run.id]?.parallel ? SKILLS[f.run.id] : null;
+    // (a move the host is running on a guest's own body: the host carries it; here it only shows, net/coop.ts)
+    const sk = f.run && !SKILLS[f.run.id]?.parallel && !(f.run as any).net ? SKILLS[f.run.id] : null;
     if ((f as any).lunge > 0) (f as any).lunge -= dt;
     // a bandit walking into a tree trunk (or another bandit) steps round it instead of pushing on for ever
     if (f.team === 'sect' && Math.hypot(wish[0], wish[1]) > 0.3 && f.grounded && (f.act === 'run' || f.act === 'idle')) {
@@ -2064,7 +2065,7 @@ export class Sim {
         f.grounded = true;
         if (f.id === PLAYER || vy < -12) this.emit({ k: 'land', x: f.pos[0], y: f.pos[1], z: f.pos[2], id: f.id, heavy: vy < -12 });
         if (f.act === 'jump') this.setAct(f, 'idle', 0, 'idle');
-        if (f.run && SKILLS[f.run.id]?.land) SKILLS[f.run.id].land!(this, f);
+        if (f.run && !(f.run as any).net && SKILLS[f.run.id]?.land) SKILLS[f.run.id].land!(this, f);
       }
     } else if (f.pos[1] > g + 0.25) f.grounded = false;
     else if (f.vel[1] <= 0) f.pos[1] = g; // stick to slopes walking downhill

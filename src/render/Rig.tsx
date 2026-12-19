@@ -8,7 +8,7 @@ import { GLTFLoader, SkeletonUtils, MeshoptDecoder } from 'three-stdlib';
 import type { Fighter } from '../game/types';
 import { giantOf, giantOpen, giantPhase } from '../game/giants';
 import { giantPose, GIANT_CLIPS, GIANT_SOURCES } from './giantMotion';
-import { GARMENTS, outfitBody, shown, wornKey } from '../game/wardrobe';
+import { GARMENTS, outfitBody, shown, wornKey, type Slot } from '../game/wardrobe';
 import { TQ_DYE } from './characterShading';
 import { dressBody, keepRest, stepOutfit } from './outfit';
 TQ_DYE.a.value = new THREE.Color('#ffffff');
@@ -446,15 +446,17 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     g.rotation.y = f.yaw + Math.PI;
     // what the player wears (wardrobe.ts): his outfit's body (loaded when it changes), the pieces put on when they
     // change, the cloak's cloth and the hangings' swing each frame
-    if (f.id === sim.player.id || (f as any).ghost) {
-      const want = bodyOf(sim, f); // (someone else online wears what they wear: net/world.ts sets the model)
+    if (f.id === sim.player.id || (f as any).ghost || (f as any).remote || sim.netGuest) {
+      const want = bodyOf(sim, f); // (someone else online, or in your room, wears what they wear: net/world.ts, net/coop.ts set the model)
       if (want !== file) setFile(want);
     }
-    if (f.id === sim.player.id && model?.obj) {
-      const key = wornKey(sim.progress), o = model.obj as any;
+    // (a friend in your room, or someone online, wears their own pieces: net/coop.ts and net/world.ts set `worn`)
+    const otherWorn = f.id === sim.player.id ? null : ((f as any).worn as Partial<Record<Slot, string>> | null | undefined);
+    if (model?.obj && (f.id === sim.player.id || otherWorn || (model.obj as any).userData.wornKey)) {
+      const key = f.id === sim.player.id ? wornKey(sim.progress) : JSON.stringify(otherWorn ?? {}), o = model.obj as any;
       if (o.userData.wornKey !== key) {
         o.userData.wornKey = key;
-        dressBody(model.obj, shown(sim.progress));
+        dressBody(model.obj, f.id === sim.player.id ? shown(sim.progress) : otherWorn ?? {});
       }
       stepOutfit(model.obj, dt, f.pos[1], performance.now() / 1000);
     }
