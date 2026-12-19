@@ -142,6 +142,9 @@ export const coop = {
   outT: [] as string[],
   /** guest: the host's name (for the teammate guide) */
   hostName: '',
+  /** host: the last frame drawn, and the last step run from the background timer */
+  frameAt: 0,
+  bgAt: 0,
 };
 /** what I'm called to the others: my account's name, else my save's, else the house's */
 export function myName(s: Sim) {
@@ -188,9 +191,27 @@ if (typeof window !== 'undefined')
 function heartbeat(s: Sim) {
   clearInterval(coop.beat);
   coop.heardAt = coop.sentAt = Date.now();
+  coop.frameAt = coop.bgAt = Date.now();
   coop.beat = setInterval(() => {
     if (!coop.relay) return;
     const now = Date.now();
+    // the host's page hidden or its window covered (talking in another window): the browser stops drawing it, and its
+    // world used to stop with it (the guests' world froze, and they dropped out after a few seconds). It runs on here
+    // instead, the time since the last frame in small steps (a timer in the background comes about once a second)
+    if (coop.role === 'host' && coop.peers.length && now - coop.frameAt > 700) {
+      const gap = Math.min(3, (now - Math.max(coop.frameAt, coop.bgAt)) / 1000);
+      coop.bgAt = now;
+      for (let t = 0; t < gap; t += 0.05) {
+        s.step(0.05, null);
+        hostAfterStep(s, 0.05);
+      }
+      coop.frameAt = now - 701; // (still in the background)
+      // nobody draws them now: what piles up for the screen is let go
+      (s as any).vq.length = 0;
+      s.events.length = 0;
+      if ((s as any).envq) (s as any).envq.length = 0;
+      if (s.breakq) s.breakq.length = 0;
+    }
     if (now - coop.sentAt < 1500) return;
     coop.sentAt = now;
     if (coop.role === 'host' && coop.peers.length) coop.relay.send({ t: 'hb' });
@@ -448,6 +469,7 @@ function meRecord(f: Fighter) {
 }
 /** after the host's step: a snapshot every 1/12 s */
 export function hostAfterStep(s: Sim, dt: number) {
+  coop.frameAt = Date.now();
   if (coop.role !== 'host' || !coop.relay) return;
   // guests who went quiet are let go
   for (const p of [...coop.peers])
@@ -525,7 +547,7 @@ export function hostAfterStep(s: Sim, dt: number) {
   coop.relay.send({
     t: 's',
     wt: Math.round(s.worldT),
-    w: [s.weather.kind, r2(s.weather.amt)],
+    w: { ...s.weather, amt: r2(s.weather.amt), prevAmt: r2(s.weather.prevAmt), wet: r2(s.weather.wet), snow: r2(s.weather.snow) },
     gf: s.giantFight,
     f: F,
     me: Object.fromEntries(coop.peers.map((p) => [p.slot, meRecord(s.fighters[p.slot])])),
@@ -667,8 +689,9 @@ function applySnap(s: Sim, m: any) {
   coop.lastSnap = s.time;
   coop.quiet = false;
   if (Math.abs(s.worldT - m.wt) > 3) s.worldT = m.wt;
-  s.weather.kind = m.w[0];
-  s.weather.amt = m.w[1];
+  // the whole weather as the host has it (only its kind and amount used to come: my own last spell lingered on, the
+  // ground stayed as wet or white as mine)
+  if (m.w && !Array.isArray(m.w)) Object.assign(s.weather, m.w);
   s.giantFight = m.gf >= 0 ? mapId(m.gf) : -1;
   // the host's word on my own body: a new sequence means it moved me (into a room, back up a fall, a blink, a knock)
   const rec = m.me?.[coop.mySlot];

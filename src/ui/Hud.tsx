@@ -390,7 +390,7 @@ function TeamBox({ sim }: { sim: Sim }) {
   const p = sim.player.pos;
   return (
     <div className="quest team-box">
-      <div className="quest-title">队友 · 点名字带路</div>
+      <div className="quest-title">队友 · 房间 {coop.room.slice(2)} · 点名字带路</div>
       {list.map((f) => {
         const a = f as any;
         const dx = f.pos[0] - p[0], dz = f.pos[2] - p[2], d = Math.round(Math.hypot(dx, dz));
