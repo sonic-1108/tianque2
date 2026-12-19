@@ -792,3 +792,5 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .team-hp { flex: 1; min-width: 40px; height: 5px; background: rgba(0, 0, 0, 0.45); border-radius: 3px; overflow: hidden; }
 .team-hp i { display: block; height: 100%; background: linear-gradient(90deg, #4ade80, #a3e635); }
 .team-d { color: var(--dim); font-size: 11px; min-width: 46px; text-align: right; }
+.hud-tr .team-wait { border-color: rgba(251, 191, 36, 0.6); }
+.team-wait .quest-what { color: #fcd34d; }

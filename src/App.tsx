@@ -32,8 +32,8 @@ import { attachInput, ui } from './input';
 import { Chat } from './ui/Chat';
 import { account, checkSession } from './net/account';
 import { world } from './net/world';
-import { coop, hostRoom, joinRoom } from './net/coop';
-(globalThis as any).__T2_NET = { world, account, coop, hostRoom, joinRoom }; // headless tests read the network state (and open / join a room)
+import { BUILD, coop, hostRoom, joinRoom, resumeCoop } from './net/coop';
+(globalThis as any).__T2_NET = { world, account, coop, hostRoom, joinRoom, build: BUILD }; // headless tests read the network state (and open / join a room)
 (globalThis as any).__T2_PLAY = { startEvent, finishEvent, startLunhui, pickBless, BREAKABLES }; // headless tests start a 奇遇 or a 秘境 run
 
 declare const __BUILD_TIME__: string;
@@ -64,6 +64,10 @@ export function App() {
   useEffect(() => {
     void checkSession(); // still signed in? (and what the cloud holds)
   }, []);
+  // a refresh (or a new version) puts this tab back in the 联机 room it was in
+  useEffect(() => {
+    if (started) resumeCoop(sim);
+  }, [started]);
   useEffect(() => {
     if (!started || !wrap.current) return;
     const canvas = wrap.current.querySelector('canvas');

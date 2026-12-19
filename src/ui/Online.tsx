@@ -3,7 +3,7 @@
 // its letters out, or type a friend's letters; an invite does the same in one click). From the very start of the game.
 import { useEffect, useState } from 'react';
 import type { Sim } from '../game/sim';
-import { coop, hostRoom, joinRoom, leave } from '../net/coop';
+import { coop, hostRoom, joinRoom, leaveRoom } from '../net/coop';
 import { account, changePassword, login, logout, ranks, register, upload, type RankKey } from '../net/account';
 import { addFriend, answerFriend, dropFriend, invite, world } from '../net/world';
 
@@ -243,7 +243,7 @@ function Party({ sim, redraw }: { sim: Sim; redraw: () => void }) {
           <p className="game-note">{coop.status}</p>
           {coop.role === 'host' && coop.peers.length > 0 && <p className="game-note">队友：{coop.peers.map((p) => p.name).join('、')}</p>}
           <div className="online-row">
-            <button onClick={() => (leave(sim), redraw())}>{coop.role === 'host' ? '解散队伍' : '离开（回到自己的江湖）'}</button>
+            <button onClick={() => (leaveRoom(sim), redraw())}>{coop.role === 'host' ? '解散队伍' : '离开（回到自己的江湖）'}</button>
           </div>
         </>
       )}

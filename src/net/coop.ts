@@ -14,6 +14,7 @@ import { clockOf } from '../game/clock';
 import { openRelay, type Relay } from './relay';
 import { account } from './account';
 import { BREAKABLES } from '../game/breakables';
+import { kitOf, kitWorld } from '../game/kit';
 import { roomAt } from '../game/interiors';
 import { DG, dgDo, dgTouch, pushGates } from '../game/dungeon';
 import { twApply, twBusy, twDo, twGuestStep, twSnap, twSpd, twSwap, twTouch } from '../game/twin';
@@ -145,6 +146,11 @@ export const coop = {
   /** host: the last frame drawn, and the last step run from the background timer */
   frameAt: 0,
   bgAt: 0,
+  /** guest: when I joined, said hello last, and when the host went away (0: here) */
+  joinAt: 0,
+  helloAt: 0,
+  hostGone: 0,
+  updating: false,
 };
 /** what I'm called to the others: my account's name, else my save's, else the house's */
 export function myName(s: Sim) {
@@ -164,15 +170,74 @@ export function mates(s: Sim): Fighter[] {
 export const mateName = (s: Sim, f: Fighter) => (coop.role === 'guest' && f.id === coop.mySlot ? coop.hostName || '房主' : f.name.replace('（同伴）', ''));
 const mapId = (id: number) => (id === 0 ? coop.mySlot : id === coop.mySlot ? 0 : id); // host's numbers ↔ mine
 
+declare const __BUILD_TIME__: string;
+/** this page's build (two sides of a room must run the same one) */
+export const BUILD: string = (globalThis as any).__T2_BT_FAKE ?? (typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : 'dev');
+// the room I'm in is kept for this tab: a refresh (or a new version) puts me back in it, host or guest
+const SS = 'tq2_coop';
+function remember() {
+  try {
+    sessionStorage.setItem(SS, JSON.stringify({ role: coop.role, room: coop.room, at: Date.now() }));
+  } catch {
+    /* no storage */
+  }
+}
+function forget() {
+  try {
+    sessionStorage.removeItem(SS);
+  } catch {
+    /* no storage */
+  }
+}
+const kept = (): { role: Role; room: string; at: number } | null => {
+  try {
+    return JSON.parse(sessionStorage.getItem(SS) || 'null');
+  } catch {
+    return null;
+  }
+};
+/** the room this tab was in before it reloaded (for the 队友 box's 重新加入) */
+export const keptRoom = () => kept()?.room.slice(2) ?? '';
+/** after a reload: back into the room this tab was in (the host reopens the same letters, a guest joins them) */
+export function resumeCoop(s: Sim) {
+  const v = kept();
+  if (!v || coop.role !== 'off' || Date.now() - v.at > 30 * 60e3) return;
+  if (v.role === 'host') hostRoom(s, v.room.slice(2));
+  else if (v.role === 'guest') joinRoom(s, v.room.slice(2));
+}
+/** a newer build on the other side: reload once (not over and over if the server still hands out the old page) */
+function updateSelf(s: Sim, why: string) {
+  let last = 0;
+  try {
+    last = +(sessionStorage.getItem('tq2_upd') || 0);
+  } catch {
+    /* no storage */
+  }
+  if (Date.now() - last < 3 * 60e3) {
+    s.toast(`${why}，自动更新没成功：请按 Ctrl+Shift+R 强制刷新`);
+    return false;
+  }
+  try {
+    sessionStorage.setItem('tq2_upd', String(Date.now()));
+  } catch {
+    /* no storage */
+  }
+  remember();
+  s.toast(`${why}，正在自动更新（更新完回到同一个房间）`);
+  setTimeout(() => location.reload(), 1500);
+  return true;
+}
+
 // (owner: from the very start now, not only after 伪帝)
 export const canCoop = (_s: Sim) => true;
 const code = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 
 /** host a room: returns its code */
-export function hostRoom(s: Sim) {
+export function hostRoom(s: Sim, letters?: string) {
   leave(s);
   coop.role = 'host';
-  coop.room = 'T2' + code();
+  coop.room = 'T2' + (letters ? letters.trim().toUpperCase() : code());
+  remember();
   coop.status = '等人加入……';
   coop.peers = [];
   coop.relay = openRelay(coop.room, 'h', (m) => onHostMsg(s, m), (st) => (coop.status = st === 'open' ? `房间 ${coop.room.slice(2)} · 等人加入` : st));
@@ -183,7 +248,8 @@ export function hostRoom(s: Sim) {
 // closing the page says goodbye (the room used to find out only when the other side's wait ran out)
 if (typeof window !== 'undefined')
   window.addEventListener('pagehide', () => {
-    if (coop.role === 'host' && coop.peers.length) coop.relay?.send({ t: 'bye' });
+    // (a refresh or a closed tab: soft, the guests wait a while for me to come back with the same letters)
+    if (coop.role === 'host' && coop.peers.length) coop.relay?.send({ t: 'bye', soft: 1 });
     if (coop.role === 'guest' && coop.mySlot >= 0) coop.relay?.send({ t: 'bye', gid: coop.gid });
   });
 /** a heartbeat both ways from a timer, which still runs (about once a second) in a tab that's hidden: a page put in
@@ -212,6 +278,18 @@ function heartbeat(s: Sim) {
       if ((s as any).envq) (s as any).envq.length = 0;
       if (s.breakq) s.breakq.length = 0;
     }
+    // a guest not let in yet, or whose host went away (refreshing, updating): hello again every three seconds; given
+    // up after a minute and a half (back to my own world)
+    if (coop.role === 'guest' && (!s.netGuest || coop.hostGone)) {
+      const since = (now - (coop.hostGone || coop.joinAt)) / 1000;
+      if (since > 90) {
+        s.toast(s.netGuest ? '房主没回来：回到自己的江湖' : '房主一直没回应（房间号对吗？他还开着房间吗？）');
+        forget();
+        leave(s);
+        return;
+      }
+      if (now - coop.helloAt > 3000 && coop.relay) sendHello(s);
+    }
     if (now - coop.sentAt < 1500) return;
     coop.sentAt = now;
     if (coop.role === 'host' && coop.peers.length) coop.relay.send({ t: 'hb' });
@@ -225,11 +303,19 @@ export function joinRoom(s: Sim, letters: string) {
   coop.role = 'guest';
   coop.room = 'T2' + letters.trim().toUpperCase();
   coop.status = '连接中……';
+  coop.joinAt = Date.now();
+  coop.hostGone = 0;
+  coop.mySlot = -1;
   coop.relay = openRelay(coop.room, 'g', (m) => onGuestMsg(s, m), (st) => {
     coop.status = st === 'open' ? '已连上，等房主回应……' : st;
     if (st === 'open') sendHello(s);
   });
   heartbeat(s);
+}
+/** the 离开 / 解散 buttons: out of the room for good (a refresh won't put me back) */
+export function leaveRoom(s: Sim) {
+  forget();
+  leave(s);
 }
 export function leave(s: Sim) {
   if (coop.role === 'host') {
@@ -240,7 +326,10 @@ export function leave(s: Sim) {
     coop.relay?.send({ t: 'bye', gid: coop.gid });
     s.netGuest = false;
     // the world here was the host's: start afresh from your own save
-    if (coop.mySlot >= 0) setTimeout(() => location.reload(), 300);
+    if (coop.mySlot >= 0) {
+      forget();
+      setTimeout(() => location.reload(), 300);
+    }
   }
   coop.relay?.close();
   clearInterval(coop.beat);
@@ -278,9 +367,11 @@ export function cleanWorn(w: any): Partial<Record<string, string>> | null {
 function sendHello(s: Sim) {
   const P = s.progress, h = heroOf(P.hero), look = lookOf(s);
   coop.look = lookKey(look);
+  coop.helloAt = Date.now();
   coop.relay?.send({
     t: 'hello',
     gid: coop.gid,
+    bt: BUILD,
     n: s.fighters.length,
     name: myName(s),
     model: s.player.model,
@@ -307,6 +398,13 @@ function setLook(f: Fighter, m: any) {
 }
 function onHostMsg(s: Sim, m: any) {
   if (m.t === 'hello') {
+    // two different builds can't share a world (what's sent and how it's read have changed): the older side updates
+    if (m.bt && m.bt !== BUILD) {
+      if (m.bt < BUILD) return coop.relay?.send({ t: 'no', gid: m.gid, old: 'guest', why: '你的游戏版本比房主旧' });
+      coop.relay?.send({ t: 'no', gid: m.gid, old: 'host', why: '房主的游戏版本旧，他在更新，稍等' });
+      if (!coop.updating) coop.updating = updateSelf(s, '队友的游戏比你新');
+      return;
+    }
     if (m.n !== s.fighters.length) {
       s.toast(`${String(m.name ?? '有人').slice(0, 12)}想进来，但两边的游戏版本不一样：两边都按 Ctrl+Shift+R 刷新`);
       return coop.relay?.send({ t: 'no', gid: m.gid, why: '两边的游戏版本不一样：两边都按 Ctrl+Shift+R 刷新一下再试' });
@@ -403,11 +501,11 @@ function wrapHost(s: Sim) {
   const vfx = s.vfx.bind(s), addFx = s.addFx.bind(s), emit = s.emit.bind(s);
   S.payGuests = (xp: number, coins: number, who: string) => payGuests(s, xp, coins, who);
   s.vfx = (n: string, ...a: any[]) => {
-    if (coop.role === 'host' && coop.peers.length && n !== 'shake' && coop.outV.length < 160) coop.outV.push([n, a]);
+    if (coop.role === 'host' && coop.peers.length && n !== 'shake' && coop.outV.length < 400) coop.outV.push([n, a]);
     vfx(n, ...a);
   };
   s.addFx = (fx: any) => {
-    if (coop.role === 'host' && coop.peers.length && coop.outFx.length < 120) coop.outFx.push(fx);
+    if (coop.role === 'host' && coop.peers.length && coop.outFx.length < 200) coop.outFx.push(fx);
     addFx(fx);
   };
   const say = s.say.bind(s), toast = s.toast.bind(s);
@@ -421,7 +519,7 @@ function wrapHost(s: Sim) {
     toast(text);
   };
   s.emit = (e: any) => {
-    if (coop.role === 'host' && coop.peers.length && coop.outEv.length < 80 && e.k !== 'level') coop.outEv.push(e);
+    if (coop.role === 'host' && coop.peers.length && coop.outEv.length < 160 && e.k !== 'level') coop.outEv.push(e);
     emit(e);
   };
 }
@@ -466,6 +564,21 @@ function meRecord(f: Fighter) {
   for (const [k, v] of Object.entries(f.cds)) if (v > 0.05) cd[k] = r1(v);
   const st = f.st;
   return [a.seq ?? 1, a.wasAuth ? 1 : 0, Math.round(f.mp), Math.round(f.maxMp), cd, [r2(st.stun), r2(st.root), r2(st.slow), r2(st.daze), r2(st.silence), r2(st.kneel)]];
+}
+/** what shows on a body from the moves (the kit's shields, parries, auras, marks, orbiting blades) and its statuses
+ *  (金钟罩, 血怒, slowed, rooted ...): drawn from these, so a guest saw none of them on anyone */
+const KIT_VIS = ['absorb', 'immune', 'parry', 'thorns', 'speed', 'regen', 'focus', 'evade', 'qiBlade', 'bleedHits', 'marks', 'markT', 'cheat', 'hidden'] as const;
+function shows(f: Fighter) {
+  let st: Record<string, number> | 0 = 0;
+  for (const [k, v] of Object.entries(f.st)) if (v > 0.02 && v < 1e6) (st ||= {})[k] = r2(v);
+  const K = (f as any).kit;
+  let k: Record<string, any> | 0 = 0;
+  if (K) {
+    for (const key of KIT_VIS) if (K[key]) (k ||= {})[key] = typeof K[key] === 'number' ? r2(K[key]) : K[key];
+    if (K.seed) (k ||= {}).seed = { t: r2(K.seed.t) };
+    if (K.orbit) (k ||= {}).orbit = { n: K.orbit.n, r: K.orbit.r, t: r2(K.orbit.t), a: r2(K.orbit.a) };
+  }
+  return st || k ? [f.id, st, k] : null;
 }
 /** after the host's step: a snapshot every 1/12 s */
 export function hostAfterStep(s: Sim, dt: number) {
@@ -519,7 +632,7 @@ export function hostAfterStep(s: Sim, dt: number) {
     for (const g of guests) d = Math.min(d, Math.hypot(g.pos[0] - f.pos[0], g.pos[2] - f.pos[2]));
     return d;
   };
-  const F: any[] = [];
+  const F: any[] = [], XS: any[] = [];
   for (const f of s.fighters) {
     const a = f as any;
     if (a.benched || a.away || a.ghost || (f.hp <= 0 && f.actT > 3 && f.team !== 'ally')) continue;
@@ -539,7 +652,15 @@ export function hostAfterStep(s: Sim, dt: number) {
     }
     a.netDirty = false;
     F.push(row);
+    if (!folk) {
+      const x = shows(f);
+      if (x) XS.push(x);
+    }
   }
+  // the kit's pets near a guest (wolves, hawks, puppets, turrets) and the poison / bleed / burn on those sent
+  const KW = kitWorld(s), sentIds = new Set(F.map((r) => r[0]));
+  const pets = KW.pets.filter((p) => guests.some((g) => Math.hypot(g.pos[0] - p.x, g.pos[2] - p.z) < 140)).map((p) => ({ ...p, x: r1(p.x), y: r2(p.y), z: r1(p.z), yaw: r2(p.yaw) }));
+  const dots = KW.dots.filter((d) => d.t > 0 && sentIds.has(d.tgt)).map((d) => [d.tgt, d.kind, r1(d.t)]);
   const T = s.teles.map((t) => [t.shape, r1(t.x), r1(t.z), r2(t.yaw), r1(t.r), r2(t.r2), r2(t.t), t.wind, t.color, t.owner]);
   const zones = s.zones.map((z) => ({ ...z, touched: [], data: safe(z.data) }));
   const proj = s.proj.map((p) => safe(p));
@@ -561,6 +682,9 @@ export function hostAfterStep(s: Sim, dt: number) {
     ...newThings(s, near, guests, key || third),
     bub: coop.outB,
     nt: coop.outT,
+    xs: XS,
+    pets,
+    dots,
   });
   coop.outB = [];
   coop.outT = [];
@@ -640,7 +764,19 @@ function safe(o: any) {
 function onGuestMsg(s: Sim, m: any) {
   if (m.gid && m.gid !== coop.gid) return; // for someone else
   coop.heardAt = Date.now();
+  if (m.t === 'no' && m.old === 'guest') {
+    coop.status = m.why;
+    if (!coop.updating) coop.updating = updateSelf(s, m.why);
+    return;
+  }
+  if (m.t === 'no' && m.old === 'host') {
+    // the host is reloading into the new build: I keep saying hello till it's back
+    coop.status = m.why;
+    if (!coop.hostGone) coop.hostGone = Date.now();
+    return;
+  }
   if (m.t === 'no') {
+    forget();
     coop.status = m.why;
     s.toast(m.why);
     coop.relay?.close();
@@ -648,7 +784,12 @@ function onGuestMsg(s: Sim, m: any) {
     return;
   }
   if (m.t === 'welcome') {
+    const back = coop.hostGone > 0 || s.netGuest;
+    coop.hostGone = 0;
+    // (my slot may differ after the host came back: the old one goes back to being someone else's)
+    if (coop.mySlot >= 0 && coop.mySlot !== m.slot) (s.fighters[coop.mySlot] as any).benched = true;
     coop.mySlot = m.slot;
+    remember();
     coop.hostName = String(m.hn ?? '').slice(0, 16);
     s.netGuest = true;
     coop.status = `已加入房间 ${coop.room.slice(2)}`;
@@ -658,7 +799,7 @@ function onGuestMsg(s: Sim, m: any) {
     stand.benched = false;
     stand.remote = false;
     stand.hp = 1;
-    s.toast('进入了房主的江湖：怪、任务和世界都是房主的；你打到的经验和铜钱记在自己身上');
+    s.toast(back ? '房主回来了，又在同一个江湖里了' : '进入了房主的江湖：怪、任务和世界都是房主的；你打到的经验和铜钱记在自己身上');
     return;
   }
   if (m.t === 'pay') {
@@ -674,8 +815,16 @@ function onGuestMsg(s: Sim, m: any) {
     save(P);
     return;
   }
+  if (m.t === 'bye' && !m.gid && m.soft) {
+    // the host refreshed or closed the page: wait for the same letters to come back (hello every 3 s)
+    if (!coop.hostGone) coop.hostGone = Date.now();
+    coop.status = '房主刷新了页面，等他回来……';
+    s.toast('房主刷新了页面，等他回来……');
+    return;
+  }
   if (m.t === 'bye' && !m.gid) {
-    s.toast('房主关了房间');
+    s.toast('房主解散了队伍');
+    forget();
     leave(s);
     return;
   }
@@ -790,6 +939,28 @@ function applySnap(s: Sim, m: any) {
       a.giant.phase = phase;
       a.giant.awake = !!awake;
     }
+  }
+  // statuses and the kit's marks on everyone sent (cleared on those with none)
+  if (m.xs) {
+    const xs = new Map<number, [any, any]>(m.xs.map((r: any[]) => [mapId(r[0]), [r[1], r[2]]]));
+    for (const row of m.f) {
+      const id = mapId(row[0]), f = s.fighters[id];
+      if (!f || f.team === 'npc' || (f as any).folk !== undefined) continue;
+      const [st, kv] = xs.get(id) ?? [0, 0];
+      for (const k of Object.keys(f.st) as (keyof typeof f.st)[]) {
+        const v = st ? st[k] ?? 0 : 0;
+        if (f.st[k] !== v && f.st[k] < 1e6) f.st[k] = v;
+      }
+      if (kv || (f as any).kit) {
+        const K = kitOf(f) as any;
+        for (const key of KIT_VIS) K[key] = kv ? kv[key] ?? 0 : 0;
+        K.seed = kv && kv.seed ? { by: -1, t: kv.seed.t, dmg: 0, r: 0 } : null;
+        K.orbit = kv && kv.orbit ? { ...kv.orbit, dmg: 0, every: 1, cd: 1 } : null;
+      }
+    }
+    const KW = kitWorld(s);
+    KW.pets = (m.pets ?? []).map((p: any) => ({ ...p, owner: mapId(p.owner) }));
+    KW.dots = (m.dots ?? []).map(([tgt, kind, t]: any[]) => ({ src: -1, tgt: mapId(tgt), dps: 0, t, kind, acc: 0 }));
   }
   // whoever the host hasn't mentioned for a while is out of sight (or benched): hide them (rows further off come
   // only every third snapshot, so not at the first miss)

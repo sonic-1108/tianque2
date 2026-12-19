@@ -34,11 +34,11 @@ export function openRelay(room: string, side: 'h' | 'g', onMsg: (m: any) => void
     };
     ws.onclose = () => {
       if (closed) return;
-      // the network blinked: try again a few times
-      if (++tries <= 5) {
-        onState(`连接断了，重连中（${tries}）……`);
-        setTimeout(open, 800 * tries);
-      } else onState('连不上联机服务器');
+      // the network blinked: try again, and keep trying (it used to give up after five tries and the room went quiet
+      // for good while both sides still thought they were in it)
+      tries++;
+      onState(tries > 6 ? `连不上联机服务器，还在重试（${tries}）……` : `连接断了，重连中（${tries}）……`);
+      setTimeout(open, Math.min(5000, 800 * tries));
     };
     ws.onerror = () => {};
   };

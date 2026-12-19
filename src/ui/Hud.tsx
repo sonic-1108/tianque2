@@ -386,7 +386,17 @@ function QuestTracker({ sim }: { sim: Sim }) {
 function TeamBox({ sim }: { sim: Sim }) {
   if (coop.role === 'off') return null;
   const list = mates(sim);
-  if (!list.length) return null;
+  // not together yet (joining, the host away refreshing, nobody in my room): say so plainly, so nobody thinks they're
+  // in one world while each runs their own
+  const apartWhy = coop.role === 'guest' && !sim.netGuest ? coop.status || '正在进房主的江湖……' : coop.hostGone ? coop.status : coop.role === 'host' && !coop.peers.length ? '等队友加入……' : '';
+  if (apartWhy || !list.length)
+    return (
+      <div className="quest team-box team-wait">
+        <div className="quest-title">队伍 · 房间 {coop.room.slice(2)}</div>
+        <div className="quest-what">{apartWhy || '等队友加入……'}</div>
+        {coop.role === 'guest' && !sim.netGuest && <div className="quest-dist">还没进房主的江湖：现在看到的是你自己的世界</div>}
+      </div>
+    );
   const p = sim.player.pos;
   return (
     <div className="quest team-box">
