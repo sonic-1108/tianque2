@@ -16,6 +16,7 @@ import { Thrush } from './Thrush';
 import { stepWorld } from '../net/world';
 import { outfitBody } from '../game/wardrobe';
 import { Others } from './Others';
+import { Team } from './Team';
 import { readInput, takeMouse, took, heldKey } from '../input';
 import { World } from './World';
 import { Rig } from './Rig';
@@ -287,6 +288,7 @@ export function Scene({ sim, version }: { sim: Sim; version: number }) {
       {/* after the bodies: it sits on your shoulder bone as this frame's pose has it */}
       <Thrush sim={sim} />
       <Others sim={sim} />
+      <Team sim={sim} />
       <HouseFx sim={sim} />
       <Juice sim={sim} />
       {/* blows on the world: marks, dust, debris, grass, trees, light (render/env) */}

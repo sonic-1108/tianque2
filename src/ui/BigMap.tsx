@@ -27,6 +27,7 @@ import { DUNGEONS } from '../game/dungeonLayout';
 import { errandWays } from '../game/errands';
 import { freshRumors, wayOf } from '../game/folk';
 import { TW_DOOR } from '../game/twinLayout';
+import { coop, mateName, mates } from '../net/coop';
 
 const mapImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: import.meta.env.BASE_URL + 'terrain_color.jpg' }) : null;
 /** the whole 4 km (tools/worldmap.mts); the owner's painted map lies over its middle */
@@ -421,6 +422,20 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         g.fill();
         label(snow.stop.name, x, y - 16 * u, 13, '#9fe8ff');
       }
+      // 队友: green, with their names (in a room, where its door is: not drawn)
+      if (coop.role !== 'off')
+        for (const f of mates(sim)) {
+          if ((f as any).benched || f.pos[0] > 3200 || f.pos[2] > 3200) continue;
+          const x = X(f.pos[0]), y = Z(f.pos[2]);
+          g.fillStyle = f.hp > 0 ? '#7ee08a' : '#ff8a8a';
+          g.strokeStyle = '#0b2a12';
+          g.lineWidth = 2 * u;
+          g.beginPath();
+          g.arc(x, y, 7 * u, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          label(`队友 ${mateName(sim, f)}`, x, y - 14 * u, 13, '#b8ffc4');
+        }
       // you: an arrow the way the camera looks
       const p = sim.player.pos;
       const px = X(p[0]), py = Z(p[2]);

@@ -648,3 +648,16 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   opened by itself when drawn on the CPU, with what to do. Level listeners (`useGfx`) re-render only on a change; the
   panel has its own (`usePerfPanel`). The start screen's sign-in box is `position: fixed` (`.acct-wrap`): inside the corner
   box it was squeezed to the button's width with its fields pushed off the top.
+- 联机 2026-12 (owner: guests stuck, moves failing, no outfit, lag, couldn't see the host's bosses and ambushers): a
+  guest's body is the guest's to walk (`in` carries p / v / by / sq; host `placeGuests` eases it there) except in the
+  host's own moves of it (`hostMoves`: knocked, down, cast, stunned, rooted: `seq` bumps and the guest follows `meAt`);
+  the guest's own act runs on and ends locally (it used to stay in a roll or a hit for good) and a move the host runs
+  on it only shows (`run.net`: sim physics skips its move / land hooks, they threw every frame). Snapshot `me[slot]`:
+  seq, mp, cooldowns, holds. Host keeps presses 0.45 s (`wantAtk`, `wantCast`); the guest holds R itself. Looks:
+  `lookOf` / `cleanWorn`, hello and `look` messages, key rows carry `worn` (Rig dresses any body with `worn`; online
+  players carry it in the presence's `g`). Rows near guests only; far ones and townsfolk every third tick (guest eases
+  with their speed, benches after 0.7 s unseen). Also sent: beasts near guests, 奇遇 (`wev`), war (posts, raid, hunt),
+  broken jars (`bk`), speech (`bub`) and notices (`nt`). Heartbeat timer, `who` to re-hello a dropped guest, bye on
+  pagehide. 队友指引: render/Team.tsx (tags through walls, `team.follow` drives the way), Hud TeamBox, minimap and big
+  map marks. Test: scratch co/ (relay.mjs with LAG, host.mts + guest.mts KIND=wanderer|hero, vhost / vguest for the
+  ambush and a boss).

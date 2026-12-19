@@ -33,6 +33,8 @@ import { dirWord, freshRumors, wayOf } from '../game/folk';
 import { BLESS, inLunhui } from '../game/lunhui';
 import { realmName, xw, xwFor, xwFree, xwOpen } from '../game/xiuwei';
 import { cam } from '../render/Scene';
+import { coop, mateName, mates } from '../net/coop';
+import { team } from '../render/Team';
 
 const KEYS = BAR_KEYS;
 
@@ -233,6 +235,33 @@ function Minimap({ sim }: { sim: Sim }) {
           g.fillStyle = '#ff5050';
           g.fillRect(X(f.pos[0]) - 1.5, Z(f.pos[2]) - 1.5, 3, 3);
         }
+      // 队友: a green arrowhead, pinned to the rim when far (so you always see which way they are)
+      if (coop.role !== 'off') {
+        for (const f of mates(sim)) {
+          if ((f as any).benched || (f.pos[0] > 3200 || f.pos[2] > 3200) !== sim.indoor >= 0) continue;
+          let qx = X(f.pos[0]) - S / 2, qz = Z(f.pos[2]) - S / 2;
+          const ql = Math.hypot(qx, qz);
+          if (ql > S / 2 - 9) {
+            qx *= (S / 2 - 9) / ql;
+            qz *= (S / 2 - 9) / ql;
+          }
+          g.save();
+          g.translate(S / 2 + qx, S / 2 + qz);
+          g.rotate(Math.atan2(qx, -qz));
+          g.fillStyle = f.hp > 0 ? '#7ee08a' : '#ff8a8a';
+          g.strokeStyle = '#0b2a12';
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(0, -7);
+          g.lineTo(5.5, 5);
+          g.lineTo(0, 2.5);
+          g.lineTo(-5.5, 5);
+          g.closePath();
+          g.fill();
+          g.stroke();
+          g.restore();
+        }
+      }
       // others online: a blue dot, a friend gold
       {
         const fr = new Set(world.friends.map((x) => x.id));
@@ -348,6 +377,38 @@ function QuestTracker({ sim }: { sim: Sim }) {
       <div className="quest-title">主线 · {q.title}</div>
       <div className="quest-what">{what}</div>
       {tgt && dist > 6 && dist < 2500 && ROOMS[sim.indoor]?.realm !== 'icecave' && <div className="quest-dist">距离 {dist} 米 · 跟着金色光柱走</div>}
+    </div>
+  );
+}
+
+/** 队友指引: each teammate in the room, which way (an arrow turned by where the camera looks) and how far, their life;
+ *  click one and the way follows them */
+function TeamBox({ sim }: { sim: Sim }) {
+  if (coop.role === 'off') return null;
+  const list = mates(sim);
+  if (!list.length) return null;
+  const p = sim.player.pos;
+  return (
+    <div className="quest team-box">
+      <div className="quest-title">队友 · 点名字带路</div>
+      {list.map((f) => {
+        const a = f as any;
+        const dx = f.pos[0] - p[0], dz = f.pos[2] - p[2], d = Math.round(Math.hypot(dx, dz));
+        const theyIn = f.pos[0] > 3200 || f.pos[2] > 3200;
+        const apart = theyIn !== sim.indoor >= 0;
+        // the bearing on screen: up is where the camera looks
+        const ang = Math.atan2(dx, -dz) + cam.yaw;
+        const hp = f.maxHp ? Math.max(0, Math.min(1, f.hp / f.maxHp)) : 0;
+        const on = team.follow === f.id;
+        return (
+          <div key={f.id} className={'team-row' + (on ? ' on' : '')} onClick={() => (team.follow = on ? -1 : f.id)} title="点一下：路标跟着他走；再点一下取消">
+            <span className="team-arrow" style={{ transform: `rotate(${apart || d < 3 ? 0 : ang}rad)` }}>{a.benched ? '·' : apart ? '⌂' : d < 3 ? '●' : '▲'}</span>
+            <span className="team-name">{mateName(sim, f)}</span>
+            <span className="team-hp"><i style={{ width: `${hp * 100}%` }} /></span>
+            <span className="team-d">{a.benched ? '不在附近' : f.hp <= 0 ? '倒下了' : apart ? (theyIn ? '在屋里' : '在外面') : `${d} 米`}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -616,6 +677,7 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
       {p.hp <= 0 && <div className="dead">你倒下了</div>}
       <div className="hud-tr">
         <div className="help">WASD 移动 · 鼠标转视角 · 左键攻击 · Shift/右键 闪避 · 空格 跳 · 1-0 技能 · 按住 R 大招 · K 技能树 · M 地图 · C 衣装 · G 兵器谱 · P 同伴 · O 江湖（账号 好友 组队 排行）· Enter 聊天 · J 江湖志 · N 图鉴 · X 叫坐骑 · T 换印（天工阙）· 滚轮 远近 · V 端详 · F9 性能和画质</div>
+        <TeamBox sim={sim} />
         <QuestTracker sim={sim} />
         <EventTracker sim={sim} />
         <ErrandTracker sim={sim} />
