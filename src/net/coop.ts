@@ -538,7 +538,7 @@ function placeGuests(s: Sim, dt: number) {
     a.seq ??= 1;
     const auth = hostMoves(f);
     // moved here, not by them: a room the party went into, a fall climbed back, a blink, getting up again
-    if (a.netLast && Math.hypot(f.pos[0] - a.netLast[0], f.pos[2] - a.netLast[2]) > 2.5) a.seq++;
+    if (a.netLast && Math.hypot(f.pos[0] - a.netLast[0], f.pos[2] - a.netLast[1]) > 2.5) a.seq++; // (netLast is [x, z])
     if (auth !== !!a.wasAuth) {
       a.wasAuth = auth;
       a.seq++;
@@ -1132,7 +1132,7 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
   stepErrands(s, dt);
   stepWay(s);
   // everyone else: toward where the host last said
-  const k = 1 - Math.exp(-dt * 10);
+  const k = 1 - Math.exp(-dt * 14); // (others ease to where the host has them, run on by their speed)
   for (const [id, t] of coop.target) {
     const f = s.fighters[id];
     if (!f) continue;

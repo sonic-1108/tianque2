@@ -661,3 +661,12 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   pagehide. 队友指引: render/Team.tsx (tags through walls, `team.follow` drives the way), Hud TeamBox, minimap and big
   map marks. Test: scratch co/ (relay.mjs with LAG, host.mts + guest.mts KIND=wanderer|hero, vhost / vguest for the
   ambush and a boss).
+- 联机 kept together (owner: two players sometimes ended in two worlds): the room is kept per tab in sessionStorage
+  `tq2_coop` (`resumeCoop` in App: the host reopens the same letters, a guest rejoins), a host's pagehide is a soft
+  `bye` (guests wait 90 s saying hello every 3 s), hello carries `BUILD` and the older side reloads itself
+  (`updateSelf`, once per 3 min), relay.ts retries for ever (a failed connect may only fire `error`, or hang: both
+  retry), the HUD's 队伍 box turns yellow when you're not in one world. Rows also carry statuses and the kit's body
+  marks (`xs`), and the kit's `pets` / `dots` go to guests. Test: scratch co/multi.mjs (host + two guests in node,
+  32 checks a run: standing, running, ambush, moves of both books, den boss, giant, 奇遇, raid, a room, host hidden,
+  host / guest restart, relay drop; kill tsx by process group or an old host lives on) and co/mixed.cjs (one real
+  page plus a node peer; the page eats ~5 GB here, one at a time).

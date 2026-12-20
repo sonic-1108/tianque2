@@ -14,16 +14,36 @@ export function openRelay(room: string, side: 'h' | 'g', onMsg: (m: any) => void
   let tries = 0;
   const queue: string[] = [];
   const open = () => {
+    let done = false;
+    // once per try, whether it ends in an error, a close, or hangs half open (a failed connect may only say error)
+    const again = () => {
+      if (closed || done) return;
+      done = true;
+      try {
+        ws?.close();
+      } catch {
+        /* gone */
+      }
+      // the network blinked: try again, and keep trying (it used to give up after five tries and the room went quiet
+      // for good while both sides still thought they were in it)
+      tries++;
+      onState(tries > 6 ? `连不上联机服务器，还在重试（${tries}）……` : `连接断了，重连中（${tries}）……`);
+      setTimeout(open, Math.min(5000, 800 * tries));
+    };
     try {
       ws = new WebSocket(`${RELAY_URL}/r/${room}?side=${side}`);
     } catch {
       onState('连不上联机服务器');
+      setTimeout(again, 2000);
       return;
     }
+    const sock = ws;
+    setTimeout(() => sock.readyState === 0 && again(), 8000);
     ws.onopen = () => {
       tries = 0;
       onState('open');
-      for (const q of queue.splice(0)) ws!.send(q);
+      // (what piled up while away is stale: positions, snapshots; only the newest few go)
+      for (const q of queue.splice(0).slice(-4)) ws!.send(q);
     };
     ws.onmessage = (e) => {
       try {
@@ -32,15 +52,8 @@ export function openRelay(room: string, side: 'h' | 'g', onMsg: (m: any) => void
         /* not ours */
       }
     };
-    ws.onclose = () => {
-      if (closed) return;
-      // the network blinked: try again, and keep trying (it used to give up after five tries and the room went quiet
-      // for good while both sides still thought they were in it)
-      tries++;
-      onState(tries > 6 ? `连不上联机服务器，还在重试（${tries}）……` : `连接断了，重连中（${tries}）……`);
-      setTimeout(open, Math.min(5000, 800 * tries));
-    };
-    ws.onerror = () => {};
+    ws.onclose = () => again();
+    ws.onerror = () => again();
   };
   open();
   return {
