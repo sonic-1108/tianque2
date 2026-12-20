@@ -324,7 +324,7 @@ export function makeHerbs(): Herb[] {
 }
 export { BOARDS, DRUM };
 
-export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn' | 'twmirror' | 'twwinch' | 'twcore' | 'twchest' | 'twexit'; id: number; label: string };
+export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn' | 'twmirror' | 'twwinch' | 'twcore' | 'twchest' | 'twexit' | 'bell'; id: number; label: string };
 /** what's within reach to do something with (when nobody is there to talk to and no door) */
 export function touchable(s: Sim): Touch | null {
   const p = s.player.pos;
@@ -376,6 +376,9 @@ export function touchable(s: Sim): Touch | null {
   if (lo >= 0) offer({ kind: 'lotus', id: lo, label: '采雪莲' }, Math.hypot(LOTUS[lo][0] - p[0], LOTUS[lo][1] - p[2]), 2.2);
   const gl = glowLotusNow(s);
   if (gl >= 0) offer({ kind: 'glow', id: gl, label: '摘夜光雪莲' }, Math.hypot(GLOW_LOTUS[gl][0] - p[0], GLOW_LOTUS[gl][1] - p[2]), 2.6);
+  // 雪岭之巅's 寒钟 (hanzhong.ts, installed on the sim)
+  const bt = (s as any).hzTouch?.(s);
+  if (bt) offer({ kind: 'bell', id: 0, label: bt.label }, bt.d, 2.8);
   const g = gateAt(s);
   if (g) offer({ kind: 'gate', id: GATES.indexOf(g), label: lit(s, g) ? '传送阵' : '传送阵（未亮）' }, Math.hypot(g.x - p[0], g.z - p[2]) * 0.5, GATE_R + 0.6);
   return best;
@@ -460,6 +463,9 @@ export function doTouch(s: Sim, t: Touch) {
     case 'lotus':
       pickLotus(s, t.id);
       save(P);
+      return;
+    case 'bell':
+      (s as any).hzRing?.(s);
       return;
     case 'gate':
       s.game = { kind: 'gates', from: GATES[t.id].id };

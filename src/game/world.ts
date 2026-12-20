@@ -4,7 +4,7 @@
 import { STELE, TOWER } from './endLayout';
 import { DENS, DEN_R } from './foes';
 import { INNER_R, ROADS, nearTq, TQ_POS, TQ_ROT, TQ_TOP, tqWorld, TQ_Y, VILLAGE_R, WORLD_R, TQ_ROAD, GD_ARCH_R, GD_PAV, GD_PAV_R, onGudao, roadFrame, roadPoint } from './layout';
-import { BASIN, CAVE, PADS, PEAK_SLOPE, ROAD_EASE, ROAD_HALF, SNOW_BOX, SNOW_PARTS, SNOW_ROAD, SUMMIT_H, SUMMIT_PATH, SUMMIT_TOP, inSnowBox, nearOnLine, padById } from './snowmap';
+import { SUM_CLIMB, SUM_Y, climbStep, sumAt, BASIN, CAVE, PADS, PEAK_SLOPE, ROAD_EASE, ROAD_HALF, SNOW_BOX, SNOW_PARTS, SNOW_ROAD, SUMMIT_H, SUMMIT_PATH, SUMMIT_TOP, inSnowBox, nearOnLine, padById } from './snowmap';
 import { mapBig, mapRough, mapSnow, mapWater } from './mapsample';
 import { FISH_SPOT, IN_TOWN, PLACES, PLACE_PARTS, innHouses, nearPlace, placeAt } from './places';
 import { ROOM_Y, roomSolids } from './interiors';
@@ -535,6 +535,50 @@ const MILL: [number, number, number] | null = (() => {
   return best;
 })();
 export const MILL_AT = MILL;
+/** 雪岭's boulders (owner: you walked through the rocks on the snow mountain): talus at the feet of the cliffs round the
+ *  basin and up the canyon, a few out on the snow. Worked out here once so the renderer (render/Snow.tsx) draws exactly
+ *  these and the bodies bump into them (solid as round posts, BUILDINGS). [x, z, r, sx, sz, tilt seed] */
+let BOULDERS: [number, number, number][] | null = null;
+const bh = (a: number, b: number) => {
+  const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+export function snowBoulders() {
+  if (BOULDERS) return BOULDERS;
+  BOULDERS = [];
+  for (let k = 0; k < 6000 && BOULDERS.length < 420; k++) {
+    const x = -905 + bh(k, 1.3) * 430, z = -905 + bh(k * 1.7, 4.1) * 365;
+    const L = snowLand(x, z, 0);
+    const foot = L.open > -3 && L.open < 9;
+    if (!foot && !(L.open < -3 && bh(x, z) < 0.05)) continue;
+    if (snowTrailDist(x, z) < 6.5 || onSnowPad(x, z, 3) || slopeAt(x, z) > 1.1) continue;
+    if (SNOW_PARTS.some((q) => Math.hypot(q.x - x, q.z - z) < Math.max(q.hx, q.hz) + 2)) continue;
+    BOULDERS.push([x, z, foot ? 0.45 + bh(z, x) * 1.3 : 0.3 + bh(z, x) * 0.5]);
+  }
+  return BOULDERS;
+}
+/** the tops of 雪岭之巅's 天梯 (snowmap.ts SUM_CLIMB): the even flight, raised where the ground under a step is higher */
+let CLIMB_TOPS: number[] | null = null;
+export function climbTops() {
+  if (CLIMB_TOPS) return CLIMB_TOPS;
+  const C = SUM_CLIMB, c = Math.cos(C.rot), s = Math.sin(C.rot);
+  CLIMB_TOPS = [];
+  for (let k = 0; k < C.n; k++) {
+    const st = climbStep(k);
+    // the middle third of the step's width (where you walk) clear of the ground; each step 0.12 to 0.32 above the last
+    let g = -Infinity;
+    for (let a = -0.4; a <= 0.41; a += 0.2)
+      for (let b = -1; b <= 1; b += 0.5) {
+        const lx = st.lx + c * a * C.half + s * b * (C.tread / 2), lz = st.lz - s * a * C.half + c * b * (C.tread / 2);
+        const [x, z] = sumAt(lx, lz);
+        g = Math.max(g, groundHeight(x, z));
+      }
+    const prev = k ? CLIMB_TOPS[k - 1] : -Infinity;
+    const want = Math.max(SUM_Y + st.top, g + 0.05, prev + 0.12);
+    CLIMB_TOPS.push(k ? Math.min(prev + 0.32, want) : want);
+  }
+  return CLIMB_TOPS;
+}
 export const BUILDINGS: Building[] = (() => {
   const out: Building[] = [];
   // village houses round the square, between the roads (doors facing the well)
@@ -648,7 +692,18 @@ export const BUILDINGS: Building[] = (() => {
   }
   // 雪岭 (snowmap.ts, drawn by render/Snow.tsx): the gate's pillars, the pavilion's posts, the camp's tents and stakes,
   // the stupas and the temple's broken gate before the ice cave, the summit's stele, the rock shelters
-  for (const p of SNOW_PARTS) out.push({ x: p.x, z: p.z, rot: p.rot, hx: p.hx, hz: p.hz, h: p.h, model: '', scale: 1, posts: p.posts, y0: p.y0 });
+  // 雪岭's boulders: round posts as wide as the rock is at a body's height (the big ones stand out of the snow)
+  for (const [x, z, r] of snowBoulders()) if (r > 0.55) out.push({ x, z, rot: 0, hx: r, hz: r, h: r * 0.8, model: '', scale: 1, posts: [[0, 0, r * 0.82]] });
+  for (const p of SNOW_PARTS) {
+    // 雪岭之巅's 天梯: each step at least a hand above the ground under it (so you always stand on stone, never on the
+    // slope the steps climb, which is steeper than a body can walk)
+    if (p.climb !== undefined) {
+      const top = climbTops()[p.climb];
+      out.push({ x: p.x, z: p.z, rot: p.rot, hx: p.hx, hz: p.hz, h: 3, model: '', scale: 1, y0: top - 3 });
+      continue;
+    }
+    out.push({ x: p.x, z: p.z, rot: p.rot, hx: p.hx, hz: p.hz, h: p.h, model: '', scale: 1, posts: p.posts, y0: p.y0 });
+  }
   // 四方 (regions.ts): the four lands' towns and landmarks (Tripo models), and what's made in code (walls, fences, piers)
   for (const p of OUTER_PIECES) {
     if (!(p.file in PROP_DIMS)) continue;

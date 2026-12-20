@@ -3,6 +3,7 @@
 // pavilion half way. All merged into one mesh per material. Solid posts are in game/world.ts (BUILDINGS).
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { boardTex } from './brush';
 import { Builder, Built } from './build';
 import { groundHeight } from '../game/world';
 import { GD_ARCH_R, GD_END_R, GD_PAV, GD_PAV_R, TQ_ROAD, roadFrame } from '../game/layout';
@@ -105,24 +106,9 @@ function buildGudao() {
 }
 
 /** carved characters: gold on a dark board, or dark cut into stone */
+// (owner: the lettering looked cheap: now the brush hand, larger, cut and gilded; render/brush.ts)
 export function textTex(text: string, vertical: boolean, fg: string, bg: string | null) {
-  const c = document.createElement('canvas');
-  c.width = vertical ? 64 : 192;
-  c.height = vertical ? 256 : 96;
-  const x = c.getContext('2d')!;
-  if (bg) {
-    x.fillStyle = bg;
-    x.fillRect(0, 0, c.width, c.height);
-  }
-  x.fillStyle = fg;
-  x.textAlign = 'center';
-  x.textBaseline = 'middle';
-  x.font = `bold ${vertical ? 52 : 64}px serif`;
-  if (vertical) [...text].forEach((ch, i, a) => x.fillText(ch, 32, ((i + 0.5) * 256) / a.length));
-  else x.fillText(text, 96, 50);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return boardTex(text, vertical, fg, bg);
 }
 
 function Sign({ f, lx, y, lz, w, h, tex }: { f: Frame; lx: number; y: number; lz: number; w: number; h: number; tex: THREE.Texture }) {

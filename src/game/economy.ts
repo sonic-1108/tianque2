@@ -18,6 +18,8 @@ export interface Item {
   rep?: [Region, number];
 }
 export const ITEMS: Record<string, Item> = {
+  // 雪岭 · 寒钟记 (hanzhong.ts)
+  hz_log: { id: 'hz_log', name: '寒钟撞木', price: 0, kind: 'quest', desc: '一人多长的松木，两头包着铜。刻着「癸未冬，守阙人与苦寒同立」' },
   noodle: { id: 'noodle', name: '热汤面', price: 8, kind: 'food', desc: '一大碗，回六成气血' },
   peach: { id: 'peach', name: '鲜桃', price: 2, kind: 'keep', desc: '甜，回一点气血，也能送人' },
   tanghulu: { id: 'tanghulu', name: '糖葫芦', price: 3, kind: 'keep', desc: '吃了脚下生风（跑得快一阵），孩子们最爱' },

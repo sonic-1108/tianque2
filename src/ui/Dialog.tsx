@@ -582,7 +582,7 @@ export function NoteCard({ sim, onClose }: { sim: Sim; onClose: () => void }) {
   };
   const lines = n.text.split('\n');
   return (
-    <div className="chapter note" onClick={close}>
+    <div className={'chapter note' + (n.grand ? ' grand' : '')} onClick={close}>
       <div className="chapter-name">{n.title}</div>
       <div className="chapter-text">
         {lines.map((l, i) => (

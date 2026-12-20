@@ -26,6 +26,7 @@ import { PlayThings } from './Play';
 import { NightLights } from './NightLights';
 import { Gates } from './Gates';
 import { Snow } from './Snow';
+import { Summit } from './Summit';
 import { NightMarket } from './NightMarket';
 import { Festive } from './Festive';
 import { Fires, type FireSpot } from './Fire';
@@ -377,6 +378,7 @@ export function World({ sim }: { sim: Sim }) {
         <NightMarket sim={sim} />
         <Gates sim={sim} />
         <Snow sim={sim} />
+        <Summit sim={sim} />
         <War sim={sim} />
         <Tianque />
         <Gudao />

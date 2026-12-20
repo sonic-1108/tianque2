@@ -110,6 +110,7 @@ export const GEAR: Gear[] = [
   { id: 'c5', slot: 'charm', name: '天魔心', desc: '伤害 +15%，伤敌回八分血（噩梦天魔）', coins: 0, mats: {}, lvl: 1, dmg: 0.15, leech: 0.08, prize: 'giant' },
   { id: 'w8', slot: 'weapon', name: '断剑魂 · 残锋', desc: '伤害 +38%，跑得快半成（剑冢守灵）', coins: 0, mats: {}, lvl: 1, dmg: 0.38, spd: 0.05, prize: 'giant' },
   { id: 'c7', slot: 'charm', name: '蛟珠', desc: '在水里走得和岸上一样快，气血 +10%（覆舟河蛟）', coins: 0, mats: {}, lvl: 1, hp: 0.1, swim: true, prize: 'giant' },
+  { id: 'c8', slot: 'charm', name: '寒钟佩', desc: '气血 +12%，受伤 -8%，内力回得快三成（雪岭 · 寒钟记）', coins: 0, mats: {}, lvl: 1, hp: 0.12, def: 0.08, mp: 0.3, prize: 'saga' },
   { id: 'c6', slot: 'charm', name: '塔顶铃', desc: '气血 +15%，内力回得快一半（试炼塔二十层）', coins: 0, mats: {}, lvl: 1, hp: 0.15, mp: 0.5, prize: 'tower' },
   // 鞋履 (shoes.ts)
   ...SHOES.map((sh): Gear => ({ id: sh.id, slot: 'boots', name: sh.name, desc: `${shoeLine(sh)}。${sh.desc}`, coins: sh.coins, mats: sh.mats ?? {}, lvl: sh.lvl, spd: sh.spd, def: sh.def, hp: sh.hp, leech: sh.leech, swim: sh.swim, ride: sh.ride, wade: sh.wade, snow: sh.snow, seller: sh.seller, prize: sh.prize })),

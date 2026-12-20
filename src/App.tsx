@@ -4,6 +4,7 @@ import { whistle } from './game/mounts';
 import { twSwapKey } from './net/coop';
 import { DPR, GFX, readGpu, toggleGfxPanel, useGfx } from './render/gfx';
 import { Perf } from './ui/Perf';
+import { loadBrush } from './render/brush';
 /** made once (a new object each render could make the canvas think its options changed) */
 const GL_OPTS = { antialias: true, powerPreference: 'high-performance' as const };
 import { placed } from './game/explore';
@@ -63,6 +64,7 @@ export function App() {
 
   useEffect(() => {
     void checkSession(); // still signed in? (and what the cloud holds)
+    void loadBrush(); // the calligraphy fonts (titles, boards, photo frames)
   }, []);
   // a refresh (or a new version) puts this tab back in the 联机 room it was in
   useEffect(() => {

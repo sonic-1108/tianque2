@@ -200,12 +200,51 @@ export const STUPAS: [number, number, number][] = [
 /** the temple's broken gate before the apron (local z), its pillars at ±x */
 export const RUIN_Z = 16.5;
 export const RUIN_HALF = 3.4;
-/** the stele by the summit's cairn, across the top from where the path arrives */
-export const STELE_AT: [number, number] = (() => {
+/** 雪岭之巅 (owner: make it grand, people come to 打卡 here): a square stone terrace on the top, its front (+z) to where the
+ *  path arrives with steps down to it, a 摩崖 (a great rock with the inscription cut and gilded in it) on its west side
+ *  (+x), facing in; the 寒钟 hanging in its frame on the east (-x), a bronze 鼎 in the middle, stone lanterns, the
+ *  patrol's cairn and flag pole by the rock, the boundary stele. The south and east stay open: 天阙 and the plain below. */
+export const SUM: Frame = (() => {
   const [x, z] = SUMMIT_PATH[SUMMIT_PATH.length - 1];
-  const dx = SUMMIT_TOP[0] - x, dz = SUMMIT_TOP[1] - z, l = Math.hypot(dx, dz) || 1;
-  return [SUMMIT_TOP[0] + (dx / l) * 3, SUMMIT_TOP[1] + (dz / l) * 3];
+  return { x: SUMMIT_TOP[0], z: SUMMIT_TOP[1], rot: Math.atan2(x - SUMMIT_TOP[0], z - SUMMIT_TOP[1]) };
 })();
+/** the terrace: half its side, and its top (just over the levelled top, a step up from the path) */
+export const SUM_HALF = 5;
+export const SUM_Y = SUMMIT_H + 0.3;
+/** the flight down to the path: this many steps of 0.3 m, half a metre deep */
+export const SUM_STAIRS = 5;
+/** the stairs' (and the balustrade's gap's) west... east edge: from x, this half width (wider toward +x, where the path comes in) */
+export const SUM_GAP: [number, number] = [-1.7, 2.15];
+/** 天梯: the path's last bend was steeper than a body can walk (the 4 m ground grid packs its rise into two short
+ *  stretches), so a straight flight of stone steps climbs from it to the foot of the stairs: from (local) the path's
+ *  fourth last point to beside the lowest stair, each step 0.3 higher */
+export const SUM_CLIMB = (() => {
+  const [px, pz] = SUMMIT_PATH[SUMMIT_PATH.length - 5];
+  const c = Math.cos(SUM.rot), s = Math.sin(SUM.rot);
+  const dx = px - SUM.x, dz = pz - SUM.z;
+  const from: [number, number] = [dx * c - dz * s, dx * s + dz * c];
+  const to: [number, number] = [SUM_GAP[0] + 2 * SUM_GAP[1] - 0.35, SUM_HALF + 0.25 + (SUM_STAIRS - 0.5) * 0.5 + 0.35];
+  const top0 = -8.95, top1 = -0.3 * (SUM_STAIRS + 1); // (the ground at the path's point, measured: -8.95)
+  const n = Math.round((top1 - top0) / 0.3) + 1;
+  return { from, to, n, top0, rise: 0.3, half: 0.95, rot: Math.atan2(to[0] - from[0], to[1] - from[1]), tread: Math.hypot(to[0] - from[0], to[1] - from[1]) / n };
+})();
+/** step k of the 天梯: its middle (local), its top (above SUM_Y: below it) */
+export function climbStep(k: number) {
+  const C = SUM_CLIMB, u = (k + 0.5) / C.n;
+  return { lx: C.from[0] + (C.to[0] - C.from[0]) * u, lz: C.from[1] + (C.to[1] - C.from[1]) * u, top: C.top0 + C.rise * k };
+}
+/** where things stand on it, in its frame */
+export const SUM_ROCK: [number, number] = [7.5, 0];
+/** the inscription's face: a plane facing -x (in), its centre, width and height above the terrace */
+export const SUM_PANEL = { lx: 5.75, lz: 0, w: 4.2, h: 8.4, y: 0.5 };
+export const SUM_BELL: [number, number] = [-3.4, -0.6];
+export const SUM_DING: [number, number] = [0.2, -0.6];
+export const SUM_CAIRN: [number, number] = [3.7, 3.7];
+export const SUM_LANTERNS: [number, number][] = [[-2.3, 4.4], [2.3, 4.4], [-4.4, -4.4], [4.0, -4.4]];
+/** the stele by the rock's south end, facing the terrace's middle */
+export const STELE_AT: [number, number] = inFrame(SUM, 3.9, -3.2);
+export const STELE_ROT = Math.atan2(SUM.x - STELE_AT[0], SUM.z - STELE_AT[1]);
+export const sumAt = (lx: number, lz: number) => inFrame(SUM, lx, lz);
 
 export interface SnowPart {
   x: number;
@@ -217,6 +256,8 @@ export interface SnowPart {
   posts?: [number, number, number][];
   /** set when it stands on a pad (its floor is the pad's) */
   y0?: number;
+  /** a step of 雪岭之巅's 天梯 (world.ts lifts it clear of the ground) */
+  climb?: number;
 }
 export const SNOW_PARTS: SnowPart[] = (() => {
   const out: SnowPart[] = [];
@@ -240,7 +281,58 @@ export const SNOW_PARTS: SnowPart[] = (() => {
     const [x, z] = inFrame(CAVE, 0, RUIN_Z);
     out.push({ x, z, rot: CAVE.rot, hx: RUIN_HALF + 1, hz: 0.8, h: 5, posts: [[-RUIN_HALF, 0, 0.5], [RUIN_HALF, 0, 0.5]] });
   }
-  out.push({ x: STELE_AT[0], z: STELE_AT[1], rot: 0.4, hx: 0.5, hz: 0.25, h: 2.6 });
+  out.push({ x: STELE_AT[0], z: STELE_AT[1], rot: STELE_ROT, hx: 0.6, hz: 0.3, h: 2.9, y0: SUM_Y });
+  // 雪岭之巅: the terrace (its top a floor), its balustrades (the west side is the rock), the 摩崖, the bell frame's posts,
+  // the 鼎, the lanterns, the cairn
+  {
+    const H = SUM_HALF, f = SUM;
+    const deep = SUMMIT_H - 9;
+    {
+      // (its west side runs on under the rock's face: no gap to slip into)
+      const w1 = SUM_ROCK[0] - 1.85;
+      const [x, z] = inFrame(f, (w1 - H) / 2, 0);
+      out.push({ x, z, rot: f.rot, hx: (w1 + H) / 2, hz: H, h: SUM_Y - deep, y0: deep });
+    }
+    const rail = (lx: number, lz: number, hx: number, hz: number) => {
+      const [x, z] = inFrame(f, lx, lz);
+      out.push({ x, z, rot: f.rot, hx, hz, h: 0.95, y0: SUM_Y });
+    };
+    // the stairs down to the path (+z): the levelled top falls away under the 4 m ground grid, so each a step lower
+    for (let k = 0; k < SUM_STAIRS; k++) {
+      const [x, z] = inFrame(f, SUM_GAP[0] + SUM_GAP[1], H + 0.25 + k * 0.5);
+      out.push({ x, z, rot: f.rot, hx: SUM_GAP[1], hz: 0.25, h: 3 - 0.3 * (k + 1), y0: SUM_Y - 3 });
+    }
+    for (let k = 0; k < SUM_CLIMB.n; k++) {
+      const st = climbStep(k);
+      const [x, z] = inFrame(f, st.lx, st.lz);
+      out.push({ x, z, rot: f.rot + SUM_CLIMB.rot, hx: SUM_CLIMB.half, hz: SUM_CLIMB.tread / 2 + 0.02, h: 3, y0: SUM_Y + st.top - 3, climb: k });
+    }
+    rail(0, -H + 0.15, H, 0.15);
+    rail(-H + 0.15, 0, 0.15, H);
+    const g0 = SUM_GAP[0], g1 = SUM_GAP[0] + 2 * SUM_GAP[1];
+    rail((-H + g0) / 2, H - 0.15, (g0 + H) / 2, 0.15);
+    rail((g1 + H) / 2, H - 0.15, (H - g1) / 2, 0.15);
+    {
+      const [x, z] = inFrame(f, SUM_ROCK[0], SUM_ROCK[1]);
+      out.push({ x, z, rot: f.rot, hx: 1.85, hz: 4.1, h: SUM_Y + 9.6 - deep, y0: deep });
+    }
+    {
+      const [x, z] = inFrame(f, SUM_BELL[0], SUM_BELL[1]);
+      out.push({ x, z, rot: f.rot, hx: 0.5, hz: 1.7, h: 4.6, y0: SUM_Y, posts: [[0, -1.45, 0.22], [0, 1.45, 0.22]] });
+    }
+    {
+      const [x, z] = inFrame(f, SUM_DING[0], SUM_DING[1]);
+      out.push({ x, z, rot: f.rot, hx: 0.75, hz: 0.75, h: 1.7, y0: SUM_Y });
+    }
+    for (const [lx, lz] of SUM_LANTERNS) {
+      const [x, z] = inFrame(f, lx, lz);
+      out.push({ x, z, rot: f.rot, hx: 0.45, hz: 0.45, h: 2.3, y0: SUM_Y });
+    }
+    {
+      const [x, z] = inFrame(f, SUM_CAIRN[0], SUM_CAIRN[1]);
+      out.push({ x, z, rot: f.rot, hx: 0.6, hz: 0.6, h: 2.6, y0: SUM_Y });
+    }
+  }
   // the rock shelters' two boulders each
   for (const id of ['shelterE', 'shelterW']) {
     const p = padById(id);

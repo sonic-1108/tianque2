@@ -9,10 +9,10 @@ import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
-import { GLOW_LOTUS, LOTUS, SNOW_FIRES, SUMMIT, glowLotusNow, onSnow } from '../game/snow';
-import { SNOW_Y, groundHeight, onSnowPad, slopeAt, snowLand, snowTrailDist } from '../game/world';
+import { GLOW_LOTUS, LOTUS, SNOW_FIRES, glowLotusNow, onSnow } from '../game/snow';
+import { SNOW_Y, groundHeight, onSnowPad, slopeAt, snowBoulders, snowLand, snowTrailDist } from '../game/world';
 import {
-  CAMP, CAMP_FENCE, CAMP_FIRE, CAVE, GATE, GATE_AT, GATE_HALF, LAKE, NICHE, PAVILION, RUIN_HALF, RUIN_Z, SNOW_BOX, SNOW_ROAD, STELE_AT, STUPAS, SUMMIT_PATH, SUMMIT_TOP, TENTS,
+  CAMP, CAMP_FENCE, CAMP_FIRE, CAVE, GATE, GATE_AT, GATE_HALF, LAKE, NICHE, PAVILION, RUIN_HALF, RUIN_Z, SNOW_BOX, SNOW_ROAD, STUPAS, SUMMIT_PATH, SUMMIT_TOP, TENTS,
   SNOW_PARTS, SUMMIT_H, inFrame, padById, shelterRot, type Frame,
 } from '../game/snowmap';
 import { Builder, Built } from './build';
@@ -386,13 +386,7 @@ function buildAll() {
 
   // ---- the summit: the cairn and its flag pole, the stele; steps and a rope up the ledge path
   {
-    const [x, z] = SUMMIT, y = gy(x, z);
-    for (let k = 0; k < 7; k++) b.add('rock', rockGeo(0.55 - k * 0.06, k + 40, 0.65), x + Math.sin(k * 2.1) * 0.1, y + 0.25 + k * 0.42, z + Math.cos(k * 1.7) * 0.1);
-    b.col('wood', x, y, z, 0.05, 4.2, 6);
-    const [sx, sz] = STELE_AT, syy = gy(sx, sz);
-    b.box('stone', sx, syy - 0.3, sz, 1.4, 0.5, 0.8, 0.4);
-    b.box('stone', sx, syy, sz, 0.95, 2.6, 0.32, 0.4);
-    b.add('stone', new THREE.CylinderGeometry(0.52, 0.52, 0.32, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), sx, syy + 2.6, sz, 0.4);
+    // (the top itself, its terrace, 摩崖, bell, 鼎, lanterns, cairn and stele: render/Summit.tsx)
     // the ledge path: a stone step every metre and a half, posts and a rope along its open side
     const P = SUMMIT_PATH;
     let carry = 0;
@@ -503,7 +497,7 @@ export function Snow({ sim }: { sim: Sim }) {
       root.add(banner);
       rags.push(banner);
     }
-    // boards: 雪岭 on the gate, 雪岭之巅 on the stele
+    // boards: 雪岭 on the gate
     {
       const [bx, bz] = inFrame(GATE, 0, 0.4);
       const t = textTex('雪岭', false, '#e2b75a', '#1d1612');
@@ -516,13 +510,6 @@ export function Snow({ sim }: { sim: Sim }) {
       back.position.set(cx, padById('gate').h + 5.2, cz);
       back.rotation.y = GATE.rot + Math.PI;
       root.add(back);
-      const st = textTex('雪岭之巅', true, '#3a332b', null);
-      const [sx, sz] = STELE_AT;
-      const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 2.1), new THREE.MeshStandardMaterial({ map: st, transparent: true, roughness: 0.9 }));
-      const fx = Math.sin(0.4), fz = Math.cos(0.4);
-      sm.position.set(sx + fx * 0.17, groundHeight(sx, sz) + 1.4, sz + fz * 0.17);
-      sm.rotation.y = 0.4;
-      root.add(sm);
       const camp = textTex('雪岭营', true, '#e8d9b0', null);
       const cm = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 1.3), new THREE.MeshStandardMaterial({ map: camp, transparent: true, side: THREE.DoubleSide, roughness: 0.9 }));
       cm.position.set(0.72, -0.5, 0.01);
@@ -604,14 +591,8 @@ export function Snow({ sim }: { sim: Sim }) {
     {
       const list: THREE.Matrix4[] = [];
       const cols: THREE.Color[] = [];
-      for (let k = 0; k < 6000 && list.length < 420; k++) {
-        const x = -905 + hash(k, 1.3) * 430, z = -905 + hash(k * 1.7, 4.1) * 365;
-        const L = snowLand(x, z, 0);
-        const foot = L.open > -3 && L.open < 9;
-        if (!foot && !(L.open < -3 && hash(x, z) < 0.05)) continue;
-        if (snowTrailDist(x, z) < 6.5 || onSnowPad(x, z, 3) || slopeAt(x, z) > 1.1) continue;
-        if (SNOW_PARTS.some((q) => Math.hypot(q.x - x, q.z - z) < Math.max(q.hx, q.hz) + 2)) continue;
-        const r = foot ? 0.45 + hash(z, x) * 1.3 : 0.3 + hash(z, x) * 0.5;
+      // (where they lie is world.ts snowBoulders: the same rocks the bodies bump into)
+      for (const [x, z, r] of snowBoulders()) {
         e.set((hash(x, 3) - 0.5) * 0.6, hash(z, 4) * 6.28, (hash(x, 5) - 0.5) * 0.6);
         q.setFromEuler(e);
         list.push(m4.clone().compose(pv.set(x, groundHeight(x, z) - r * 0.28, z), q, sc.set(r * (0.9 + hash(x, 6) * 0.5), r * 0.8, r * (0.9 + hash(z, 7) * 0.5))));
@@ -730,21 +711,8 @@ diffuseColor.rgb = c;`,
       root.add(g);
       return g;
     })();
-    // prayer flags on a line from the summit pole down to a stake
-    const [sx, sz] = SUMMIT, sy = groundHeight(sx, sz);
+    // (the summit's prayer flags: render/Summit.tsx)
     const flags: THREE.Mesh[] = [];
-    const cols = ['#2563eb', '#f8fafc', '#dc2626', '#16a34a', '#facc15'];
-    const end = new THREE.Vector3(sx + 5, groundHeight(sx + 5, sz + 2) + 0.6, sz + 2);
-    const top = new THREE.Vector3(sx, sy + 4.1, sz);
-    for (let k = 0; k < 10; k++) {
-      const u = (k + 0.5) / 10, p = top.clone().lerp(end, u);
-      p.y -= Math.sin(Math.PI * u) * 0.5;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.42).translate(0, -0.21, 0), new THREE.MeshStandardMaterial({ color: cols[k % 5], side: THREE.DoubleSide, roughness: 0.9 }));
-      m.position.copy(p);
-      m.rotation.y = Math.atan2(end.x - top.x, end.z - top.z) + Math.PI / 2;
-      root.add(m);
-      flags.push(m);
-    }
     // the rope along the summit path's open side, sagging between its posts
     {
       const pts: THREE.Vector3[] = [];

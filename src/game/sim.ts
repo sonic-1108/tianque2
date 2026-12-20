@@ -12,6 +12,7 @@ import { REGION_FOLK } from './regions';
 import { LAND_SHOE } from './shoes';
 import { ashore, makeMounts, mountWades, rideMul, sailBlocked, sailFloor, sailing, stepMounts } from './mounts';
 import { makeSnow, snowSpeed, stepSnow, type SnowState } from './snow';
+import { makeHanzhong } from './hanzhong';
 import { gateAt, stepGates } from './gates';
 import { ROAD_N, roadPoint } from './layout';
 import { makeAnimals, stepAnimals, type Animal } from './animals';
@@ -474,6 +475,8 @@ export class Sim {
     makeDungeons(this);
     // 双人副本 天工阙 (twin.ts): its automatons, 公输灵 and the colossus, benched in its hall
     makeTwin(this);
+    // 雪岭 · 寒钟记 (hanzhong.ts): 寒鸮 and 影阁's men, benched till the story calls them
+    makeHanzhong(this);
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -1091,10 +1094,11 @@ export class Sim {
     }
   }
   /** a story card to show (an auto quest just handed itself in); the UI clears it */
-  note: { title: string; text: string } | null = null;
+  note: { title: string; text: string; grand?: boolean } | null = null;
   /** cards waiting their turn behind the one showing */
-  noteQ: { title: string; text: string }[] = [];
-  pushNote(n: { title: string; text: string }) {
+  noteQ: { title: string; text: string; grand?: boolean }[] = [];
+  /** (grand: the title in the brush hand, larger: 雪岭之巅, 寒钟记) */
+  pushNote(n: { title: string; text: string; grand?: boolean }) {
     if (this.note) this.noteQ.push(n);
     else this.note = n;
   }
@@ -2066,7 +2070,9 @@ export class Sim {
       const steep = (x: number, z: number) => {
         const step = Math.hypot(x - ox, z - oz);
         const rise = floorAt(x, z) - og;
-        return step > 1e-4 && rise > 0.05 && rise / step > MAX_SLOPE;
+        if (!(step > 1e-4 && rise > 0.05 && rise / step > MAX_SLOPE)) return false;
+        // built steps over a steep slope carry you up it (雪岭之巅's 天梯): the step-up rule decides there, not the slope
+        return !(buildingFloor(x, z, f.pos[1]) >= groundHeight(x, z) - 0.05);
       };
       if (steep(f.pos[0], f.pos[2])) {
         if (!steep(f.pos[0], oz)) {

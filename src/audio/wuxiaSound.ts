@@ -462,6 +462,14 @@ export class WuxiaSound {
     this.gongAt(b, b.now, 0.55);
     this.taiko(b, b.now, 0.9);
   }
+  /** 梵钟: a great temple bell struck with a log (雪岭's 寒钟): the log's dull thud, a deep hum that beats, a long tail */
+  templeBell() {
+    const b = this.bus();
+    if (!b) return;
+    this.thump(b, b.now, 140, 60, 0.35, 0.7, 0.4);
+    this.metal(b, b.now, 73, 0.6, 9, [1, 2.02, 2.42, 3.0, 4.13, 5.43], 1.0);
+    this.metal(b, b.now + 0.01, 73.7, 0.35, 11, [1, 2.0], 0.9);
+  }
   /** UI tick: woodblock */
   wood() {
     const b = this.bus();

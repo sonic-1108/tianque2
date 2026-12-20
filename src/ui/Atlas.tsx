@@ -394,7 +394,7 @@ function GearList({ sim, make, which, onlyReady, onChange, onForge }: {
           <article key={g.id} className="atlas-gear-card">
             <div className="atlas-gear-heading"><strong>{g.name}</strong><span>{on ? '已装备' : has ? '已拥有' : SLOT_NAME[g.slot]}</span></div>
             <p>{g.desc}</p>
-            {g.prize && !has && <p className="atlas-prize">获取方式 · {g.prize === 'arena' ? '擂台魁首' : g.prize === 'tower' ? '试炼塔' : g.prize === 'land' ? '四方首领（头一回打倒就给）' : g.prize === 'quest' ? '第六章 · 四方的最后一步' : '巨人挑战 · 噩梦'}</p>}
+            {g.prize && !has && <p className="atlas-prize">获取方式 · {g.prize === 'arena' ? '擂台魁首' : g.prize === 'tower' ? '试炼塔' : g.prize === 'land' ? '四方首领（头一回打倒就给）' : g.prize === 'quest' ? '第六章 · 四方的最后一步' : g.prize === 'saga' ? '雪岭 · 寒钟记' : '巨人挑战 · 噩梦'}</p>}
             {g.seller && !has && <p className="atlas-prize">获取方式 · {g.seller}有卖（{g.coins} 文）</p>}
             {!has && !g.prize && !g.seller && (
               <div className="atlas-costs">

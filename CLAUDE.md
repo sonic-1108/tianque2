@@ -683,3 +683,25 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   as round you: `sim.guestBodies` (kept by coop), `watcher(f)` (bandits go by the nearest of you and the guests,
   `roomOf`), folk life and beasts use `watchDist`. Giants still wake only for the host. The host takes into a room only
   guests within 60 m of its door. Test: scratch co/multi.mjs ONLY=gate (a guest through a gate into a far den alone).
+- 书法字 (owner: the summit's lettering looked cheap): `render/brush.ts` loads two calligraphy fonts (OFL, Ma Shan Zheng 楷
+  `TQKai`, Zhi Mang Xing 行 `TQXing`) cut down to the characters used (`tools/fonts/build.sh`: chars from place names,
+  chapter names, the calendar and fixed words in `tools/fonts/chars.mts`; add new title words there and rerun, needs
+  pip fonttools brotli and the ttf files in /tmp/fonts from github.com/google/fonts ofl/). `boardTex` (what Gudao's
+  `textTex` now returns) draws every carved board in the brush hand, cut and gilded, and redraws once the fonts load.
+  Chapter cards use TQKai; a note with `grand: true` (雪岭之巅, 寒钟记) shows its title big and gilded.
+- 雪岭之巅 (owner: make it grand, people 打卡 there; `render/Summit.tsx`, layout `SUM*` in snowmap.ts, solids in
+  SNOW_PARTS): a stone terrace on the top (`SUM_Y`, frame `SUM`, +z to where the path arrives), stairs and a balustrade,
+  the 摩崖 on the west with the inscription baked by `tools/fonts/inscription.py` (public/textures/summit-inscription.jpg),
+  the 寒钟 in its frame with a striking log, a 鼎 with incense, lanterns, the cairn and flags, the boundary stele. The
+  path's last bend was steeper than MAX_SLOPE (the 4 m ground grid packs the rise into two short stretches), so a
+  straight stone stair `SUM_CLIMB` (天梯) climbs from the path's fifth last point; world.ts `climbTops` lifts each step
+  clear of the ground and the slope rule in sim physics no longer stops a body that is standing on built steps.
+- 雪岭 · 寒钟记 (owner: the mountain's story was one fight; `src/game/hanzhong.ts`): from 守山人, `P.done.hz` 1..6, 99:
+  beat 苦寒 (he tells of the bell, twin of 天阙's), the lake (影阁 men, then stand 6 s on the hole: 寒钟撞木 `hz_log`),
+  the 风口 (寒鸮 flees at 35%), the bell (F: nails pulled, the log hung, rung; the vision card; 寒鸮 comes when the card
+  is closed), the summit fight, back to the warden (600 文, 寒钟佩 `c8`, title 鸣钟人). After that F rings the bell
+  any time; the first ring of a day keeps the cold off 5 min. Bodies benched last in the Sim (`makeHanzhong`, mode
+  `saga`); F at the bell through `sim.hzTouch` / `hzRing` (play.ts doesn't import it). HUD through snowRouteStatus
+  (only on the mountain). Sound `templeBell`. Test: scratch hz/hz.mts (terrace walk, rock, balustrade, every step).
+- 雪岭's boulders are solid now (owner: walking through rocks): world.ts `snowBoulders()` is where they lie, the
+  renderer draws the same list, the bigger ones are round posts in BUILDINGS.

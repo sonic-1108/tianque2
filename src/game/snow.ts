@@ -20,6 +20,7 @@ import { makeGiant, rearmGiant } from './giants';
 import { stepSnowRoute } from './snowRoute';
 import { atRepairedShelter } from './snowActivities';
 import { stepKuhanLava } from './kuhanLava';
+import { stepHanzhong } from './hanzhong';
 export { SNOW_CAMP };
 /** fires that warm you: the camp's, and two rock shelters up on the snow */
 export const SNOW_FIRES: [number, number][] = [
@@ -141,15 +142,16 @@ export function stepSnow(s: Sim, dt: number) {
     D.summit = 1;
     s.progress.coins = (s.progress.coins ?? 0) + 100;
     (s.progress.titles ??= []).includes('一览众山小') || s.progress.titles!.push('一览众山小');
-    s.pushNote({ title: '雪岭之巅', text: '风停了一瞬。\n\n脚下是云，云下是青石村的炊烟、永安城的城墙，和更远处一座悬在崖上的宫殿。\n\n你得了名号「一览众山小」，还在石堆里摸到一个小布包：一百文。' });
+    s.pushNote({ title: '雪岭之巅', grand: true, text: '风停了一瞬。\n\n脚下是云，云下是青石村的炊烟、永安城的城墙，和更远处一座悬在崖上的宫殿。\n\n身后的崖壁上刻着四个金字：雪岭之巅。旁边挂着一口铜钟，钟口钉着三枚黑铁钉。' + ((s.progress.done as any)?.hz ? '' : '营地的守山人，也许知道它的来历。') + '\n\n你得了名号「一览众山小」，还在石堆里摸到一个小布包：一百文。（按 L 可以拍照留念）' });
     s.chron('你登上了雪岭之巅，一览众山小。');
   }
   // the monk: back the next day
   const m = s.fighters[W.monk] as any;
-  let monkBeatenHere = false;
+  let monkBeatenHere = false, monkDown = false;
   if (m) {
     if (m.hp <= 0 && !m.benched && D.monkDay !== s.clock.day) {
       monkBeatenHere = s.indoor === caveRoom();
+      monkDown = true;
       D.monkDay = s.clock.day;
       m.benched = true;
       s.progress.coins = (s.progress.coins ?? 0) + 160;
@@ -168,6 +170,7 @@ export function stepSnow(s: Sim, dt: number) {
     }
   }
   stepSnowRoute(s, monkBeatenHere);
+  stepHanzhong(s, dt, monkDown); // 寒钟记 (hanzhong.ts)
   stepKuhanLava(s, dt);
   // the wolves feel your blows: a basic swing in its striking moment, or a move just let go, in front within reach
   const swinging = (p.act === 'attack' && p.actT > 0.08 && p.actT < 0.4) || (!!p.run && (p.run.t ?? 0) < 0.7);

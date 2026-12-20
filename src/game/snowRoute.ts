@@ -4,6 +4,7 @@ import { groundHeight } from './world';
 import { save } from './progress';
 import { addTitle, earn } from './play';
 import { snowActivityActions, snowActivityActive, snowActivityStatus, stepSnowActivity } from './snowActivities';
+import { hanzhongActions, hanzhongStatus } from './hanzhong';
 
 type Point = [number, number];
 type Stop = { at: Point; name: string; r: number; line: string };
@@ -27,6 +28,9 @@ const STAGE = 'snow-route-step', TRIAL = 'snow-route-trial-step', START = 'snow-
 export function snowRouteStatus(s: Sim) {
   const activity = snowActivityStatus(s);
   if (activity) return activity;
+  // 寒钟记 first (the mountain's own story), then the patrol
+  const saga = hanzhongStatus(s);
+  if (saga) return saga;
   const d = s.progress.done;
   const stage = d?.[STAGE] ?? 0;
   const trial = d?.[TRIAL] ?? 0;
@@ -48,8 +52,9 @@ export function snowRouteStatus(s: Sim) {
 export function snowRouteActions(s: Sim, folk: string): { label: string; act: () => void }[] {
   if (folk !== '雪岭 · 守山人') return [];
   if (snowActivityActive(s)) return snowActivityActions(s);
+  const saga = hanzhongActions(s, folk);
   const route = patrolActions(s);
-  return s.progress.done?.[TRIAL] ? route : [...route, ...snowActivityActions(s)];
+  return [...saga, ...(s.progress.done?.[TRIAL] ? route : [...route, ...snowActivityActions(s)])];
 }
 
 function patrolActions(s: Sim): { label: string; act: () => void }[] {
