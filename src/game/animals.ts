@@ -193,6 +193,8 @@ export interface AnimalWorld {
   loud: boolean;
   /** the boar's tusks reach the player */
   gore(a: Animal): void;
+  /** (联机) how near the nearest of the player and the guests is: beasts by a guest graze and roam too */
+  far?: (x: number, z: number) => number;
 }
 
 const ANG = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -222,7 +224,7 @@ export function stepAnimals(list: Animal[], dt: number, w: AnimalWorld) {
     const s = ANIMALS[a.kind];
     const dxp = w.px - a.x, dzp = w.pz - a.z;
     const dp = Math.hypot(dxp, dzp);
-    if (dp > THINK_R) {
+    if ((w.far ? w.far(a.x, a.z) : dp) > THINK_R) {
       a.speed = 0;
       continue;
     }

@@ -678,3 +678,8 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   co/multi.mjs with LAG=140 JITTER=120 (relay.mjs keeps order), ONLY=fight (a den fight, guests running circles:
   stuck time, distance, snaps); stop leftovers with scratch/clean.sh (a `[n]peer` pattern in your own command line
   kills your shell).
+- 联机 guests roam alone (owner: guests couldn't use 传送阵): a guest lights gates on its own save and travels by itself
+  (guestStep: `stepGates`, `gateAt` touch, `travel` with `netGuest` rules). On the host the land wakes round any guest
+  as round you: `sim.guestBodies` (kept by coop), `watcher(f)` (bandits go by the nearest of you and the guests,
+  `roomOf`), folk life and beasts use `watchDist`. Giants still wake only for the host. The host takes into a room only
+  guests within 60 m of its door. Test: scratch co/multi.mjs ONLY=gate (a guest through a gate into a far den alone).

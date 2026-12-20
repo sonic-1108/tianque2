@@ -253,6 +253,34 @@ export class Sim {
   jh: JH = newJH();
   /** this step's companions and militia on their feet (bandits pick among them and you) */
   allyList: Fighter[] = [];
+  /** 联机: the guests' bodies here on the host (net/coop.ts keeps it), so the land wakes round a guest as round you */
+  guestBodies: Fighter[] = [];
+  /** whose eyes a foe goes by: you, or a guest standing nearer to it (alone, far off, a guest used to walk through a
+   *  sleeping land: dens that never stirred, folk frozen, beasts stock still) */
+  watcher(f: Fighter): Fighter {
+    const p = this.player;
+    if (!this.guestBodies.length) return p;
+    let best = p, bd = p.hp > 0 ? this.dist(f, p) : Infinity;
+    for (const g of this.guestBodies) {
+      if (g.hp <= 0 || (g as any).benched) continue;
+      const d = this.dist(f, g);
+      if (d < bd) {
+        bd = d;
+        best = g;
+      }
+    }
+    return best;
+  }
+  /** how near the nearest of you and the guests is to a spot */
+  watchDist(x: number, z: number): number {
+    let d = Math.hypot(this.player.pos[0] - x, this.player.pos[2] - z);
+    for (const g of this.guestBodies) if (!(g as any).benched) d = Math.min(d, Math.hypot(g.pos[0] - x, g.pos[2] - z));
+    return d;
+  }
+  /** the room a body is in (yours is `indoor`; a guest's is where its body stands) */
+  roomOf(b: Fighter): number {
+    return b === this.player ? this.indoor : (roomAt(b.pos[0], b.pos[2])?.id ?? -1);
+  }
   /** the camera turns to this yaw on the next frame (going through a door), then it's cleared */
   camSnap: number | null = null;
   /** a short fade the UI plays when the player goes through a door */
@@ -1390,7 +1418,7 @@ export class Sim {
     }
     {
       const pl = this.player;
-      stepAnimals(this.animals, dt, { px: pl.pos[0], pz: pl.pos[2], here: pl.hp > 0 && this.indoor < 0, loud: pl.act === 'attack' || !!pl.run, gore: (a) => this.gore(a) });
+      stepAnimals(this.animals, dt, { px: pl.pos[0], pz: pl.pos[2], here: pl.hp > 0 && this.indoor < 0, loud: pl.act === 'attack' || !!pl.run, gore: (a) => this.gore(a), far: this.guestBodies.length ? (x, z) => this.watchDist(x, z) : undefined });
     }
     stepSnow(this, dt);
     if ((this.gateT -= dt) <= 0) {
@@ -1718,7 +1746,7 @@ export class Sim {
       }
     }
     // nobody near enough to see: they're simply where the day says
-    if (this.indoor >= 0 || this.dist(f, p) > 150) {
+    if ((this.indoor >= 0 && !this.guestBodies.length) || this.watchDist(f.pos[0], f.pos[2]) > 150) {
       if (d > Math.max(2, pl.roam + 1)) {
         f.pos = [pl.at[0], floorAt(pl.at[0], pl.at[1]), pl.at[1]];
         f.vel = [0, 0, 0];
@@ -1834,22 +1862,24 @@ export class Sim {
     // (a body called up from a bench with no ground of its own keeps where it stands: this used to throw and stop the game)
     const home = (f.home ??= [f.pos[0], f.pos[2]]);
     const fromHome = Math.hypot(f.pos[0] - home[0], f.pos[2] - home[1]);
-    const d = this.dist(f, p);
-    const pFromHome = Math.hypot(p.pos[0] - home[0], p.pos[2] - home[1]);
+    // (they go by the nearest of you and any 联机 guest: `w`, in room `wIn`)
+    const w = this.watcher(f), wIn = this.roomOf(w);
+    const d = this.dist(f, w);
+    const pFromHome = Math.hypot(w.pos[0] - home[0], w.pos[2] - home[1]);
     // they give up when you leave their ground, and never follow you into the village
-    const pInVillage = Math.hypot(p.pos[0], p.pos[2]) < VILLAGE_R + 10;
+    const pInVillage = Math.hypot(w.pos[0], w.pos[2]) < VILLAGE_R + 10;
     const mode = (f as any).mode;
     const k = this.seenK;
-    if (mode === 'raid') f.aggro = p.hp > 0 && this.indoor < 0 && d < 22;
-    else if (mode === 'hunt') f.aggro = p.hp > 0 && this.indoor < 0 && d < 160;
-    else if (mode === 'tower') f.aggro = p.hp > 0 && this.indoor === (f as any).roomId;
+    if (mode === 'raid') f.aggro = w.hp > 0 && wIn < 0 && d < 22;
+    else if (mode === 'hunt') f.aggro = w.hp > 0 && wIn < 0 && d < 160;
+    else if (mode === 'tower') f.aggro = w.hp > 0 && wIn === (f as any).roomId;
     else if (mode === 'rival') {
-      if (p.hp <= 0 || pInVillage || this.indoor >= 0 || d > 42) f.aggro = false;
+      if (w.hp <= 0 || pInVillage || wIn >= 0 || d > 42) f.aggro = false;
       else if (d < 13 * k) f.aggro = true;
     } else if (mode) {
-      if (p.hp <= 0 || pFromHome > 60 || this.indoor >= 0) f.aggro = false;
+      if (w.hp <= 0 || pFromHome > 60 || wIn >= 0) f.aggro = false;
       else if (d < 24 * k) f.aggro = true;
-    } else if (p.hp <= 0 || pInVillage || pFromHome > DEN_R + 28 || fromHome > 38) f.aggro = false;
+    } else if (w.hp <= 0 || pInVillage || pFromHome > DEN_R + 28 || fromHome > 38) f.aggro = false;
     else if (d < 15 * k && pFromHome < DEN_R + 16) f.aggro = true;
     let wx = 0;
     let wz = 0;
@@ -1869,11 +1899,11 @@ export class Sim {
       if (!f.aggro) return;
     }
     // whom to go for: you, or a companion who's nearer
-    let tg = p;
+    let tg = w;
     {
       // in a room you're out of their reach; a splat room (秘境) is a place of its own, and whoever is in it can come for you
-      const fightRoom = this.indoor >= 0 && (ROOMS[this.indoor].realm || (f as any).roomId === this.indoor);
-      let bd = f.aggro && (p.hp <= 0 || (this.indoor >= 0 && !fightRoom)) ? Infinity : d;
+      const fightRoom = wIn >= 0 && (ROOMS[wIn].realm || (f as any).roomId === wIn);
+      let bd = f.aggro && (w.hp <= 0 || (wIn >= 0 && !fightRoom)) ? Infinity : d;
       for (const al of this.allyList) {
         const da = this.dist(f, al);
         if (da < bd - 1.5) {

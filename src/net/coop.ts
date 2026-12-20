@@ -15,7 +15,8 @@ import { openRelay, type Relay } from './relay';
 import { account } from './account';
 import { BREAKABLES } from '../game/breakables';
 import { kitCarries, kitOf, kitWorld } from '../game/kit';
-import { roomAt } from '../game/interiors';
+import { GATES, gateAt, lit, stepGates } from '../game/gates';
+import { ROOMS, roomAt } from '../game/interiors';
 import { DG, dgDo, dgTouch, pushGates } from '../game/dungeon';
 import { twApply, twBusy, twDo, twGuestStep, twSnap, twSpd, twSwap, twTouch } from '../game/twin';
 import { stepExplore } from '../game/explore';
@@ -600,15 +601,19 @@ export function hostAfterStep(s: Sim, dt: number) {
     }
   if (!coop.peers.length) {
     coop.outV.length = coop.outFx.length = coop.outEv.length = coop.outB.length = coop.outT.length = 0;
+    if (s.guestBodies.length) s.guestBodies = [];
     return;
   }
   if (s.indoor !== coop.hostRoom) {
     const me = s.player;
+    const R = s.indoor >= 0 ? ROOMS[s.indoor] : null;
     coop.peers.forEach((p, k) => {
       const g = s.fighters[p.slot];
       if (g.hp <= 0) return;
-      // into the room with you (a step to your side), or out beside you when you come out
-      if (s.indoor >= 0 || roomAt(g.pos[0], g.pos[2])) {
+      // into the room with you (a step to your side) if they were by its door, or out beside you when you come out
+      // (one off on their own, through a 传送阵, stays where they are)
+      const byDoor = !R || !R.door || Math.hypot(g.pos[0] - R.door[0], g.pos[2] - R.door[1]) < 60;
+      if ((s.indoor >= 0 && byDoor) || roomAt(g.pos[0], g.pos[2])) {
         const a = me.yaw + Math.PI / 2, off = (k + 1) * 1.3 * (k % 2 ? -1 : 1);
         g.pos = [me.pos[0] + Math.sin(a) * off, me.pos[1], me.pos[2] + Math.cos(a) * off];
         g.vel = [0, 0, 0];
@@ -618,6 +623,7 @@ export function hostAfterStep(s: Sim, dt: number) {
     coop.hostRoom = s.indoor;
   }
   placeGuests(s, dt);
+  s.guestBodies = coop.peers.map((p) => s.fighters[p.slot]).filter((f) => !(f as any).benched);
   coop.sendT -= dt;
   if (coop.sendT > 0) return;
   coop.sendT = 1 / 12;
@@ -920,7 +926,7 @@ function applySnap(s: Sim, m: any) {
         if (Math.hypot(row[1] - was.x, row[3] - was.z) > 8) vx = vz = 0;
       }
       coop.target.set(id, { x: row[1], y: row[2], z: row[3], yaw: row[4], vx, vz, at: now, cap: was ? Math.min(0.4, (now - was.at) * 1.3) : 0 });
-      if (Math.hypot(f.pos[0] - row[1], f.pos[2] - row[3]) > 12) f.pos = [row[1], row[2], row[3]];
+      if (Math.hypot(f.pos[0] - row[1], f.pos[2] - row[3]) > 6) f.pos = [row[1], row[2], row[3]]; // (a blink, a leap: there at once)
       f.act = row[5];
       f.anim = row[6];
       f.actT = row[7];
@@ -1135,8 +1141,14 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
   // F in a dungeon: the lever, crank or brazier by me (done on the host)
   const dt0 = dgTouch(s), tw0 = twTouch(s);
   s.touch = tw0 && tw0.kind !== 'twexit' ? ({ kind: tw0.kind, id: tw0.id, label: tw0.label } as any) : dt0 && (dt0.kind === 'dglever' || dt0.kind === 'dgcrank' || dt0.kind === 'dgfire') ? ({ kind: dt0.kind, id: dt0.id, label: dt0.label } as any) : null;
-  if (inp.interact && s.touch) coop.relay?.send({ t: 'use', gid: coop.gid });
-  else guestFolk(s, inp.interact);
+  // 传送阵: lit on my own save as I pass; standing on one, F opens the list and I travel on my own (my body is mine;
+  // the land round me wakes for me on the host: sim watcher)
+  stepGates(s);
+  const gate = !s.touch && s.dialog < 0 ? gateAt(s) : null;
+  if (gate) s.touch = { kind: 'gate', id: GATES.indexOf(gate), label: lit(s, gate) ? '传送阵' : '传送阵（未亮）' } as any;
+  if (inp.interact && s.touch?.kind === 'gate' && !s.game) s.game = { kind: 'gates', from: GATES[s.touch.id].id } as any;
+  else if (inp.interact && s.touch && s.touch.kind !== 'gate') coop.relay?.send({ t: 'use', gid: coop.gid });
+  else guestFolk(s, inp.interact && !gate);
   // my own errands' places to reach, and the way someone pointed me (errands.ts, folk.ts)
   stepErrands(s, dt);
   stepWay(s);

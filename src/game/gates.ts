@@ -132,10 +132,11 @@ export function gateAt(s: Sim): Gate | null {
 export function travel(s: Sim, id: string): string | null {
   const g = GATES.find((x) => x.id === id);
   if (!g || !lit(s, g)) return '那座传送阵还没亮';
-  const p = s.player;
-  if (s.jh.escort) return '护送途中，不能丢下人走';
+  const p = s.player, guest = !!s.netGuest;
+  if (s.jh.escort && !guest) return '护送途中，不能丢下人走';
   if (s.war.raid?.stage === 'on') return '山贼正在劫村，阵法起不来';
-  const foe = s.fighters.find((f) => f.team === 'sect' && f.hp > 0 && f.aggro && !(f as any).benched && Math.hypot(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) < 18);
+  // (a 联机 guest doesn't hear the foes' minds: one fighting close by holds it)
+  const foe = s.fighters.find((f) => f.team === 'sect' && f.hp > 0 && (guest ? f.act === 'attack' || f.act === 'cast' : f.aggro) && !(f as any).benched && Math.hypot(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) < (guest ? 10 : 18));
   if (foe) return `${foe.name}还缠着你，静不下心起阵`;
   if (s.riding >= 0) {
     const a = s.animals[s.riding] as any;
@@ -151,7 +152,8 @@ export function travel(s: Sim, id: string): string | null {
   p.yaw = Math.atan2(-fx, -fz); // facing out of the ring toward the road
   s.camSnap = p.yaw;
   s.fadeT = 1.1;
-  // companions who were following come along
+  // companions who were following come along (a guest's are the host's: they stay)
+  if (!guest)
   for (const f of s.fighters)
     if (f.team === 'ally' && f.hp > 0 && (f as any).comp && Math.hypot(f.pos[0] - from[0], f.pos[2] - from[1]) < 40) {
       const ax = x - fz * 1.6, az = z + fx * 1.6;
