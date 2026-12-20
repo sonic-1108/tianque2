@@ -3,6 +3,7 @@
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { photo } from './photo';
 import type { Sim } from '../game/sim';
 import { ALL_FOLK } from '../game/interiors';
 import { ANIMALS } from '../game/animals';
@@ -71,6 +72,7 @@ export function Calls({ sim }: { sim: Sim }) {
   );
   const group = useRef<THREE.Group>(null);
   useFrame(() => {
+    if (group.current) group.current.visible = !photo.on; // (a picture has no slips over heads)
     const p = sim.player.pos;
     const out: { x: number; y: number; z: number; text: string; d: number }[] = [];
     if (sim.player.hp > 0) {

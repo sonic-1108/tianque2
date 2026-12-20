@@ -3,7 +3,8 @@ import { KuhanLava } from './KuhanLava';
 import { coop, guestStep, hostAfterStep } from '../net/coop';
 import { useRef } from 'react';
 import * as THREE from 'three';
-import { gfxFrame } from './gfx';
+import { gfxFrame, useGfx } from './gfx';
+import { compose, keepSnap, photo } from './photo';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import { groundHeight, inBuilding } from '../game/world';
@@ -79,6 +80,77 @@ function pickLook(sim: Sim) {
   return best < 0 ? p.id : best;
 }
 
+/** 拍照 (L): a free camera round a point you move about (WASD, Q / E), never into the ground or out of the room */
+function photoCamera(sim: Sim, camera: THREE.PerspectiveCamera, dt: number) {
+  const p = sim.player.pos, P = photo;
+  if (!P.init) {
+    P.init = true;
+    P.focus.set(p[0], p[1] + 1.35, p[2]);
+    P.yaw = cam.yaw;
+    P.pitch = Math.max(-0.3, Math.min(0.9, cam.pitch));
+    P.dist = Math.max(2.2, cam.dist);
+  }
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), sp = 4 * dt;
+  const mx = (heldKey('KeyD') ? 1 : 0) - (heldKey('KeyA') ? 1 : 0), mz = (heldKey('KeyW') ? 1 : 0) - (heldKey('KeyS') ? 1 : 0);
+  P.focus.x += (fx * mz + -fz * mx) * sp;
+  P.focus.z += (fz * mz + fx * mx) * sp;
+  P.focus.y += ((heldKey('KeyE') ? 1 : 0) - (heldKey('KeyQ') ? 1 : 0)) * sp * 0.7;
+  // within reach of where you stand
+  const dx = P.focus.x - p[0], dz = P.focus.z - p[2], dd = Math.hypot(dx, dz), R = 25;
+  if (dd > R) {
+    P.focus.x = p[0] + (dx / dd) * R;
+    P.focus.z = p[2] + (dz / dd) * R;
+  }
+  const room = sim.indoor >= 0 ? ROOMS[sim.indoor] : null;
+  const realm = roomRealm(room);
+  const floor = (x: number, z: number) => (realm ? realmFloor(realm, x, z) : room ? ROOM_Y : groundHeight(x, z));
+  P.focus.y = Math.min(p[1] + 15, Math.max(floor(P.focus.x, P.focus.z) + 0.3, P.focus.y));
+  const c = new THREE.Vector3(
+    P.focus.x + Math.sin(P.yaw) * Math.cos(P.pitch) * P.dist,
+    P.focus.y + Math.sin(P.pitch) * P.dist,
+    P.focus.z + Math.cos(P.yaw) * Math.cos(P.pitch) * P.dist,
+  );
+  if (room) {
+    c.y = Math.min(Math.max(c.y, ROOM_Y + 0.3), ROOM_Y + room.h - 0.3);
+    c.x = Math.min(Math.max(c.x, room.ox - room.w / 2 + 0.3), room.ox + room.w / 2 - 0.3);
+    c.z = Math.min(Math.max(c.z, room.oz - room.d / 2 + 0.3), room.oz + room.d / 2 - 0.3);
+  }
+  // (the camera never goes into the ground: the hillside a step behind it counts too)
+  c.y = Math.max(c.y, floor(c.x, c.z) + 0.35);
+  camera.position.copy(c);
+  camera.lookAt(P.focus);
+  if (Math.abs(camera.fov - P.fov) > 0.01) {
+    camera.fov = P.fov;
+    camera.updateProjectionMatrix();
+  }
+}
+
+/** takes the picture the frame it's asked for, just after the frame is drawn (and draws it itself at 低, no post pass) */
+function PhotoCapture() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  const lv = useGfx();
+  useFrame(() => {
+    if (lv === 'low') gl.render(scene, camera);
+    if (!photo.want) return;
+    photo.want = false;
+    const cv = gl.domElement;
+    try {
+      const out = compose(cv, cv.width, cv.height);
+      keepSnap(out);
+      out.toBlob((b) => {
+        if (!b) return;
+        if (photo.last) URL.revokeObjectURL(photo.last.url);
+        photo.last = { url: URL.createObjectURL(b), w: out.width, h: out.height, name: photo.caption.name };
+      }, 'image/png');
+    } catch (e) {
+      console.warn('photo', e);
+    }
+  }, 2);
+  return null;
+}
+
 /** the sim's time last frame (the F9 panel shows it) */
 let simMs = 0;
 function Loop({ sim }: { sim: Sim }) {
@@ -139,12 +211,19 @@ function Loop({ sim }: { sim: Sim }) {
       sdt = dt * (0.3 + 0.7 * (1 - Math.min(1, sim.slowmo / 0.35)) ** 2);
     }
     const t0 = performance.now();
-    if (coop.role === 'guest' && sim.netGuest) guestStep(sim, sdt, readInput(cam.yaw));
+    // 拍照: alone, the world holds still for the picture; in a party it runs on (you stand still in it)
+    if (photo.on && coop.role === 'off') {
+      /* frozen */
+    } else if (coop.role === 'guest' && sim.netGuest) guestStep(sim, sdt, readInput(cam.yaw));
     else {
       for (let k = 0; k < turbo; k++) sim.step(sdt, readInput(cam.yaw));
       hostAfterStep(sim, sdt);
     }
     simMs = performance.now() - t0;
+    if (photo.on) {
+      photoCamera(sim, camera, dt);
+      return;
+    }
     // the big 江湖: say where I am, walk the others here (net/world.ts)
     stepWorld(sim, dt, sim.player.model === 'wanderer_m.glb' ? outfitBody(sim.progress) ?? sim.player.model : sim.player.model);
     // camera: over the right shoulder, the player in the left third; wheeled in close it comes up to the head
@@ -295,6 +374,7 @@ export function Scene({ sim, version }: { sim: Sim; version: number }) {
       <EnvFx sim={sim} />
       <Breakables sim={sim} />
       <Post sim={sim} />
+      <PhotoCapture />
     </>
   );
 }

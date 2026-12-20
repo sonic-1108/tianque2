@@ -4,6 +4,7 @@ import { whistle } from './game/mounts';
 import { twSwapKey } from './net/coop';
 import { DPR, GFX, readGpu, toggleGfxPanel, useGfx } from './render/gfx';
 import { Perf } from './ui/Perf';
+import { PhotoMode } from './ui/PhotoMode';
 import { loadBrush } from './render/brush';
 /** made once (a new object each render could make the canvas think its options changed) */
 const GL_OPTS = { antialias: true, powerPreference: 'high-performance' as const };
@@ -59,6 +60,9 @@ export function App() {
   const [bigMap, setBigMap] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chron, setChron] = useState(false);
+  const [photoOn, setPhotoOn] = useState(false); // 拍照 (L)
+  const photoRef = useRef(false);
+  photoRef.current = photoOn;
   const card = started && !tree && chapterDue(sim);
   const note = started && !tree && !!sim.note && !(globalThis as any).__T2_NOCARD;
 
@@ -81,15 +85,24 @@ export function App() {
     return () => clearInterval(id);
   }, []);
   useEffect(() => {
-    ui.open = tree || !started || sim.dialog >= 0 || card || note || bigMap || !!sim.game || chatOpen || !!account.choose;
+    ui.open = tree || !started || sim.dialog >= 0 || card || note || bigMap || !!sim.game || chatOpen || !!account.choose || photoOn;
     if (ui.open && document.pointerLockElement) document.exitPointerLock();
-  }, [tree, started, tick >= 0 && sim.dialog >= 0, card, note, bigMap, !!sim.game, chatOpen, !!account.choose]);
+  }, [tree, started, tick >= 0 && sim.dialog >= 0, card, note, bigMap, !!sim.game, chatOpen, !!account.choose, photoOn]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (!started) return;
       // typing (chat, a name, a password): the keys are the text's, not the game's
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      // 拍照: L, when nothing else is open (in it, its own keys: ui/PhotoMode.tsx)
+      if (photoRef.current) return;
+      if (e.code === 'KeyL' && !sim.game && sim.dialog < 0 && !sim.note) {
+        setTree(false);
+        setBigMap(false);
+        setChron(false);
+        setPhotoOn(true);
+        return;
+      }
       if (e.code === 'KeyK' || e.code === 'Tab') setTree((v) => !v);
       if (e.code === 'KeyM') setBigMap((v) => !v);
       if (e.code === 'KeyJ') setChron((v) => !v);
@@ -144,7 +157,8 @@ export function App() {
           >
             <Scene sim={sim} version={version} />
           </Canvas>
-          <Hud sim={sim} tick={tick} />
+          {!photoOn && <Hud sim={sim} tick={tick} />}
+          {photoOn && <PhotoMode sim={sim} onClose={() => setPhotoOn(false)} />}
           <Perf />
           {sim.dialog >= 0 && !tree && <Dialog sim={sim} onClose={() => (sim.dialog = -1)} onChange={() => setTick((n) => n + 1)} />}
           {note && <NoteCard sim={sim} onClose={() => setTick((n) => n + 1)} />}
@@ -152,10 +166,10 @@ export function App() {
           {bigMap && <BigMap sim={sim} onClose={() => setBigMap(false)} />}
           {chron && <Chronicle sim={sim} onClose={() => setChron(false)} />}
           {sim.game && <Games sim={sim} onClose={() => setTick((n) => n + 1)} />}
-          {!tree && <Chat sim={sim} open={chatOpen} setOpen={setChatOpen} />}
+          {!tree && !photoOn && <Chat sim={sim} open={chatOpen} setOpen={setChatOpen} />}
           {tree && <SkillTree sim={sim} onClose={() => setTree(false)} onHero={() => setVersion((v) => v + 1)} />}
-          {!document.pointerLockElement && !tree && <div className="lockhint">点击画面开始（锁定鼠标转视角）</div>}
-          <div className="build">tianque2 · {new Date(__BUILD_TIME__).toLocaleString()}</div>
+          {!document.pointerLockElement && !tree && !photoOn && <div className="lockhint">点击画面开始（锁定鼠标转视角）</div>}
+          {!photoOn && <div className="build">tianque2 · {new Date(__BUILD_TIME__).toLocaleString()}</div>}
         </>
       )}
       {!started && (

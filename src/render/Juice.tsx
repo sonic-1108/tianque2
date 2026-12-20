@@ -18,6 +18,8 @@ import { wielded } from '../game/forge';
 import type { Fx, Projectile } from '../game/types';
 import { questTarget } from '../game/quests';
 import { snowRouteStatus } from '../game/snowRoute';
+import { photo } from './photo';
+const labelsOff = { v: false };
 import { groundHeight } from '../game/world';
 import { animateShot, disposeShot, shotMesh, shotTrailStyle } from './shotLook';
 import { KitAuras } from './KitAuras';
@@ -220,7 +222,7 @@ export function Juice({ sim }: { sim: Sim }) {
     }
     const snow = snowRouteStatus(sim);
     const qt = snow?.stop.at ?? questTarget(sim);
-    beacon.visible = !!qt && (!snow || sim.indoor < 0) && Math.hypot(qt[0] - p.pos[0], qt[1] - p.pos[2]) > (snow ? 4 : 8);
+    beacon.visible = !photo.on && !!qt && (!snow || sim.indoor < 0) && Math.hypot(qt[0] - p.pos[0], qt[1] - p.pos[2]) > (snow ? 4 : 8);
     if (qt) {
       beacon.position.set(qt[0], groundHeight(qt[0], qt[1]), qt[1]);
       const material = beacon.material as THREE.MeshBasicMaterial;
@@ -231,6 +233,10 @@ export function Juice({ sim }: { sim: Sim }) {
     const sdt = Math.max(0, Math.min(0.1, sim.time - lastT.current));
     lastT.current = sim.time;
     vfx.update(sdt);
+    if (photo.on || labelsOff.v) {
+      vfx.labels(!photo.on);
+      labelsOff.v = photo.on;
+    }
     juice.trauma = Math.max(0, juice.trauma - dt * 1.8);
     juice.kick *= Math.exp(-dt * 9);
     juice.push *= Math.exp(-dt * 14);

@@ -4,6 +4,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { photo } from './photo';
 import type { Sim } from '../game/sim';
 import { coop, mateName, mates } from '../net/coop';
 import { setWay, wayOf } from '../game/folk';
@@ -57,6 +58,7 @@ export function Team({ sim }: { sim: Sim }) {
     return { root, tags };
   }, []);
   useFrame((state) => {
+    S.root.visible = !photo.on;
     const list = coop.role === 'off' ? [] : mates(sim);
     const p = sim.player.pos;
     S.tags.forEach((tg, k) => {

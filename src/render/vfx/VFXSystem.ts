@@ -1516,6 +1516,11 @@ export class VFXSystem {
     }
   }
 
+  /** 拍照: numbers and speech off the picture (and back after) */
+  labels(on: boolean) {
+    for (const d of this.dmg) d.sprite.visible = on && d.active;
+    for (const d of this.quips) d.sprite.visible = on && d.active;
+  }
   damageNumber(pos: THREE.Vector3, value: number | string, crit: boolean, color = '#ffffff') {
     const d = this.dmg.find((x) => !x.active) || this.dmg.reduce((a, b) => (a.life < b.life ? a : b));
     const ctx = d.canvas.getContext('2d')!;

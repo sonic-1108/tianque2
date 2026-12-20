@@ -82,7 +82,7 @@ export interface War {
   raidDay: number;
 }
 export function newWar(): War {
-  return { dread: DREAD_START, patrols: [], posts: POST_ROADS.map(() => ({ ids: [], active: false, down: 0 })), raid: null, pool: { patrol: [], post: [], raid: [], hunt: [] }, after: null, lastTier: 0, raidDay: -1, hunt: null, huntT: 50, hunts: 0 };
+  return { dread: DREAD_START, patrols: [], posts: POST_ROADS.map(() => ({ ids: [], active: false, down: 0 })), raid: null, pool: { patrol: [], post: [], raid: [], hunt: [] }, after: null, lastTier: 0, raidDay: -1, hunt: null, huntT: 200, hunts: 0 };
 }
 /** the benched men, made once with the sim */
 export function makePools(s: Sim) {
@@ -361,6 +361,8 @@ export const marketShut = (s: Sim) => s.war.after?.day === s.clock.day && s.war.
 export const raidOn = (s: Sim) => s.war.raid?.stage === 'on';
 
 // ---------------------------------------------------------------- 追杀: they come for you
+/** seconds between bands (at the least, and as much again by chance) */
+const HUNT_GAP = [300, 180] as const;
 const HUNTS = {
   road: { say: '有人从林子里窜出来：“此山是我开！留下买路钱！”', ids: [0, 1, 2], names: ['截道的山贼', '截道的山贼', '截道的女飞贼'] },
   dark: { say: '黑暗里刀光一闪……有人要你的命！', ids: [3, 4, 5], names: ['夜行刺客', '夜行刺客', '夜行刺客'] },
@@ -380,7 +382,7 @@ function stepHunt(s: Sim, dt: number) {
     const far = live.every((id) => s.fighters[id].pos && Math.hypot(s.fighters[id].pos[0] - p.pos[0], s.fighters[id].pos[2] - p.pos[2]) > 140);
     if (!live.length) {
       W.hunt = null;
-      W.huntT = 120 + Math.random() * 90;
+      W.huntT = HUNT_GAP[0] + Math.random() * HUNT_GAP[1];
       shiftDread(s, -2);
       earn(s, 25, '杀退了追兵！');
       s.chron(H.kind === 'court' ? '你杀退了来缉拿你的金甲卫。' : H.kind === 'dark' ? '夜里有刺客来取你性命，被你反杀了。' : '你在路上打退了一伙截道的山贼。', H.kind === 'court' ? '听说朝廷……不，天阙那边派人抓你，全让你打跑了！' : undefined);
@@ -388,15 +390,21 @@ function stepHunt(s: Sim, dt: number) {
       // you got away (or into safety): they melt back into the land
       for (const id of live) bench(s, id);
       W.hunt = null;
-      W.huntT = 90 + Math.random() * 60;
+      W.huntT = HUNT_GAP[0] * 0.8 + Math.random() * HUNT_GAP[1];
       if (far) s.toast('你甩掉了追兵。');
     }
     return;
   }
   if (!exposed(s)) return;
-  // the countdown runs faster at night and as the false court grows bolder
-  const rate = (s.clock.night ? 1.6 : 1) * (1 + W.dread / 100);
+  // not while another fight of the story's is on you (雪岭's 影阁, a 奇遇, a boss), nor on a road you've just cleared
+  if ((s as any).hz?.out || s.ev.cur?.state === 'on' || (s.giantFight >= 0 && s.fighters[s.giantFight]?.hp > 0)) return;
+  if (s.fighters.some((f) => f.team === 'sect' && f.hp > 0 && f.aggro && Math.hypot(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) < 40)) return;
+  // the countdown runs a little faster at night and as the false court grows bolder
+  // (owner: too many strangers jumping you: a band every five to eight minutes now, not two or three)
+  const rate = (s.clock.night ? 1.25 : 1) * (1 + W.dread / 250);
   W.huntT -= dt * rate;
+  // a few seconds' warning: footsteps behind you
+  if (W.huntT < 6 && W.huntT + dt * rate >= 6) s.toast(s.clock.night ? '身后的黑暗里，有脚步声跟了上来……' : '身后的路上有人追来了。骑马或者跑远一点，就能甩掉他们。');
   if (W.huntT > 0) return;
   const kind: keyof typeof HUNTS = W.dread >= 40 && Math.random() < 0.4 ? 'court' : s.clock.night ? 'dark' : 'road';
   const h = HUNTS[kind];

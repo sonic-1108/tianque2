@@ -108,7 +108,8 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   next day a feast (half price) and a title; lost: the stalls stay shut a day. Folk run indoors during a raid.
   The men come from benched pools (`makePools`, `mode` patrol / post / raid / hunt in the bandit AI). Test: scratch war.mts.
 - 追杀 (owner: something must come for you): out on the land (not the village, the court plain, a room) a band of
-  three runs at you from behind every two or three minutes (faster at night and as 声势 grows): 截道的山贼 by day,
+  three runs at you from behind every five to eight minutes (owner 2026-12: far too often before; `HUNT_GAP`; a little
+  faster at night and as 声势 grows, a warning toast six seconds before, never while another fight is on you): 截道的山贼 by day,
   夜行刺客 by night, 金甲卫 from 声势 40. Wipe them for coins; get 140 m away or into the village and they go.
   声势 now starts at 30 (old saves raised to 30 once, `war.v2`), raids every other night (and the first evening).
 - 青石村 stockade (`src/game/village.ts`, drawn by `render/Stockade.tsx`): sharpened log wall at `WALL_R` 64 (solid runs
@@ -705,3 +706,13 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   (only on the mountain). Sound `templeBell`. Test: scratch hz/hz.mts (terrace walk, rock, balustrade, every step).
 - 雪岭's boulders are solid now (owner: walking through rocks): world.ts `snowBoulders()` is where they lie, the
   renderer draws the same list, the bigger ones are round posts in BUILDINGS.
+- 拍照 · 打卡 (owner: people come to 雪岭之巅 to 打卡; L): `ui/PhotoMode.tsx` (panel, drag / wheel / WASD / Q E camera,
+  filters, frames 题字 / 卷轴 / 无框, 视野, 隐藏自己, Space shoots, result with 保存图片, the album and the 打卡 list),
+  `render/photo.ts` (state `photo`, filters as colour matrices so the live CSS filter and the saved pixels agree,
+  `drawFrame`, `compose`, the album in localStorage `tq2_album`, 40 small copies), Scene.tsx `photoCamera` (never into the
+  ground or out of a room) and `PhotoCapture` (useFrame priority 2: reads the canvas right after the composer drew it;
+  at 低 it draws the frame itself since a positive priority stops r3f's own render), `game/photo.ts` (`photoPlace`: a
+  room, the nearest 图鉴 site, else the land; `photoDate`; `checkIn`: the first picture at a site is its 打卡,
+  `done['card:<id>']`, 20 文, titles 到此一游 3 / 踏遍青山 10 / 丹青行客 25 / 江湖画卷 45). Alone the world holds still while
+  the camera is out; in a party it runs on. Numbers, speech, slips, name tags and the quest beam stay out of pictures.
+  Test: scratch hz/photo.cjs (built game: L, HUD gone, world still, filter, shot read back, 打卡, album, close).

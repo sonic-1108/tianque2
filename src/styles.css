@@ -800,3 +800,43 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .team-d { color: var(--dim); font-size: 11px; min-width: 46px; text-align: right; }
 .hud-tr .team-wait { border-color: rgba(251, 191, 36, 0.6); }
 .team-wait .quest-what { color: #fcd34d; }
+
+/* 拍照 (L): the picture's view, a bar of choices along the bottom, the result, the album */
+.photo { position: absolute; inset: 0; z-index: 40; font-family: 'Noto Serif SC', 'Songti SC', serif; color: #f6ecd6; }
+.photo-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.photo-pad { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+.photo-pad:active { cursor: grabbing; }
+.photo-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: photoFlash 0.26s ease-out both; }
+@keyframes photoFlash { from { opacity: 0.85; } to { opacity: 0; } }
+.photo-top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; text-shadow: 0 1px 3px #000; }
+.photo-where { font-family: 'TQKai', 'Noto Serif SC', serif; font-size: 26px; letter-spacing: 0.18em; color: #ffe8b0; }
+.photo-keys { font-size: 12px; opacity: 0.85; }
+.photo-bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; background: rgba(14, 11, 8, 0.72); border: 1px solid rgba(232, 181, 74, 0.45); border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(4px); max-width: 96vw; }
+.photo-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.photo-row label { font-size: 12px; color: #e8b54a; margin: 0 2px 0 6px; }
+.photo button { background: rgba(255, 245, 220, 0.08); color: #f6ecd6; border: 1px solid rgba(246, 236, 214, 0.3); border-radius: 5px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.photo button.on { background: #e8b54a; color: #2a1a08; border-color: #e8b54a; }
+.photo button.photo-shoot { background: #b3221e; border-color: #e8b54a; color: #fff3dc; font-size: 16px; padding: 6px 26px; letter-spacing: 0.2em; font-family: 'TQKai', 'Noto Serif SC', serif; }
+.photo input[type='range'] { width: 110px; accent-color: #e8b54a; }
+.photo-scroll { position: absolute; inset: 0; pointer-events: none; border: 4vmin solid #efe4c8; border-bottom-width: 14vmin; box-shadow: inset 0 0 0 1px rgba(60, 40, 20, 0.5); box-sizing: border-box; }
+.photo-scroll b, .photo-scroll i, .photo-scroll span { position: absolute; color: #2a1e12; bottom: -12vmin; }
+.photo-scroll b { left: 0; font: 6vmin 'TQKai', serif; font-weight: normal; bottom: -10.5vmin; }
+.photo-scroll i { left: 26vmin; font: 3vmin 'TQXing', 'TQKai', serif; font-style: normal; bottom: -9.5vmin; color: #4a3828; }
+.photo-scroll span { left: 0; font-size: 2.2vmin; bottom: -13vmin; color: #4a3828; }
+.photo-result { position: absolute; inset: 0; background: rgba(6, 5, 4, 0.86); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.photo-result img { max-width: 82vw; max-height: 66vh; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7); border: 1px solid rgba(232, 181, 74, 0.4); }
+.photo-card { margin: 0; color: #ffd36a; font-size: 16px; letter-spacing: 0.06em; }
+.photo-tip { margin: 0; font-size: 12px; opacity: 0.7; }
+.photo-book { position: absolute; inset: 6vh 6vw; background: #f1e6cb; color: #3a2a18; border: 1px solid #8a6a3a; border-radius: 8px; padding: 16px 20px; overflow: auto; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
+.photo-book button { color: #3a2a18; border-color: #8a6a3a; background: #fff8e6; }
+.photo-book-head { display: flex; gap: 16px; align-items: baseline; margin-bottom: 10px; }
+.photo-book-head b { font: 28px 'TQKai', 'Noto Serif SC', serif; letter-spacing: 0.15em; }
+.photo-book-head button { margin-left: auto; }
+.photo-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.photo-thumbs figure { margin: 0; background: #fffaf0; padding: 6px; border: 1px solid #d8c6a0; }
+.photo-thumbs img { width: 100%; display: block; }
+.photo-thumbs figcaption { font-size: 13px; margin-top: 4px; }
+.photo-thumbs small { color: #7a6448; }
+.photo-places { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 8px; }
+.photo-places span { font-size: 12px; padding: 2px 8px; border: 1px dashed #b9a47c; border-radius: 4px; color: #9a8868; }
+.photo-places span.on { border: 1px solid #b3221e; color: #b3221e; background: #fff2e6; }

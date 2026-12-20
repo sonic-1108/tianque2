@@ -4,6 +4,7 @@ import { sailing, saddleH } from '../game/mounts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { photo } from './photo';
 import { GLTFLoader, SkeletonUtils, MeshoptDecoder } from 'three-stdlib';
 import type { Fighter } from '../game/types';
 import { giantOf, giantOpen, giantPhase } from '../game/giants';
@@ -418,7 +419,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     const p = sim.player;
     const d = Math.hypot(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]);
     const far = d > 95;
-    g.visible = !far && !(f as any).away && !(f as any).benched && !(f.team !== 'player' && f.hp <= 0 && f.actT > 3) && !(f.team === 'player' && f.run?.id === 'snipe'); // the fallen fade from the field until they come back; down your own scope your body would block it
+    g.visible = !far && !(f as any).away && !(f as any).benched && !(f.team !== 'player' && f.hp <= 0 && f.actT > 3) && !(f.team === 'player' && f.run?.id === 'snipe') && !(photo.on && photo.hideMe && f.id === p.id); // the fallen fade from the field until they come back; down your own scope your body would block it
     if (!g.visible) return;
     // (speed) a body out of the camera's view is neither drawn nor animated, unless it's close enough that its shadow
     // could fall in view; and only bodies near you cast shadows (the sun's shadow covers 30 m round you, but every

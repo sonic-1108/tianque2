@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { photo } from './photo';
 import type { Sim } from '../game/sim';
 import { world } from '../net/world';
 
@@ -39,6 +40,7 @@ export function Others({ sim }: { sim: Sim }) {
     return { root, cache, sprites };
   }, []);
   useFrame(() => {
+    S.root.visible = !photo.on;
     const ids: number[] = (sim as any).ghostIds ?? [];
     const friends = new Set(world.friends.map((f) => f.id));
     ids.forEach((fid, k) => {
