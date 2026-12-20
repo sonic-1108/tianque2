@@ -14,7 +14,7 @@ import { clockOf } from '../game/clock';
 import { openRelay, type Relay } from './relay';
 import { account } from './account';
 import { BREAKABLES } from '../game/breakables';
-import { kitOf, kitWorld } from '../game/kit';
+import { kitCarries, kitOf, kitWorld } from '../game/kit';
 import { roomAt } from '../game/interiors';
 import { DG, dgDo, dgTouch, pushGates } from '../game/dungeon';
 import { twApply, twBusy, twDo, twGuestStep, twSnap, twSpd, twSwap, twTouch } from '../game/twin';
@@ -151,6 +151,8 @@ export const coop = {
   helloAt: 0,
   hostGone: 0,
   updating: false,
+  /** guest: a short glide to where the host put me (a small move of the host's) */
+  easeT: 0,
 };
 /** what I'm called to the others: my account's name, else my save's, else the house's */
 export function myName(s: Sim) {
@@ -431,8 +433,11 @@ function onHostMsg(s: Sim, m: any) {
     a.ranged = m.ranged;
     a.levels = m.levels;
     a.benched = false;
-    a.gp = null;
-    a.seq = (a.seq ?? 0) + 1; // the guest takes its place from me first
+    if (fresh || f.hp <= 0) {
+      // (new in the room: the guest takes its place from me first; a known one just reconnected keeps walking)
+      a.gp = null;
+      a.seq = (a.seq ?? 0) + 1;
+    }
     if (fresh || f.hp <= 0) {
       const me = s.player;
       f.home = [me.pos[0] + 2, me.pos[2] + 2];
@@ -525,10 +530,13 @@ function wrapHost(s: Sim) {
 }
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
-/** the acts in which a guest's body is the guest's to walk; in any other (a move that carries it, a blow that knocks
- *  it, stunned, rooted, down) the host moves it and the guest's own copy follows */
-const GUEST_ACTS = new Set(['idle', 'run', 'walk', 'jump', 'dodge', 'attack']);
-const hostMoves = (f: Fighter) => f.hp <= 0 || !GUEST_ACTS.has(f.act) || f.st.stun > 0 || f.st.root > 0 || f.st.kneel > 0 || !!(f as any).frozen || !!f.pull;
+/** when the host moves a guest's body itself (and the guest's own copy follows): knocked down, dead, frozen, pulled,
+ *  or in a move that carries it (a charge, a dash, a leap). Everything else, a light hit, a stun, a root, any move
+ *  that stands still, is the guest's: with a long way between them (China to the UK and back is a quarter second
+ *  or more) every hit used to drag the guest back to where the host last had it, and in a fight that never let go */
+const CARRY_OLD = new Set(['earth_cleave', 'bull_charge', 'heaven_collapse', 'vajra_palm']);
+const carried = (f: Fighter) => !!f.run && (CARRY_OLD.has(f.run.id) || kitCarries(f.run.id));
+const hostMoves = (f: Fighter) => f.hp <= 0 || f.act === 'down' || f.act === 'burrow' || !!(f as any).frozen || !!f.pull || carried(f);
 /** host, every frame: a guest's body stands where the guest says it is (it used to be walked here from their keys,
  *  slower than they walk and a round trip late, and their own copy was pulled back to it: stuck, jerking) */
 function placeGuests(s: Sim, dt: number) {
@@ -539,10 +547,9 @@ function placeGuests(s: Sim, dt: number) {
     const auth = hostMoves(f);
     // moved here, not by them: a room the party went into, a fall climbed back, a blink, getting up again
     if (a.netLast && Math.hypot(f.pos[0] - a.netLast[0], f.pos[2] - a.netLast[1]) > 2.5) a.seq++; // (netLast is [x, z])
-    if (auth !== !!a.wasAuth) {
-      a.wasAuth = auth;
-      a.seq++;
-    }
+    // (only when the host takes over: handing back needs no word, the guest's copy is already where the host left it)
+    if (auth && !a.wasAuth) a.seq++;
+    a.wasAuth = auth;
     if (!auth && a.gp && a.gsq === a.seq) {
       const age = Math.min(0.2, (now - a.gat) / 1000);
       const tx = a.gp[0] + (a.gv[0] ?? 0) * age, tz = a.gp[2] + (a.gv[1] ?? 0) * age;
@@ -784,7 +791,7 @@ function onGuestMsg(s: Sim, m: any) {
     return;
   }
   if (m.t === 'welcome') {
-    const back = coop.hostGone > 0 || s.netGuest;
+    const back = coop.hostGone > 0, again = s.netGuest && !back;
     coop.hostGone = 0;
     // (my slot may differ after the host came back: the old one goes back to being someone else's)
     if (coop.mySlot >= 0 && coop.mySlot !== m.slot) (s.fighters[coop.mySlot] as any).benched = true;
@@ -799,7 +806,7 @@ function onGuestMsg(s: Sim, m: any) {
     stand.benched = false;
     stand.remote = false;
     stand.hp = 1;
-    s.toast(back ? '房主回来了，又在同一个江湖里了' : '进入了房主的江湖：怪、任务和世界都是房主的；你打到的经验和铜钱记在自己身上');
+    if (!again) s.toast(back ? '房主回来了，又在同一个江湖里了' : '进入了房主的江湖：怪、任务和世界都是房主的；你打到的经验和铜钱记在自己身上');
     return;
   }
   if (m.t === 'pay') {
@@ -880,10 +887,11 @@ function applySnap(s: Sim, m: any) {
       coop.meAt = { x: row[1], y: row[2], z: row[3] };
       if (M.snapNext) {
         M.snapNext = false;
-        if (Math.hypot(f.pos[0] - row[1], f.pos[2] - row[3]) > 3) {
+        // the host moved me: far (a room, a fall, a blink) is a jump there, near is a short glide there
+        if (Math.hypot(f.pos[0] - row[1], f.pos[2] - row[3]) > 4) {
           f.pos = [row[1], row[2], row[3]];
           f.vel = [0, 0, 0];
-        }
+        } else coop.easeT = 0.3;
       }
       const act = row[5];
       M.hostAct = act;
@@ -1110,7 +1118,8 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
   (me as any).spdMul = twSpd(s, me); // 天工阙: slow with the core, slower round the mirror
   S.physics(me, dt);
   // while the host moves me (a knock, a move that carries me, held fast) my copy goes where it says
-  if (coop.meAuth && coop.meAt) {
+  if ((coop.meAuth || coop.easeT > 0) && coop.meAt) {
+    coop.easeT -= dt;
     const k = 1 - Math.exp(-dt * 12), t = coop.meAt;
     me.pos[0] += (t.x - me.pos[0]) * k;
     me.pos[1] += (t.y - me.pos[1]) * k;

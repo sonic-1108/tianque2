@@ -1388,6 +1388,11 @@ export const kitSpeed = (f: Fighter) => {
   const K = (f as any).kit as KitState | undefined;
   return K && K.speed > 0 ? K.speedX : 1;
 };
+/** a move that carries its caster (a lunge, a dash, a leap, a step back): in 联机 the host moves a guest through it */
+export const kitCarries = (id: string) => {
+  const m = SPECS[id]?.move;
+  return !!(m && (m.lunge || m.dash || m.leap || m.back));
+};
 export const kitHidden = (f: Fighter) => ((f as any).kit as KitState | undefined)?.hidden ?? 0;
 
 /** every frame: time on everyone's kit, poison and bleeding, the beasts and engines, orbits, charges */

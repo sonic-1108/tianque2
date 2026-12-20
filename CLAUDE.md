@@ -670,3 +670,11 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   32 checks a run: standing, running, ambush, moves of both books, den boss, giant, 奇遇, raid, a room, host hidden,
   host / guest restart, relay drop; kill tsx by process group or an old host lives on) and co/mixed.cjs (one real
   page plus a node peer; the page eats ~5 GB here, one at a time).
+- 联机 on a long line (owner: China with a VPN to a friend in the UK, the guest often stuck): the host moves a guest's
+  body only when knocked down, dead, frozen, pulled or in a move that carries it (`hostMoves`: `CARRY_OLD`, kit
+  `kitCarries`); light hits, stuns, roots and standing moves leave it the guest's (each hit used to drag the guest back
+  to where the host last had it). The sequence bumps only when the host takes over or moved the body; a reconnect's
+  hello keeps the guest walking; a small host move is a 0.3 s glide (`easeT`), only past 4 m a jump. Test: scratch
+  co/multi.mjs with LAG=140 JITTER=120 (relay.mjs keeps order), ONLY=fight (a den fight, guests running circles:
+  stuck time, distance, snaps); stop leftovers with scratch/clean.sh (a `[n]peer` pattern in your own command line
+  kills your shell).
