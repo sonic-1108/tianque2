@@ -12,6 +12,6 @@ jobs:
     steps:
       - name: read the reports
         run: |
-          body=$(jq -nc --arg c "${{ inputs.code }}" --arg n "${{ inputs.n }}" '{code: ($c | select(. != "")), n: ($n | tonumber)}')
+          body=$(jq -nc --arg c "${{ inputs.code }}" --arg n "${{ inputs.n }}" 'if $c != "" then {code: $c} else {n: ($n | tonumber)} end')
           curl -sS -X POST https://tianque2-relay.msjzxy2022.workers.dev/api/diag/get -d "$body" > out.json
           jq -r '.list[] | "==== \(.code)  \(.at / 1000 | todate)\n" + (.d | del(.hist) | to_entries | map("\(.key): \(.value)") | join("\n")) + "\n-- last 2 min (t fps worst sim calls tris hitch lv hidden):\n" + ((.d.hist // []) | map("\(.t) \(.fps) \(.worst) \(.sim) \(.calls) \(.tris) \(.hitch) \(.lv) \(.hidden)") | join("\n"))' out.json || cat out.json
