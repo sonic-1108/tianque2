@@ -20,10 +20,12 @@ const ROOT = process.env.ROOT || path.resolve(path.dirname(new URL(import.meta.u
 const SIZE = +(process.env.SIZE || 256);
 const newer = (a, b) => !fs.existsSync(b) || fs.statSync(a).mtimeMs > fs.statSync(b).mtimeMs;
 
-async function lite(src, dst) {
+async function lite(src, dst, mid = false) {
   const doc = await io.read(src);
-  // fewer triangles (a quarter, where that keeps the shape), the clips' needless keys dropped, all packed by meshopt
-  await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [SIZE, SIZE], quality: 70 }), resample(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.25, error: 0.002 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  // fewer triangles (a quarter, where that keeps the shape), the clips' needless keys dropped, all packed by meshopt.
+  // `mid` (mid/<name>.glb): the same light body with its textures at 1024 webp, what's swapped on close by (a fifth of
+  // the full file on most bodies)
+  await doc.transform(mid ? textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 85 }) : textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [SIZE, SIZE], quality: 70 }), resample(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.25, error: 0.002 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   await io.write(dst, doc);
 }
@@ -61,9 +63,10 @@ let before = 0, after = 0, n = 0;
 for (const dir of ['models', 'props']) {
   for (const f of fs.readdirSync(path.join(ROOT, dir))) {
     if (!f.endsWith('.glb')) continue;
-    const src = path.join(ROOT, dir, f), lo = path.join(ROOT, dir, 'lo', f), an = path.join(ROOT, dir, 'anim', f);
+    const src = path.join(ROOT, dir, f), lo = path.join(ROOT, dir, 'lo', f), an = path.join(ROOT, dir, 'anim', f), md = path.join(ROOT, dir, 'mid', f);
     try {
       if (newer(src, lo)) await lite(src, lo);
+      if (newer(src, md)) await lite(src, md, true);
       if (dir === 'models' && newer(src, an)) (await clipsOnly(src, an)) || fs.rmSync(an, { force: true });
       before += fs.statSync(src).size;
       after += fs.statSync(lo).size;

@@ -255,7 +255,8 @@ function loadModel(file: string, tier: Tier = 'hi', prio: () => number = () => 0
   const key = tier + ':' + file;
   let p = cache.get(key);
   if (!p) {
-    const url = BASE + (tier === 'hi' ? '' : tier + '/') + file;
+    // 'hi' is the light body with its textures at 1024 (mid/), a fifth of the full file; the full one if there's none
+    const url = BASE + (tier === 'hi' ? 'mid/' : tier + '/') + file;
     p = (async () => {
       const waits = [2000, 5000, 10000, 20000];
       for (let k = 0; ; k++) {
@@ -265,6 +266,7 @@ function loadModel(file: string, tier: Tier = 'hi', prio: () => number = () => 0
           if (missing(e)) {
             if (tier === 'anim') return { scene: new THREE.Group(), clips: [], scale: 1, floor: 0 }; // a file with no clips
             if (tier === 'lo') return loadModel(file, 'hi', prio);
+            if (tier === 'hi' && url.includes('/mid/')) return loadOnce(BASE + file, file, () => prio() + HI_TIER);
           }
           if (k >= waits.length) throw e;
           console.warn('[tq2] model retry', file, k + 1);
@@ -583,6 +585,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     if (f.id === sim.player.id || (f as any).ghost || (f as any).remote || sim.netGuest) {
       const want = bodyOf(sim, f); // (someone else online, or in your room, wears what they wear: net/world.ts, net/coop.ts set the model)
       if (want !== file) setFile(want);
+      if (f.id === sim.player.id) (globalThis as any).__T2_PFILE = [file, want, !!model, tries];
     }
     // (a friend in your room, or someone online, wears their own pieces: net/coop.ts and net/world.ts set `worn`)
     const otherWorn = f.id === sim.player.id ? null : ((f as any).worn as Partial<Record<Slot, string>> | null | undefined);

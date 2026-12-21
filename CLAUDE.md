@@ -778,6 +778,9 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   (World `loadProp`) light first, full textures after on the shared materials. Boot waits only for your own body
   (`STREAM.playerReady`, 12 s at most) and 8 s of shader warmup; a jump waits for bodies within 40 m (`STREAM.ready`).
   Geometry stays the light copy's (close to the full within the error bound). `__T2_STREAM` for tests.
+  The sharp tier is `mid/` (the light body with 1024 webp textures, about a fifth of the full file; lite.mjs makes it), the
+  full file only where there's no mid. boot.ts `warm` polls programs itself (three's compileAsync threw on a material
+  with no program and never settled).
 - 兵器重做 (owner 2026-12: the seven houses' weapons looked flat; each must swing with its own light): Tripo props
   `public/models/w-hd-{jian,cleaver,knife,dagger,imperial,case,crane}.glb` (quality max, slimmed to ~30k tris, 1024 webp;
   axes in weapons.ts `PW.hd*`, the case laid by `caseHD`); the old built weapon is held until the new one loads.

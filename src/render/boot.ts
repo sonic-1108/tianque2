@@ -50,7 +50,24 @@ export function warm(obj: THREE.Object3D, cap = 8000): Promise<void> {
       lin ??= new THREE.WebGLRenderTarget(4, 4);
       gl.setRenderTarget(lin);
     }
-    p = gl.compileAsync(obj, camera, obj === scene ? null : scene);
+    // three's compileAsync, minus its crash: a material that got no program (an invisible part, a stubbed draw) made
+    // its readiness check throw inside a timer, every time, and the promise never settled
+    const mats: Set<THREE.Material> = (gl as any).compile(obj, camera, obj === scene ? null : scene);
+    p = new Promise<void>((res) => {
+      const check = () => {
+        try {
+          for (const m of mats) {
+            const prog = (gl as any).properties.get(m)?.currentProgram;
+            if (!prog || prog.isReady()) mats.delete(m);
+          }
+        } catch {
+          mats.clear();
+        }
+        if (!mats.size) res();
+        else setTimeout(check, 10);
+      };
+      check();
+    });
   } catch {
     return Promise.resolve();
   } finally {

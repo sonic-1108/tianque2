@@ -70,7 +70,7 @@ export function loadProp(file: string, at?: [number, number]) {
       .catch(() => get(import.meta.env.BASE_URL + 'props/' + file))
       .then((g) => fromProp(g as any, file));
     p.then((lo) =>
-      get(import.meta.env.BASE_URL + 'props/' + file, () => prio() + 300).then((g) => {
+      get(import.meta.env.BASE_URL + 'props/mid/' + file, () => prio() + 300).catch(() => get(import.meta.env.BASE_URL + 'props/' + file, () => prio() + 300)).then((g) => {
         const hi = fromProp(g as any, file);
         upload(hi);
         sharpen(lo, hi);
