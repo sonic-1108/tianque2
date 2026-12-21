@@ -23,12 +23,20 @@ export const near = (x: number, z: number, tier = LO_TIER) => tier + Math.hypot(
 type Job = { run: () => Promise<unknown>; prio: () => number; done: (v: any) => void; fail: (e: any) => void };
 const jobs: Job[] = [];
 const MAX = 4;
+const T0 = performance.now();
+/** your own body's files (prio below 0) never wait for a slot; until your body is on screen (20 s at most) nothing
+ *  else starts, so the whole line is yours (on a slow line four others already going used to hold it up for a minute) */
 function pump() {
-  while (STREAM.running < MAX && jobs.length) {
+  while (jobs.length) {
     let k = 0, best = Infinity;
     for (let i = 0; i < jobs.length; i++) {
       const p = jobs[i].prio();
       if (p < best) (best = p), (k = i);
+    }
+    const mine = best < 0;
+    if (!mine && (STREAM.running >= MAX || (!STREAM.playerReady && performance.now() - T0 < 20000))) {
+      if (!STREAM.playerReady) setTimeout(pump, 500);
+      break;
     }
     const j = jobs.splice(k, 1)[0];
     STREAM.running++;
@@ -42,6 +50,8 @@ function pump() {
   }
   STREAM.waiting = jobs.length;
 }
+/** start what may start now (the player's body just came on) */
+export const kick = () => pump();
 /** run a download when its turn comes (prio read again each time a slot frees) */
 export function queued<T>(prio: () => number, run: () => Promise<T>): Promise<T> {
   return new Promise<T>((done, fail) => {

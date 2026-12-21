@@ -12,7 +12,7 @@ import { giantOf, giantOpen, giantPhase } from '../game/giants';
 import { giantPose, GIANT_CLIPS, GIANT_SOURCES } from './giantMotion';
 import { GARMENTS, outfitBody, shown, wornKey, type Slot } from '../game/wardrobe';
 import { prepare, upload } from './boot';
-import { blur, fetchBytes, freeTextures, HI_TIER, near, sharpen, STREAM } from './stream';
+import { blur, fetchBytes, freeTextures, HI_TIER, kick, near, sharpen, STREAM } from './stream';
 import { TQ_DYE } from './characterShading';
 import { dressBody, keepRest, stepOutfit } from './outfit';
 TQ_DYE.a.value = new THREE.Color('#ffffff');
@@ -357,12 +357,11 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     // nearest first (render/stream.ts); your own body before anything else
     const prio = () => (f.id === sim.player.id ? -1 : near(f.pos[0], f.pos[2]));
     const opt = (x: string) => loadModel(x, 'anim', prio).catch(() => null);
-    // the body and its first clip file are waited for; the others (the 散人's cheers and claps from the monk, the swim)
-    // get a second and a half after those, else the body comes on without them (on a slow line they cost 10 s more)
-    const body = loadModel(file, 'lo', prio), first = extra.length ? opt(extra[0]) : Promise.resolve(null);
-    const grace = Promise.all([body, first]).then(() => new Promise<null>((r) => setTimeout(() => r(null), 1500)));
-    const soon = (x: string) => Promise.race([opt(x), grace]);
-    Promise.all([body, first, ...extra.slice(1).map(soon), town ? Promise.resolve(null) : soon(SWIM_SRC)])
+    // the body and every clip file it borrows are waited for (they download side by side, yours first); only the swim
+    // clip gets a second and a half after them, else the body comes on without it
+    const body = loadModel(file, 'lo', prio), clipFiles = extra.map(opt);
+    const grace = Promise.all([body, ...clipFiles]).then(() => new Promise<null>((r) => setTimeout(() => r(null), 1500)));
+    Promise.all([body, ...clipFiles, town ? Promise.resolve(null) : Promise.race([opt(SWIM_SRC), grace])])
       .then(([m, ...rest]) => {
         if (!alive || !m) return;
         const swimSrc = rest.pop() as Loaded | null;
@@ -448,6 +447,9 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
         if (!clips) CLIPS.set(ck, (clips = buildClips(raw, humanGiant ? { ...planOf(file), ...(GIANT_CLIPS as Record<string, Spec>) } : planOf(file))));
         // (hitches) textures up and shaders built before it's shown: a new body (an outfit, a den waking) used to do
         // both inside the frame that first drew it
+        // a borrowed clip file that never came leaves the body without its stance: fetch it all again in 10 s
+        if (!clips!.idle && extra.length) later = setTimeout(() => alive && setTries((n) => n + 1), 10000);
+        ((globalThis as any).__T2_CLIPS ??= {})[f.id] = Object.keys(clips!).length;
         const ready = { obj, clips: clips!, scale: m.scale, floor: m.floor };
         prepare(obj).then(() => alive && setModel(ready));
       })
@@ -468,7 +470,10 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     if (!model) return;
     const me = () => f.id === sim.player.id;
     STREAM.ready.add(f.id);
-    if (me()) STREAM.playerReady = true;
+    if (me()) {
+      STREAM.playerReady = true;
+      kick();
+    }
     let alive = true, sharp = false, asking = false;
     const prio = () => (me() ? 50 - HI_TIER : near(f.pos[0], f.pos[2]) + 200 - HI_TIER);
     const tick = () => {
