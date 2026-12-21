@@ -64,6 +64,13 @@ export const GARMENTS: Garment[] = [
   { id: 'robe-bai', name: '白衣胜雪', slot: 'robe', price: 260, a: '#ece8de', b: '#9aa3ad', body: 'wanderer-baiyi.glb', pic: 'ward-robe-bai.png', sellers: [SU], note: '雪白绸袍，袖口衣摆银线绣云，白玉腰带。走到哪都有人回头看，就是最难打理。' },
   { id: 'robe-zi', name: '紫绶锦袍', slot: 'robe', price: 380, a: '#6a3f8a', b: '#d4ae4a', body: 'wanderer-jinpao.glb', pic: 'ward-robe-zi.png', sellers: [SU], note: '紫锦织金，云鹤满身，玉銙腰带，头上一顶小金冠。苏娘子说京城的公子爷都穿这个。' },
   { id: 'robe-jin', name: '将门轻甲', slot: 'robe', price: 480, a: '#5a3a22', b: '#a83a32', body: 'wanderer-qingjia.glb', pic: 'ward-robe-jin.png', sellers: [ZHANG], note: '皮甲缀铜片，衬着绯袍，铜肩吞口，狮面带扣。张大锤照着边军将官的样子打的，穿上像个少年将军。' },
+  // (owner 2026-12: more good-looking outfits) six more Tripo bodies at full detail
+  { id: 'robe-hong', name: '赤凰红衣', slot: 'robe', price: 320, a: '#b3242b', b: '#1a1212', body: 'wanderer-hongyi.glb', pic: 'ward-robe-hong.png', sellers: [SU], note: '大红绸袍，宽袖上用黑金线绣着凤羽，肩头斜披半幅红氅。往人堆里一站，谁都得多看两眼。' },
+  { id: 'robe-mozhu', name: '墨竹书剑衫', slot: 'robe', price: 220, a: '#2b2d30', b: '#9aa0a6', body: 'wanderer-moyi.glb', pic: 'ward-robe-mozhu.png', sellers: [XIU], note: '黑灰长衫上泼墨画竹，腰间垂一块青玉。阿秀说是照着一幅古画绣的，绣了一整个冬天。' },
+  { id: 'robe-hu', name: '胡服骑装', slot: 'robe', price: 260, a: '#24407a', b: '#eceae4', body: 'wanderer-huqi.glb', pic: 'ward-robe-hu.png', perk: 'warm', sellers: [HAN, SHEN], note: '北地的窄袖骑装，白狐毛领，银线云纹，高筒马靴。骑马不挂衣角，冬天也冻不着。' },
+  { id: 'robe-lan', name: '江南蓝衫', slot: 'robe', price: 140, a: '#2d4e8c', b: '#e6eef8', body: 'wanderer-lanshan.glb', pic: 'ward-robe-lan.png', sellers: [QIAN2, LIU], note: '靛蓝扎染的长衫，白浪花纹，额上一条蓝布带。江南水乡的少年都这么穿。' },
+  { id: 'robe-yin', name: '银鳞战甲', slot: 'robe', price: 620, a: '#c9ced6', b: '#1c2740', body: 'wanderer-yinjia.glb', pic: 'ward-robe-yin.png', cape: true, sellers: [ZHANG], note: '银亮的鱼鳞甲叶，龙首护肩，身后一领藏青大氅。张大锤打了三个月，说这是他打过最好的一副甲。' },
+  { id: 'robe-fei2', name: '飞鱼锦袍', slot: 'robe', price: 520, a: '#c0262d', b: '#e8b84a', body: 'wanderer-feiyu.glb', pic: 'ward-robe-fei2.png', hat: true, sellers: [SU, QIAN8], note: '大红织金飞鱼袍，黑纱帽，玉带。宫里锦衣卫的样子，也不知道钱八是从哪弄来的。' },
   // ---- 头饰 (over a bare-headed outfit)
   { id: 'hat-douli', name: '竹斗笠', slot: 'hat', price: 25, a: '#c9a96a', b: '#6b5432', shape: 'douli', sellers: [QIAN2], note: '细篾编的斗笠，遮雨遮阳，走江湖的标配。' },
   { id: 'hat-veil', name: '纱帘斗笠', slot: 'hat', price: 80, a: '#3a3330', b: '#e8e4da', shape: 'veil', sellers: [LIU], note: '斗笠垂一圈白纱，风一吹才看得见脸。' },

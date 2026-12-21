@@ -178,6 +178,9 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   catches up on slow frames with `__T2_CLOTHCAP`). Tests: scratch ward/t/wardlogic.mts (rules, old saves, files) and
   ward/t/wardgame.cjs (every outfit with pieces in the built game: body size, pieces, cloth, moves, errors).
   A Tripo run can come back untextured (grey preview, a flat grey texture): run it again.
+  2026-12 six more (owner: more good-looking clothes): 赤凰红衣 robe-hong, 墨竹书剑衫 robe-mozhu, 胡服骑装 robe-hu (warm),
+  江南蓝衫 robe-lan, 银鳞战甲 robe-yin (cape), 飞鱼锦袍 robe-fei2 (hat). quality=max came back at ~2M tris: slimmed to 125k
+  with weld + simplify + 2048 webp (scratch /tmp/wslim.mjs: gltf-transform), pictures cropped from the Tripo previews.
 
 - 铸兵 (owner: each foe drops its own element's stuff; a weapon atlas where each weapon needs different things; after
   转职 the weapons keep climbing, stronger and stranger). Data in `src/game/mats.ts` (a leaf: elements `EL` / `ELS`,
