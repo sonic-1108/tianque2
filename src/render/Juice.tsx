@@ -14,6 +14,7 @@ import type { El } from '../game/impacts';
 import { sfx } from '../audio/audio';
 import { swordSockets } from './Rig';
 import { forgedColor, weaponMotes } from './forgedLook';
+import { sigFlare, sigMotes, sigOf, sigSwing } from './weaponLook';
 import { wielded } from '../game/forge';
 import type { Fx, Projectile } from '../game/types';
 import { questTarget } from '../game/quests';
@@ -78,6 +79,7 @@ export function Juice({ sim }: { sim: Sim }) {
   const camera = useThree((s) => s.camera);
   const trail = useMemo(() => vfx.createTrail('#dff3ff', { lifetime: 0.24, samples: 30 }), [vfx]);
   const trailCol = useRef('');
+  const lastAct = useRef(''), lastActT = useRef(0);
   const ultAcc = useRef(0);
   const ultRing = useRef(0);
   // every shot in flight draws a glowing ribbon behind it (pooled; a ribbon fades out after its shot is gone)
@@ -203,7 +205,8 @@ export function Juice({ sim }: { sim: Sim }) {
       trail.emitting = false;
       trail.update(dt, null, null, state.clock.elapsedTime);
     }
-    // a forged weapon's motes and its fifth stage's 异象 (forgedLook.ts)
+    // a forged weapon's motes and its fifth stage's 异象 (forgedLook.ts); else the house's own light (weaponLook.ts):
+    // motes drifting off the steel, and on every new cut its flourish and a flare of the halo
     if (p.hp > 0 && Math.hypot(p.pos[0] - camera.position.x, p.pos[2] - camera.position.z) < 60) {
       const has = !!(swordSockets.base && swordSockets.tip);
       if (has) {
@@ -211,7 +214,19 @@ export function Juice({ sim }: { sim: Sim }) {
         swordSockets.tip!.getWorldPosition(v.d);
       }
       weaponMotes(vfx, sim, has ? v.c : null, has ? v.d : null, dt);
+      if (has && !wielded(sim.progress)) {
+        const sig = sigOf(heroOf(sim.progress.hero)?.model ?? 'wanderer_m.glb');
+        sigMotes(vfx, sig, v.c, v.d, dt);
+        const cut = p.act === 'attack' && (lastAct.current !== 'attack' || p.actT < lastActT.current - 0.05);
+        if (cut) {
+          sigSwing(vfx, sig, v.c, v.d);
+          sigFlare.v = 1;
+        }
+      }
     }
+    lastAct.current = p.act;
+    lastActT.current = p.actT;
+    sigFlare.v = Math.max(0, sigFlare.v - dt * 3);
     // footsteps
     if (p.act === 'run' && p.grounded) {
       stepT.current -= dt * Math.max(0.6, Math.hypot(p.vel[0], p.vel[2]) / 6);

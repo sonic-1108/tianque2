@@ -20,7 +20,8 @@ TQ_DYE.b.value = new THREE.Color('#000000');
 import { KIT_FLY } from '../game/kit';
 import type { Sim } from '../game/sim';
 import { heroWeapons, weaponsFor } from './weapons';
-import { dressWeapon } from './forgedLook';
+import { dressWeapon, forgedKey } from './forgedLook';
+import { sigFlare, sigHalo, sigOf, signHeld } from './weaponLook';
 import { buildUmbrella, type Umbrella } from './umbrella';
 import { applyGlidePose, collectLimbs, fistCentre, type Limbs } from './climbPose';
 import { applyCharacterShading } from './characterShading';
@@ -417,6 +418,10 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
           swordSockets.tip = w.tip;
         }
         (obj as any).userData.held = held;
+        // the steel glows in the house's colour (weaponLook.ts); Tripo weapons arrive later, so it's tried again
+        const sig = sigOf(BODY_AS[file] ?? file);
+        signHeld(held, sig);
+        for (const ms of [800, 3000, 8000, 20000]) setTimeout(() => alive && signHeld(held, sig), ms);
         for (const h of held) h.traverse((o) => (o.userData.weapon = true));
         // the old game's character look: a soft fill from the viewer (faces never black), a coloured rim
         obj.traverse((o: any) => {
@@ -784,7 +789,11 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     const stow = glide.umb.group.visible || (swimming && key === 'swim');
     if (held) for (const h of held) if (h.visible === stow) h.visible = !stow;
     // a forged weapon in the player's hand: the element's light, brighter stage by stage (forgedLook.ts)
-    if (f.id === sim.player.id) dressWeapon(sim, held, swordSockets.base, swordSockets.tip, performance.now() / 1000);
+    if (f.id === sim.player.id) {
+      dressWeapon(sim, held, swordSockets.base, swordSockets.tip, performance.now() / 1000);
+      // the house's own light along the blade when nothing forged outshines it (weaponLook.ts)
+      sigHalo(held?.[0], swordSockets.base, swordSockets.tip, sigOf(BODY_AS[file] ?? file), performance.now() / 1000, sigFlare.v, !forgedKey(sim) && !!held?.length);
+    }
   });
 
   return (

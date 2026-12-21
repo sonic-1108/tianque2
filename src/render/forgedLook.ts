@@ -172,7 +172,7 @@ export function weaponMotes(vfx: VFXSystem, sim: Sim, a: THREE.Vector3 | null, b
   }
 }
 const DOWN = new THREE.Vector3(0, -1, 0), UPV = new THREE.Vector3(0, 1, 0);
-function mote(vfx: VFXSystem, el: El, at: THREE.Vector3, col: string) {
+export function mote(vfx: VFXSystem, el: El, at: THREE.Vector3, col: string) {
   switch (el) {
     case 'fire':
       vfx.embers(at, 1, Math.random() < 0.3 ? '#ffd27a' : col, 0.05, 1.6, 0.06);
@@ -203,7 +203,7 @@ function mote(vfx: VFXSystem, el: El, at: THREE.Vector3, col: string) {
       break;
   }
 }
-function flourish(vfx: VFXSystem, el: El, a: THREE.Vector3, b: THREE.Vector3, col: string) {
+export function flourish(vfx: VFXSystem, el: El, a: THREE.Vector3, b: THREE.Vector3, col: string) {
   const mid = vc.copy(a).lerp(b, 0.5);
   switch (el) {
     case 'thunder': // a crackle along the steel

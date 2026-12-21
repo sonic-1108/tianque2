@@ -287,34 +287,71 @@ export function weaponsFor(model: string, glow: THREE.Color): { right: THREE.Obj
     const r = mk();
     return { right: r.group, left: mk().group, reverse, staff: null, base: r.base, tip: r.tip };
   };
+  // the Tripo weapon, with the old built one held until it has loaded (never empty-handed on a slow line)
+  const hd = (k: string, oldOne: () => THREE.Object3D) => () => {
+    const stand = oldOne();
+    const r = propFrom(PW[k], () => (stand.visible = false));
+    r.group.add(stand);
+    return r;
+  };
   switch (model) {
     case 'berserker.glb':
-      return pair(() => buildCleaver(glow));
+      return pair(hd('hdCleaver', () => buildCleaver(glow).group));
     case 'ranger.glb':
-      return pair(() => buildKnife(glow));
+      return pair(hd('hdKnife', () => buildKnife(glow).group));
     case 'shadowblade.glb':
-      return pair(() => buildDagger(glow), true);
+      return pair(hd('hdDagger', () => buildDagger(glow).group), true);
     case 'guard.glb':
     case 'emperor.glb': {
-      const r = buildImperialSword(glow);
+      const r = hd('hdImperial', () => buildImperialSword(glow).group)();
       return { ...none, right: r.group, base: r.base, tip: r.tip };
     }
     case 'trader.glb':
-      return { ...none, right: buildBriefcase() };
+      return { ...none, right: caseHD() };
     case 'dixian.glb':
-      return { ...none, staff: buildCraneStaff() };
+      return { ...none, staff: hd('hdCrane', () => buildCraneStaff())().group };
     case 'wanderer_m.glb': {
-      const g = buildJian();
-      const base = new THREE.Object3D();
-      base.position.y = 0.1;
-      const tip = new THREE.Object3D();
-      tip.position.y = 0.72;
-      g.add(base, tip);
-      return { ...none, right: g, base, tip };
+      const r = hd('hdJian', () => buildJian())();
+      return { ...none, right: r.group, base: r.base, tip: r.tip };
     }
     default:
       return none;
   }
+}
+/** 交易员's lacquered treasure case (Tripo), hanging off the fist by its handle like the old one */
+function caseHD() {
+  const g = new THREE.Group();
+  const stand = buildBriefcase(); // the old case until the new one is in
+  stand.rotation.z = 0;
+  stand.position.set(0, 0, 0);
+  g.add(stand);
+  newLoader().load(
+    `${import.meta.env.BASE_URL}models/w-hd-case.glb`,
+    (gl) => {
+      const s = 0.44; // about 44 cm wide
+      const turn = new THREE.Group(); // its long side across the fist
+      turn.rotation.y = Math.PI / 2;
+      turn.add(gl.scene);
+      const flip = new THREE.Group(); // the handle toward the fist, the case beyond it along +Y
+      flip.rotation.z = Math.PI;
+      flip.add(turn);
+      flip.scale.setScalar(s);
+      flip.position.y = 0.43 * s;
+      gl.scene.traverse((o: any) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.userData.weapon = true;
+        }
+      });
+      g.add(flip);
+      stand.visible = false;
+    },
+    undefined,
+    (e) => console.warn('[tq2] weapon w-hd-case.glb', e),
+  );
+  g.rotation.z = -Math.PI / 2;
+  g.position.set(0.005, 0, -0.025);
+  return g;
 }
 
 // ---------------------------------------------------------------- the added houses' weapons (Tripo props)
@@ -340,6 +377,13 @@ const PW: Record<string, PropWeapon> = {
   bonestaff: { file: 'w-bonestaff.glb', dir: [-0.048, 0.994, 0.097], c: [0.009, 0.518, -0.035], lo: -1.521, hi: 0.472, blade: 1, grip: 0.35, len: 1.7 },
   bow: { file: 'w-bow.glb', dir: [0.719, -0.57, 0.398], c: [0.239, 0.048, 0.141], lo: -1.501, hi: 1.106, blade: 1, grip: 0.52, len: 1.3 },
   crossbow: { file: 'w-crossbow.glb', dir: [0.988, -0.156, -0.01], c: [0.194, 0.104, -0.052], lo: -1.194, hi: 0.807, blade: 1, grip: 0.4, len: 0.75 },
+  // the seven houses' own, remade on Tripo at full detail (owner 2026-12: the old ones were built in code and looked flat)
+  hdJian: { file: 'w-hd-jian.glb', dir: [0.339, -0.677, 0.653], c: [-0.085, 0.165, -0.199], lo: -0.404, hi: 0.985, blade: 1, grip: 0.1, len: 1.0 },
+  hdCleaver: { file: 'w-hd-cleaver.glb', dir: [0.718, -0.602, -0.35], c: [0.057, 0.001, -0.086], lo: -0.778, hi: 0.62, blade: -1, grip: 0.88, len: 1.05 },
+  hdKnife: { file: 'w-hd-knife.glb', dir: [0.062, -0.668, 0.741], c: [-0.002, 0.092, -0.119], lo: -0.488, hi: 0.805, blade: 1, grip: 0.2, len: 0.55 },
+  hdDagger: { file: 'w-hd-dagger.glb', dir: [-0.056, 0.716, -0.696], c: [0.001, 0.186, -0.16], lo: -0.937, hi: 0.428, blade: -1, grip: 0.84, len: 0.5 },
+  hdImperial: { file: 'w-hd-imperial.glb', dir: [-0.004, 0.709, -0.705], c: [0.003, 0.074, -0.085], lo: -0.803, hi: 0.556, blade: -1, grip: 0.86, len: 1.05 },
+  hdCrane: { file: 'w-hd-crane.glb', dir: [-0.168, 0.986, -0.019], c: [0.014, 0.243, 0.004], lo: -0.737, hi: 0.256, blade: 1, grip: 0.35, len: 1.7 },
   guqin: { file: 'w-guqin.glb', dir: [0.996, -0.075, 0.049], c: [-0.206, 0.017, 0.001], lo: -0.803, hi: 1.218, blade: 1, grip: 0.5, len: 1.25 },
 };
 const pwCache = new Map<string, Promise<THREE.Object3D>>();
