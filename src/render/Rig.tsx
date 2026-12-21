@@ -216,31 +216,49 @@ function inView(cam: THREE.Camera, pos: number[], r: number, t: number) {
   return _fr.intersectsSphere(_sp);
 }
 const cache = new Map<string, Promise<Loaded>>();
+/** one try at a body file (a slow or broken line to GitHub Pages from China drops some of them) */
+function loadOnce(file: string): Promise<Loaded> {
+  return new Promise<Loaded>((res, rej) =>
+    loader.load(
+      BASE + file,
+      (g) => {
+        g.scene.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(g.scene);
+        const h = Math.max(0.1, box.max.y - box.min.y);
+        const scale = (SPEAKER_H[file] ?? TARGET_H) / h;
+        g.scene.traverse((o: any) => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.frustumCulled = false;
+          }
+        });
+        // (video memory) textures down to what the quality level allows: the player's own kinds of body keep more
+        capTextures(g.scene, texCap(/^(hero-|wanderer|berserker|ranger|monk|shadowblade|emperor|trader|dixian)/.test(file) ? 'me' : 'body'));
+        res({ scene: g.scene, clips: g.animations ?? [], scale, floor: -box.min.y * scale });
+      },
+      undefined,
+      rej,
+    ),
+  );
+}
+/** a body file, tried again after a failed download (2, 5, 10, 20 s apart); a file that still fails is dropped from the
+ *  cache so the next body that wants it tries afresh (it used to stay a capsule for the whole session) */
 function loadModel(file: string): Promise<Loaded> {
   let p = cache.get(file);
   if (!p) {
-    p = new Promise<Loaded>((res, rej) =>
-      loader.load(
-        BASE + file,
-        (g) => {
-          g.scene.updateMatrixWorld(true);
-          const box = new THREE.Box3().setFromObject(g.scene);
-          const h = Math.max(0.1, box.max.y - box.min.y);
-          const scale = (SPEAKER_H[file] ?? TARGET_H) / h;
-          g.scene.traverse((o: any) => {
-            if (o.isMesh) {
-              o.castShadow = true;
-              o.frustumCulled = false;
-            }
-          });
-          // (video memory) textures down to what the quality level allows: the player's own kinds of body keep more
-          capTextures(g.scene, texCap(/^(hero-|wanderer|berserker|ranger|monk|shadowblade|emperor|trader|dixian)/.test(file) ? 'me' : 'body'));
-          res({ scene: g.scene, clips: g.animations ?? [], scale, floor: -box.min.y * scale });
-        },
-        undefined,
-        rej,
-      ),
-    );
+    p = (async () => {
+      const waits = [2000, 5000, 10000, 20000];
+      for (let k = 0; ; k++) {
+        try {
+          return await loadOnce(file);
+        } catch (e) {
+          if (k >= waits.length) throw e;
+          console.warn('[tq2] model retry', file, k + 1);
+          await new Promise((r) => setTimeout(r, waits[k]));
+        }
+      }
+    })();
+    p.catch(() => cache.delete(file));
     cache.set(file, p);
   }
   return p;
@@ -295,20 +313,27 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
   // (speed, memory) a body on the bench (a pool's man, a ghost slot, a story's foe not yet called) loads its model the
   // first time it's called up, not at the start: most of them are never seen in a session
   const [wanted, setWanted] = useState(() => !(f as any).benched);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     if (!wanted) return;
     let alive = true;
+    let later: ReturnType<typeof setTimeout> | undefined;
     const humanGiant = !!giantOf(f) && giantOf(f)!.look !== 'beast';
     const base = BODY_AS[file] ? [BODY_AS[file], ...(CLIP_SOURCE[BODY_AS[file]] ?? [])] : CLIP_SOURCE[file] ?? [];
     // a giant borrows from the whole house library (slams, pounds, roars, throws, leaps: giantMotion.ts)
     const extra = [...new Set([...base, ...(humanGiant ? GIANT_SOURCES : [])])].filter((x) => x !== file);
     const town = isTownsfolk(file);
-    Promise.all([loadModel(file), ...extra.map(loadModel), town ? Promise.resolve(null) : loadModel(SWIM_SRC)])
+    // the body itself must come; the borrowed clip files are a bonus (one that never arrives no longer leaves the body a
+    // capsule: it stands in with the clips it has)
+    const opt = (x: string) => loadModel(x).catch(() => null);
+    Promise.all([loadModel(file), ...extra.map(opt), town ? Promise.resolve(null) : opt(SWIM_SRC)])
       .then(([m, ...rest]) => {
         if (!alive || !m) return;
         const swimSrc = rest.pop() as Loaded | null;
-        const more = rest as Loaded[];
+        const got = rest as (Loaded | null)[];
+        const more = got.filter((x): x is Loaded => !!x);
+        const gotNames = extra.filter((_, k) => !!got[k]);
         const obj = SkeletonUtils.clone(m.scene);
         keepRest(obj); // for fitting worn pieces in the rest stance (outfit.ts)
         // own clips first, borrowed ones fill the gaps
@@ -383,16 +408,21 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
         ((globalThis as any).__T2_OBJ ??= {})[f.id] = obj; // headless tests read bone positions
         // (speed) a body's clips are the same for every body of its file: built once and shared (every bandit used to clone
         // and cut its whole clip library again as it came into view: a second of the main thread when a den woke)
-        const ck = `${file}|${extra.join(',')}|${humanGiant ? 'g' : ''}|${swimSrc ? 's' : ''}`;
+        const ck = `${file}|${gotNames.join(',')}|${humanGiant ? 'g' : ''}|${swimSrc ? 's' : ''}`;
         let clips = CLIPS.get(ck);
         if (!clips) CLIPS.set(ck, (clips = buildClips(raw, humanGiant ? { ...planOf(file), ...(GIANT_CLIPS as Record<string, Spec>) } : planOf(file))));
         setModel({ obj, clips, scale: m.scale, floor: m.floor });
       })
-      .catch((e) => console.warn('[tq2] model', file, e));
+      .catch((e) => {
+        console.warn('[tq2] model', file, e);
+        // try the whole body again in half a minute
+        if (alive) later = setTimeout(() => alive && setTries((n) => n + 1), 30000);
+      });
     return () => {
       alive = false;
+      clearTimeout(later);
     };
-  }, [file, f.team, wanted]);
+  }, [file, f.team, wanted, tries]);
 
   const mixer = useMemo(() => (model ? new THREE.AnimationMixer(model.obj) : null), [model]);
   const actions = useMemo(() => {

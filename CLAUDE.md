@@ -751,3 +751,11 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   `/api/diag/put` (table `diag`, 20 an hour per ip, last 300 kept) and shows a 诊断码. This container can't reach
   workers.dev, so read them with `gh workflow run diag.yml -R sonic-1108/tianque2 -f code=<码>` (or `-f n=5` for the
   latest) and `gh run view <id> --log`. The hub must be deployed for it (t2-relay.yml).
+- 大江湖同一时辰 (owner 2026-12: online, a friend had night while he had day): signed in to the hub (`SHARED.on`, set by
+  net/world.ts), the hour, season, festival and weather follow one clock read from the wall clock (`sharedNow`,
+  `alignShared` moves worldT to the shared place in the year, weather spells by a hashed quarter-day slot in
+  `stepWeather(..., shared)`); the day count stays each save's own. Sleep doesn't skip time while shared. A 联机 guest
+  follows its host as before.
+- Bodies that never load (owner: everyone stayed a capsule on a slow line from China): `loadModel` retries a failed glb
+  (2 / 5 / 10 / 20 s), a body whose borrowed clip files fail still shows with what it has, a failed body tries again
+  every 30 s.

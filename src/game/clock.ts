@@ -110,12 +110,12 @@ export interface Weather {
 }
 export const newWeather = (): Weather => ({ kind: 'clear', left: DAY_S * 0.35, amt: 1, prev: 'clear', prevAmt: 0, wet: 0, snow: 0, flash: 0, windA: 0.6, wind: 0.25 });
 
-function pick(season: Season, not: WeatherKind): WeatherKind {
+function pick(season: Season, not: WeatherKind | null, rnd = Math.random()): WeatherKind {
   const w = NEXT[season];
   const list = (Object.keys(w) as WeatherKind[]).filter((k) => k !== not);
   let sum = 0;
   for (const k of list) sum += w[k]!;
-  let r = Math.random() * sum;
+  let r = rnd * sum;
   for (const k of list) if ((r -= w[k]!) <= 0) return k;
   return 'clear';
 }
@@ -124,12 +124,25 @@ export function weatherMix(w: Weather, k: WeatherKind) {
   return (w.kind === k ? w.amt : 0) + (w.prev === k ? w.prevAmt : 0);
 }
 /** steps the weather on: a spell lasts a few game hours, then the season picks the next */
-export function stepWeather(w: Weather, dt: number, c: ClockInfo) {
+export function stepWeather(w: Weather, dt: number, c: ClockInfo, shared?: number) {
   w.left -= dt;
   // winter's rain falls as snow; a storm in winter becomes a blizzard of snow
   if (c.season === 3 && (w.kind === 'rain' || w.kind === 'storm')) w.kind = 'snow';
   if (c.season !== 3 && w.kind === 'snow') w.kind = 'rain';
-  if (w.left <= 0) {
+  if (shared !== undefined) {
+    // 大江湖: everyone online has the same spell at the same time, picked from the shared clock's slot
+    const slot = Math.floor(shared / SHARED_SPELL);
+    let kind = pick(c.season, null, hash01(slot));
+    if (c.season === 3 && (kind === 'rain' || kind === 'storm')) kind = 'snow';
+    if (kind !== w.kind) {
+      w.prev = w.kind;
+      w.prevAmt = w.amt;
+      w.kind = kind;
+      w.amt = 0;
+      w.windA = hash01(slot * 7 + 3) * Math.PI * 2;
+    }
+    w.left = (slot + 1) * SHARED_SPELL - shared;
+  } else if (w.left <= 0) {
     w.prev = w.kind;
     w.prevAmt = w.amt;
     w.kind = pick(c.season, w.kind);
@@ -153,4 +166,31 @@ export function stepWeather(w: Weather, dt: number, c: ClockInfo) {
 /** a word or two for the HUD */
 export function weatherName(w: Weather) {
   return WEATHER_NAMES[w.amt > 0.5 ? w.kind : w.prev];
+}
+
+// ---------------------------------------------------------------- 大江湖's shared clock
+// (owner: online, a friend had night while I had day.) Everyone's own clock runs from their own save; when signed in to
+// the 大江湖 the hour, the season and the festival follow one clock for all, read from the wall clock (computers keep it
+// right to a second or two). The day count (the year shown) stays each player's own: only the place in the year is shared.
+export const SHARED = { on: false };
+/** a fixed start for the shared clock (2026-12-01 00:00 UTC) */
+const SHARED_EPOCH = Date.UTC(2026, 11, 1) / 1000;
+/** a shared weather spell lasts a quarter day (a local one 0.12 to 0.37 of a day) */
+const SHARED_SPELL = DAY_S * 0.25;
+export const YEAR_S = YEAR_DAYS * DAY_S;
+export const sharedNow = (ms = Date.now()) => ms / 1000 - SHARED_EPOCH;
+/** my world time moved to the shared place in the year: forward (or back a little when a few seconds ahead) */
+export function alignShared(t: number, shared: number) {
+  const mod = (v: number) => ((v % YEAR_S) + YEAR_S) % YEAR_S;
+  const d = mod(mod(shared) - mod(t));
+  if (d < 2 || d > YEAR_S - 2) return t;
+  if (d > YEAR_S - 120) return t - (YEAR_S - d);
+  return t + d;
+}
+function hash01(n: number) {
+  let x = (n | 0) ^ 0x9e3779b9;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+  x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
 }

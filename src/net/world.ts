@@ -12,6 +12,7 @@ import { cleanWorn, coop, hostRoom, joinRoom, lookOf } from './coop';
 import { HEROES } from '../game/heroes';
 import { GARMENTS } from '../game/wardrobe';
 import { groundHeight } from '../game/world';
+import { SHARED } from '../game/clock';
 
 export const GHOSTS = 16;
 export interface Other {
@@ -260,6 +261,7 @@ export function stepWorld(s: Sim, dt: number, body: string) {
   simRef = s;
   if (account.auth && !world.ws && world.status === 'off') connect();
   const on = world.status === 'on';
+  SHARED.on = on; // 大江湖: one hour, season and weather for everyone online (clock.ts)
   // where I am, four times a second
   if (on && (world.sendT -= dt) <= 0) {
     world.sendT = 0.25;

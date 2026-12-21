@@ -7,7 +7,7 @@ import type { Fighter } from './types';
 import { FOE_KINDS } from './foes';
 import { roadPoint } from './layout';
 import { groundHeight, ICE, WATER_Y } from './world';
-import { DAY_S } from './clock';
+import { DAY_S, SHARED } from './clock';
 import { playerMaxHp, playerPower, save, type Progress } from './progress';
 import { xwOf } from './xiuwei';
 import { addTitle, bag, done, earn, giveXp, purse } from './play';
@@ -983,6 +983,12 @@ export function sleep(s: Sim) {
   const c = s.clock, W = s.war;
   if (W.raid?.stage === 'on') return s.toast('山贼正在村里放火，哪睡得着！快出去守住寨子！');
   const h = c.hour;
+  if (SHARED.on && !s.netGuest) {
+    // 大江湖: the hour is everyone's, so a sleep rests you but doesn't bring the dawn
+    s.healFull();
+    s.fadeT = 1.2;
+    return s.toast('歇了一会儿，精神多了。（大江湖里大家共用一个时辰，睡觉不会跳到天亮）');
+  }
   if (raidDueTonight(s)) {
     // you lie down; at nine the gongs wake you and you run out the door
     warnRaid(s);

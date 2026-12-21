@@ -24,7 +24,7 @@ import { addTitle, bag, doTouch, earn, makeHerbs, policyNow, stepSpar, touchable
 import { folkNotice, stepWay } from './folk';
 import { errandAt, errandPlan, errandWays, stepErrands } from './errands';
 import { doFurn, furnNear, furnTouch } from './furnish';
-import { clockOf, newWeather, stepWeather, SEASONS, type ClockInfo, type Weather } from './clock';
+import { alignShared, clockOf, newWeather, SHARED, sharedNow, stepWeather, SEASONS, type ClockInfo, type Weather } from './clock';
 import { dateOf, hauntsFor, planFor, type Entry, type Plan } from './life';
 import type { Folk } from './places';
 import type { Fighter, Fx, InputState, Projectile, SectId, Status, Team, Zone } from './types';
@@ -1446,8 +1446,11 @@ export class Sim {
     }
     // the world turns: the hour, the season, the weather
     this.worldT += dt;
+    // 大江湖: online, the hour and season follow the clock everyone shares (a 联机 guest follows its host instead)
+    const shared = SHARED.on && !this.netGuest ? sharedNow() : undefined;
+    if (shared !== undefined) this.worldT = alignShared(this.worldT, shared);
     this.clock = clockOf(this.worldT);
-    stepWeather(this.weather, dt, this.clock);
+    stepWeather(this.weather, dt, this.clock, shared);
     this.writeChronicle();
     stepWar(this, dt);
     if ((this.worldSaveT -= dt) <= 0) {
