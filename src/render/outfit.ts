@@ -516,23 +516,33 @@ function bodyFrame(pos: (k: BoneKey) => THREE.Vector3 | null): BodyFrame {
 const toFrame = (F: BodyFrame, v: THREE.Vector3) => v.clone().sub(F.o).applyMatrix4(F.inv);
 const fromFrame = (F: BodyFrame, v: THREE.Vector3) => v.clone().applyMatrix4(F.m).add(F.o);
 
-/** every skinned vertex of the body (not its weapons or worn pieces) in the body frame, in metres, as it stands now */
+/** every skinned vertex of the body (not its weapons or worn pieces) in the body frame, in metres, as it stands now.
+ *  (hitches) Measured in the rest stance, so the same for every copy of one body file: kept per body's geometry (a
+ *  change of hat or cloak used to walk up to 60000 skinned vertices again on the main thread) */
+const PTS = new Map<string, Float32Array>();
 function bodyPoints(obj: THREE.Object3D, F: BodyFrame, k: number) {
+  const geos: string[] = [];
+  obj.traverse((o: any) => o.isSkinnedMesh && !o.userData.weapon && !o.userData.outfit && geos.push(o.geometry.uuid));
+  const key = geos.join(',') + '|' + k.toFixed(5);
+  const hit = PTS.get(key);
+  if (hit) return hit;
   const out: number[] = [];
   const v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(obj.matrixWorld).invert();
   obj.traverse((o: any) => {
     if (!o.isSkinnedMesh || o.userData.weapon || o.userData.outfit) return;
     const pos = o.geometry.getAttribute('position') as THREE.BufferAttribute;
     const step = Math.max(1, Math.floor(pos.count / 60000));
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
     for (let i = 0; i < pos.count; i += step) {
       v.fromBufferAttribute(pos, i);
       o.applyBoneTransform?.(i, v);
-      v.applyMatrix4(o.matrixWorld).applyMatrix4(inv);
-      const r = toFrame(F, v);
-      out.push(r.x / k, r.y / k, r.z / k);
+      v.applyMatrix4(m).sub(F.o).applyMatrix4(F.inv);
+      out.push(v.x / k, v.y / k, v.z / k);
     }
   });
-  return new Float32Array(out);
+  const P = new Float32Array(out);
+  PTS.set(key, P);
+  return P;
 }
 /** a quantile of what pick() gives for the points it doesn't skip (undefined), or dflt when none */
 function quant(P: Float32Array, pick: (x: number, y: number, z: number) => number | undefined, q: number, dflt: number) {

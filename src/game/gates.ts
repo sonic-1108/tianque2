@@ -152,6 +152,7 @@ export function travel(s: Sim, id: string): string | null {
   p.yaw = Math.atan2(-fx, -fz); // facing out of the ring toward the road
   s.camSnap = p.yaw;
   s.fadeT = 1.1;
+  (s as any).arrive = true; // render/boot.ts: held black until the place is loaded and built
   // companions who were following come along (a guest's are the host's: they stay)
   if (!guest)
   for (const f of s.fighters)

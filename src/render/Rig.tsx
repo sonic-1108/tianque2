@@ -11,6 +11,7 @@ import type { Fighter } from '../game/types';
 import { giantOf, giantOpen, giantPhase } from '../game/giants';
 import { giantPose, GIANT_CLIPS, GIANT_SOURCES } from './giantMotion';
 import { GARMENTS, outfitBody, shown, wornKey, type Slot } from '../game/wardrobe';
+import { prepare } from './boot';
 import { TQ_DYE } from './characterShading';
 import { dressBody, keepRest, stepOutfit } from './outfit';
 TQ_DYE.a.value = new THREE.Color('#ffffff');
@@ -411,7 +412,10 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
         const ck = `${file}|${gotNames.join(',')}|${humanGiant ? 'g' : ''}|${swimSrc ? 's' : ''}`;
         let clips = CLIPS.get(ck);
         if (!clips) CLIPS.set(ck, (clips = buildClips(raw, humanGiant ? { ...planOf(file), ...(GIANT_CLIPS as Record<string, Spec>) } : planOf(file))));
-        setModel({ obj, clips, scale: m.scale, floor: m.floor });
+        // (hitches) textures up and shaders built before it's shown: a new body (an outfit, a den waking) used to do
+        // both inside the frame that first drew it
+        const ready = { obj, clips: clips!, scale: m.scale, floor: m.floor };
+        prepare(obj).then(() => alive && setModel(ready));
       })
       .catch((e) => {
         console.warn('[tq2] model', file, e);
@@ -502,6 +506,16 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       if (o.userData.wornKey !== key) {
         o.userData.wornKey = key;
         dressBody(model.obj, f.id === sim.player.id ? shown(sim.progress) : otherWorn ?? {});
+        // the new pieces wait out of sight until their shaders are built (boot.ts prepare)
+        const fresh: THREE.Object3D[] = [];
+        model.obj.traverse((x) => x.userData.outfit && x.visible && fresh.push(x));
+        if (fresh.length) {
+          const built = Promise.all(fresh.map((x) => prepare(x))); // (compileAsync only takes what's visible as it's called)
+          for (const x of fresh) x.visible = false;
+          built.then(() => {
+            if (o.userData.wornKey === key) for (const x of fresh) x.visible = true;
+          });
+        }
       }
       stepOutfit(model.obj, dt, f.pos[1], performance.now() / 1000);
     }

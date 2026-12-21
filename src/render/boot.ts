@@ -87,3 +87,53 @@ export async function firstLight(gl: THREE.WebGLRenderer, scene: THREE.Scene, ca
     bootDone();
   }
 }
+
+// ---------------------------------------------------------------- arriving somewhere new, a new body or outfit
+// (owner: a 传送阵 and changing clothes both hitched.) Something new on screen used to build its shaders and upload its
+// textures inside the frame that first drew it, on the main thread. Now the new thing is made ready first: its
+// textures uploaded, its shaders built through compileAsync; a jump to a far place holds the screen black (the world
+// still) until what's around you has loaded and is built, a few seconds at most.
+export const HOLD = { on: false, t0: 0 };
+const TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap', 'specularMap'] as const;
+/** upload every texture under obj now (not inside the frame that first draws it) */
+export function upload(obj: THREE.Object3D) {
+  const gl = WARM.gl;
+  if (!gl) return;
+  const seen = new Set<THREE.Texture>();
+  obj.traverse((o: any) => {
+    const mats: any[] = !o.material ? [] : Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats)
+      for (const k of TEX_SLOTS) {
+        const t = m[k] as THREE.Texture | undefined;
+        if (!t || seen.has(t)) continue;
+        seen.add(t);
+        try {
+          gl.initTexture(t);
+        } catch {}
+      }
+  });
+}
+/** make obj ready to be drawn: textures up, shaders built (cap ms at most) */
+export async function prepare(obj: THREE.Object3D, cap = 4000) {
+  if (!BOOT.ready || !WARM.gl) return;
+  upload(obj);
+  await warm(obj, cap);
+}
+/** after a jump (a gate, a door): hold the world black until what's near has loaded and its shaders are built */
+export async function arrive() {
+  if (HOLD.on || !BOOT.ready || !WARM.scene || ((navigator as any).webdriver && !(globalThis as any).__T2_HOLDTEST)) return;
+  HOLD.on = true;
+  HOLD.t0 = performance.now();
+  try {
+    await sleep(300); // the camera moves there and the places near it start loading
+    const t0 = performance.now();
+    while (performance.now() - t0 < 4500) {
+      if (BOOT.total <= BOOT.loaded && performance.now() - BOOT.last > 300) break;
+      await sleep(100);
+    }
+    await warm(WARM.scene, 5000);
+  } finally {
+    HOLD.on = false;
+  }
+}
+(globalThis as any).__T2_HOLDST = HOLD;

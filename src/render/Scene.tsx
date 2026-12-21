@@ -4,7 +4,7 @@ import { coop, guestStep, hostAfterStep } from '../net/coop';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLREF, gfxFrame, useGfx } from './gfx';
-import { BOOT, firstLight, warm } from './boot';
+import { arrive, BOOT, firstLight, HOLD, warm } from './boot';
 import { compose, keepSnap, photo } from './photo';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
@@ -232,7 +232,13 @@ function Loop({ sim }: { sim: Sim }) {
     }
     const t0 = performance.now();
     // 拍照: alone, the world holds still for the picture; in a party it runs on (you stand still in it)
-    if ((photo.on && coop.role === 'off') || !BOOT.ready) {
+    // a jump to a far place (a gate, a door): the world holds still behind the black until it's ready (boot.ts arrive)
+    if ((sim as any).arrive) {
+      (sim as any).arrive = false;
+      arrive();
+    }
+    if (HOLD.on) sim.fadeT = Math.max(sim.fadeT, 0.45);
+    if ((photo.on && coop.role === 'off') || !BOOT.ready || (HOLD.on && coop.role === 'off')) {
       /* frozen */
     } else if (coop.role === 'guest' && sim.netGuest) guestStep(sim, sdt, readInput(cam.yaw));
     else {

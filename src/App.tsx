@@ -7,7 +7,7 @@ import { Perf } from './ui/Perf';
 import { PhotoMode } from './ui/PhotoMode';
 import { loadBrush } from './render/brush';
 import { onSecond } from './render/gfx';
-import { BOOT, bootHide } from './render/boot';
+import { BOOT, bootHide, HOLD } from './render/boot';
 import { watchDiag } from './net/diag';
 /** made once (a new object each render could make the canvas think its options changed) */
 const GL_OPTS = { antialias: true, powerPreference: 'high-performance' as const };
@@ -159,7 +159,7 @@ export function App() {
               // once, every shader was built inside the first frames on the main thread and the page hung, black
               const draw = gl.render.bind(gl);
               gl.render = ((s: THREE.Object3D, c: THREE.Camera) => {
-                if (!BOOT.ready && s === scene) return;
+                if ((!BOOT.ready || HOLD.on) && s === scene) return;
                 draw(s, c);
               }) as typeof gl.render;
               gl.toneMapping = THREE.NoToneMapping; // the post pass does ACES

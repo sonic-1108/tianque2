@@ -354,6 +354,7 @@ export class Sim {
     p.grounded = true;
     this.fadeT = 0.45;
     this.door = -1;
+    (this as any).arrive = true;
   }
   /** out of the room you're in, onto its doorstep facing away from the door */
   leaveRoom() {
@@ -370,6 +371,7 @@ export class Sim {
     p.grounded = true;
     this.fadeT = 0.45;
     this.door = -1;
+    (this as any).arrive = true;
   }
   dialog = -1;
   /** seconds since this talk began, and with whom (the talk scene: render/Scene camera, Rig bow, Hud bars) */

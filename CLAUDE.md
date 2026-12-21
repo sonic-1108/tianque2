@@ -759,3 +759,11 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
 - Bodies that never load (owner: everyone stayed a capsule on a slow line from China): `loadModel` retries a failed glb
   (2 / 5 / 10 / 20 s), a body whose borrowed clip files fail still shows with what it has, a failed body tries again
   every 30 s.
+- 换装和传送不卡 (owner 2026-12: changing clothes and 传送阵 hitched): `render/boot.ts` `prepare(obj)` uploads a thing's
+  textures (`gl.initTexture`) and builds its shaders (compileAsync) before it's shown: Rig does it for every new body
+  before `setModel`, and new outfit pieces stay hidden until theirs are built. `arrive()` after a jump (gates.ts travel
+  and sim's door in / out set `sim.arrive`): the screen stays black and the world still (alone; a party runs on), the
+  scene isn't drawn (App's gl.render wrap reads `HOLD.on`) until loads near you settle (4.5 s at most) and the scene is
+  warmed (5 s at most). Headless skips it unless `__T2_HOLDTEST`; `__T2_HOLDST` is the state. outfit.ts `bodyPoints` is
+  kept per body geometry (the 60000 vertex walk ran on every change of hat or cloak). Test: scratch /tmp-style hold.cjs
+  (player model, outfit swap and its pieces shown, a jump held and released).
