@@ -3,7 +3,7 @@
 // third cut of a combo, wpnKill, wpnDodge, wpnStep each frame. Data in mats.ts.
 import type { HitOpts, Sim } from './sim';
 import type { Fighter } from './types';
-import { AFFINITY, CRIT, EL, GRADE_NAME, GUARD, LEECH, MATS, QI, RESONANCE, SPEED, STAGES, fwId, fwName, matId, matName, parseFw, recipe, type El } from './mats';
+import { AFFINITY, CRIT, EL, ELS, GRADE_NAME, GUARD, LEECH, MATS, QI, RESONANCE, SPEED, STAGES, fwId, fwName, matId, matName, nextTier, parseFw, prevTier, recipe, type El } from './mats';
 import { save, type Progress } from './progress';
 import { heroOf } from './heroes';
 import { bag, done, purse } from './play';
@@ -48,13 +48,75 @@ export function ownedStage(P: Progress, el: El) {
   return best;
 }
 
+/** the id of the weapon of that element's line you own (as saved: an old 四阶 keeps its id) */
+function ownedId(P: Progress, el: El) {
+  let best: string | null = null, bn = 0;
+  for (const id of P.gear ?? []) {
+    const w = parseFw(id);
+    if (w && w.el === el && w.n > bn) (bn = w.n), (best = id);
+  }
+  return best;
+}
+
+/** (owner 2026-12: every house has its own weapon) an old 四阶 is saved as 黄金; anyone with no weapon of their own kind
+ *  gets a 自制 one of their house's element (the 散人: 金) in hand */
+export function settleWeapons(P: Progress) {
+  const G = (P.gear ??= []), E = (P.equip ??= {});
+  for (let i = 0; i < G.length; i++) if (/^fw:\w+:4$/.test(G[i])) G[i] = G[i].replace(/4$/, '5');
+  if (E.weapon && /^fw:\w+:4$/.test(E.weapon)) E.weapon = E.weapon.replace(/4$/, '5');
+  if (G.some((id) => parseFw(id))) return;
+  const el = AFFINITY[houseOf(P) ?? ''] ?? 'metal', id = fwId(el, 1);
+  G.push(id);
+  if (!E.weapon) E.weapon = id;
+}
+
+// ================================================================ 拾荒 (owner 2026-12: weapons also turn up as you go)
+/** odds of each tier by how good the find is: 0 a jar or crate, 1 a chest, 2 a far or hidden chest, 3 a dungeon's haul */
+const FIND: [number, number][][] = [
+  [[1, 0.85], [2, 0.15]],
+  [[1, 0.4], [2, 0.45], [3, 0.15]],
+  [[2, 0.45], [3, 0.4], [5, 0.15]],
+  [[3, 0.6], [5, 0.4]],
+];
+/** a weapon found: of a random element, its tier by the find (a 散人 finds 白银 at most). Better than what you own of
+ *  that line: it takes its place (and the hand, if that one was in it); not better: it's broken down for its stuff */
+export function scavWeapon(s: Sim, q: 0 | 1 | 2 | 3) {
+  const P = s.progress;
+  let r = Math.random(), n = 1;
+  for (const [t, k] of FIND[q]) if ((r -= k) <= 0) {
+    n = t;
+    break;
+  }
+  if (n === 5 && !P.hero) n = 3;
+  const el = ELS[Math.floor(Math.random() * ELS.length)];
+  const cur = ownedStage(P, el), name = fwName(el, n, houseOf(P));
+  if (cur >= n) {
+    giveMats(s, [[matId(el, n >= 3 ? 1 : 0), 1 + n]]);
+    s.toast(`捡到一柄${name}，不如手里同系的，拆成了材料`);
+    return;
+  }
+  const G = (P.gear ??= []), E = (P.equip ??= {});
+  const old = ownedId(P, el), wasOn = !!old && E.weapon === old;
+  if (old) G.splice(G.indexOf(old), 1);
+  const id = fwId(el, n);
+  G.push(id);
+  const cur2 = E.weapon ? gearDmg(E.weapon) : -1;
+  if (wasOn || cur2 < STAGES[n - 1].dmg) E.weapon = id;
+  s.toast(`拾到兵器：${name}${E.weapon === id ? '（已拿在手里）' : '（B 包袱或 G 图谱里换上）'}`);
+  s.chron(`你在路上捡到了一柄${name}。`);
+  const p = s.player;
+  s.vfx('sparkBurst', [p.pos[0], p.pos[1] + 1.2, p.pos[2]], 24, EL[el].color, 5, 0.08, 'up', 1);
+  save(P);
+}
+
 // ================================================================ forging
 /** why 张大锤 won't make this stage now (null: he will). `atSmith` false: only the forge itself is missing */
 export function fwBlock(s: Sim, el: El, n: number, atSmith: boolean): string | null {
   const P = s.progress, st = STAGES[n - 1], B = bag(P), cur = ownedStage(P, el);
   if (cur >= n) return '已经有了';
-  if (n > 1 && cur !== n - 1) return `先铸出${STAGES[n - 2].name}`;
-  if (st.pro && !P.hero) return '转职之后才能铸';
+  if (n === 4) return '没有这一档';
+  if (n > 1 && cur !== prevTier(n)) return `先有${STAGES[prevTier(n) - 1].name}的才能升`;
+  if (st.pro && !P.hero) return '散人最多用到白银，转职之后才能用黄金';
   if (P.level < st.lvl) return `${st.lvl} 级才压得住`;
   if (purse(P) < st.coins) return '铜钱不够';
   for (const [m, k] of Object.entries(recipe(el, n))) if ((B[m] ?? 0) < k) return `${matName(m)}不够`;
@@ -68,7 +130,7 @@ export function fwForge(s: Sim, el: El, n: number): boolean {
   P.coins = purse(P) - st.coins;
   for (const [m, k] of Object.entries(recipe(el, n))) B[m] -= k;
   const G = (P.gear ??= []), E = (P.equip ??= {});
-  const old = n > 1 ? fwId(el, n - 1) : null, id = fwId(el, n);
+  const old = n > 1 ? ownedId(P, el) : null, id = fwId(el, n);
   const wasOn = !!old && E.weapon === old;
   if (old) {
     const i = G.indexOf(old);
@@ -79,14 +141,14 @@ export function fwForge(s: Sim, el: El, n: number): boolean {
   const cur = E.weapon ? gearDmg(E.weapon) : -1;
   if (wasOn || cur < st.dmg) E.weapon = id;
   const name = fwName(el, n, houseOf(P));
-  s.toast(n === 1 ? `张大锤：“${name}，成了！”` : `张大锤：“回炉重铸，${name}出炉！”（${st.name}）`);
-  s.chron(`张大锤为你${n === 1 ? '铸了一柄' : '把兵器重铸成了'}${name}（${EL[el].name} · ${st.name}）。`);
+  s.toast(n === 1 ? `张大锤：“${name}，成了！”` : `张大锤：“回炉升级，${name}出炉！”`);
+  s.chron(`张大锤为你${n === 1 ? '打了一柄' : '把兵器升成了'}${name}（${EL[el].name}系）。`);
   s.vfx('sound', 'gong');
   const p = s.player;
   s.vfx('sparkBurst', [p.pos[0], p.pos[1] + 1.2, p.pos[2]], 40, EL[el].color, 7, 0.1, 'up', 1.2);
   s.vfx('ring', [p.pos[0], p.pos[1] + 0.06, p.pos[2]], 2.2, EL[el].color, 0.7, 0.18, 0.4);
-  if (n === 3 && !P.hero) s.pushNote({ title: '三阶已是散人的极限', text: `${name}已经铸到了三阶。\n\n散人百家都学，却不精一家，兵器也只压得住三阶。转职之后，这柄兵器还能重铸到四阶、五阶，一阶比一阶凶。` });
-  if (n === 5) s.pushNote({ title: `${name} · 五阶`, text: `炉火烧了三天三夜。张大锤把锤子一扔，坐在地上半天没说话。\n\n“这辈子打的最后一件好东西。”他说。\n\n五阶异象「${EL[el].ult[0]}」：${EL[el].ult[1]}。` });
+  if (n === 3 && !P.hero) s.pushNote({ title: '白银已是散人的极限', text: `${name}已经升到了白银。\n\n散人百家都学，却不精一家，兵器也只压得住白银。转职之后，这柄兵器还能升成黄金。` });
+  if (n === 5) s.pushNote({ title: `${name}`, text: `炉火烧了三天三夜。张大锤把锤子一扔，坐在地上半天没说话。\n\n“这辈子打的最后一件好东西。”他说。\n\n黄金异象「${EL[el].ult[0]}」：${EL[el].ult[1]}。` });
   save(P);
   return true;
 }

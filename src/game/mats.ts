@@ -160,14 +160,29 @@ export interface StageDef {
   k: number;
   /** only for a house (a hero, or a 散人 after 转职) */
   pro: boolean;
+  hide?: boolean;
 }
+/** 品级 (owner 2026-12): 自制 → 青铜 → 白银 → 黄金. Kept as stages 1, 2, 3 and 5 (old saves' 四阶 counts as 黄金; the 4th
+ *  slot is hidden), so the element's effects keyed on the stage stay as they were: 白银 brings the element's 三阶 effect,
+ *  黄金 its 异象. A 散人 stops at 白银; 黄金 only in a house's hands (a hero, or a 散人 after 转职) */
 export const STAGES: StageDef[] = [
-  { n: 1, name: '一阶', lvl: 3, coins: 40, dmg: 0.1, k: 0.6, pro: false },
-  { n: 2, name: '二阶', lvl: 10, coins: 120, dmg: 0.18, k: 0.8, pro: false },
-  { n: 3, name: '三阶', lvl: 18, coins: 300, dmg: 0.27, k: 1, pro: false },
-  { n: 4, name: '四阶', lvl: 24, coins: 700, dmg: 0.38, k: 1.25, pro: true },
-  { n: 5, name: '五阶', lvl: 30, coins: 1500, dmg: 0.5, k: 1.5, pro: true },
+  { n: 1, name: '自制', lvl: 3, coins: 40, dmg: 0.1, k: 0.6, pro: false },
+  { n: 2, name: '青铜', lvl: 10, coins: 160, dmg: 0.2, k: 0.85, pro: false },
+  { n: 3, name: '白银', lvl: 18, coins: 450, dmg: 0.32, k: 1.1, pro: false },
+  { n: 4, name: '黄金', lvl: 30, coins: 1500, dmg: 0.5, k: 1.5, pro: true, hide: true },
+  { n: 5, name: '黄金', lvl: 28, coins: 1500, dmg: 0.5, k: 1.5, pro: true },
 ];
+/** the tiers shown and forged, in order */
+export const TIERS = STAGES.filter((s) => !s.hide);
+export const nextTier = (n: number) => (n <= 0 ? 1 : n >= 3 ? 5 : n + 1);
+export const prevTier = (n: number) => (n >= 5 ? 3 : n - 1);
+/** each tier's metal: what its steel looks like in the hand */
+export const TIER_METAL: Record<number, { color: string; metal: number; rough: number }> = {
+  1: { color: '#6e655a', metal: 0.35, rough: 0.8 },
+  2: { color: '#b0793c', metal: 0.75, rough: 0.45 },
+  3: { color: '#dde3ea', metal: 0.95, rough: 0.22 },
+  5: { color: '#f2c24e', metal: 1, rough: 0.18 },
+};
 /** what each stage takes: its own element's stuff, its partner's, and the body (iron, then 玄铁); a stage above the first
  * also takes the stage below (it is that weapon, reforged) */
 export function recipe(el: El, n: number): Record<string, number> {
@@ -196,7 +211,7 @@ export const fwId = (el: El, n: number) => `fw:${el}:${n}`;
 export function parseFw(id: string | undefined | null): { el: El; n: number } | null {
   if (!id || !id.startsWith('fw:')) return null;
   const [, el, n] = id.split(':');
-  return EL[el as El] && +n >= 1 && +n <= 5 ? { el: el as El, n: +n } : null;
+  return EL[el as El] && +n >= 1 && +n <= 5 ? { el: el as El, n: +n === 4 ? 5 : +n } : null; // an old 四阶 is 黄金
 }
 
 // ---------------------------------------------------------------- the houses: their element, their weapon's shape
@@ -235,8 +250,10 @@ export function holdsLine(house: string | null | undefined, el: El) {
 }
 /** a forged weapon's name: 断金刀, 焚天枪 (a pair for the houses that hold one in each hand: 断金双刀) */
 export function fwName(el: El, n: number, house: string | null | undefined) {
-  const f = LINE_FORM[el];
-  return EL[el].names[n - 1] + (house && PAIRED.has(house) && FORM_OF[house] === f ? '双' : '') + FORM_NAME[f];
+  // every house has its one kind of weapon (owner 2026-12): the name is the tier, the element's word and the house's kind
+  const f = formOf(house);
+  const k = n === 4 ? 5 : n;
+  return STAGES[k - 1].name + '·' + EL[el].names[k - 1] + (house && PAIRED.has(house) ? '双' : '') + FORM_NAME[f];
 }
 
 /** the forged weapons that have their Tripo model (public/models/fw-<el>-<n>.glb, a picture portraits/fw-<el>-<n>.png):

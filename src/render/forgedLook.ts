@@ -7,7 +7,8 @@ import type { Sim } from '../game/sim';
 import { houseOf, wielded } from '../game/forge';
 import { fwArt, holdsLine } from '../game/mats';
 import { propFrom } from './weapons';
-import { EL, type El } from '../game/mats';
+import { EL, TIER_METAL, type El } from '../game/mats';
+const TM = new THREE.Color();
 import type { VFXSystem } from './vfx/VFXSystem';
 
 const GLOW = [0.22, 0.4, 0.65, 0.95, 1.35];
@@ -87,7 +88,7 @@ export function dressWeapon(sim: Sim, held: THREE.Object3D[] | undefined, base: 
   swapModel(sim, held, base, tip);
   const w = wielded(sim.progress);
   const col = w ? new THREE.Color(EL[w.el].color) : null;
-  const pulse = w && w.n >= 4 ? 0.75 + 0.25 * Math.sin(t * (w.n >= 5 ? 5 : 3)) : 1;
+  const pulse = w && w.n >= 3 ? 0.75 + 0.25 * Math.sin(t * (w.n >= 5 ? 5 : 3)) : 1;
   for (const h of held)
     h.traverse((o: any) => {
       if (!o.isMesh || o.userData.halo) return;
@@ -122,13 +123,18 @@ export function dressWeapon(sim: Sim, held: THREE.Object3D[] | undefined, base: 
         m.emissive.copy(col!);
         m.emissiveIntensity = GLOW[w.n - 1] * pulse;
       }
-      // the steel itself leans toward the element as the stages climb
-      if (m.color && ud.base) m.color.copy(ud.base).lerp(col!, 0.12 + 0.07 * w.n);
+      // 品级: the steel is its tier's metal (rough iron, bronze, bright silver, gold), touched by the element
+      const T = TIER_METAL[w.n] ?? TIER_METAL[1];
+      if (m.color && ud.base) m.color.copy(ud.base).lerp(TM.set(T.color), 0.55).lerp(col!, 0.1);
+      if ('metalness' in m) {
+        m.metalness = T.metal;
+        m.roughness = T.rough;
+      }
     });
-  // the halo along the blade (四阶 up)
+  // the halo along the blade (白银 up)
   const host = held[0];
   let halo = host.getObjectByName('fw-halo') as THREE.Sprite | undefined;
-  if (w && w.n >= 4) {
+  if (w && w.n >= 3) {
     if (!halo) {
       halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
       halo.name = 'fw-halo';
@@ -151,14 +157,14 @@ let acc = 0, arcT = 0;
  * `b` the blade's base and tip in the world (null: no blade, the motes come off the hands) */
 export function weaponMotes(vfx: VFXSystem, sim: Sim, a: THREE.Vector3 | null, b: THREE.Vector3 | null, dt: number) {
   const w = wielded(sim.progress);
-  if (!w || w.n < 3 || sim.player.hp <= 0) return;
+  if (!w || w.n < 2 || sim.player.hp <= 0) return;
   const p = sim.player;
   if (!a || !b) {
     a = va.set(p.pos[0], p.pos[1] + 1.0, p.pos[2]);
     b = vb.set(p.pos[0] - Math.sin(p.yaw) * 0.4, p.pos[1] + 1.2, p.pos[2] - Math.cos(p.yaw) * 0.4);
   }
   const col = EL[w.el].color;
-  acc += dt * (w.n >= 5 ? 26 : w.n >= 4 ? 14 : 7);
+  acc += dt * (w.n >= 5 ? 26 : w.n >= 3 ? 12 : 4);
   while (acc >= 1) {
     acc -= 1;
     const at = vc.copy(a).lerp(b, 0.25 + Math.random() * 0.75);

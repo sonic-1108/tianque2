@@ -11,7 +11,7 @@ import { ROOMS, type Room } from './interiors';
 import { FOE_KINDS } from './foes';
 import { addTitle, done, earn, giveXp } from './play';
 import { addRep } from './rep';
-import { giveMats } from './forge';
+import { giveMats, scavWeapon } from './forge';
 import { save } from './progress';
 
 export interface DgRun {
@@ -348,6 +348,7 @@ function openDgChest(s: Sim, D: DgSpec) {
     earn(s, 300 + P.level * 15, `${D.name}的宝箱`);
     (s as any).payGuests?.(400 + P.level * 20, 200 + P.level * 10, D.name); // 联机: the party's share
     giveMats(s, [[`${D.el}_r`, 3], [`${D.el}_x`, first ? 2 : 1]]);
+    scavWeapon(s, 3); // the day's haul has a good weapon in it (白银 or 黄金)
     addRep(s, D.land, first ? 30 : 10, D.name);
   } else {
     earn(s, 60, '宝箱里只剩些零碎（今天已经打开过了）');

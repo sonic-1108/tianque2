@@ -3,7 +3,7 @@
 // prizes. Forging and reforging only at the smithy (`make`); wearing anywhere. Logic in game/forge.ts, data in mats.ts.
 import { useId, useState } from 'react';
 import type { Sim } from '../game/sim';
-import { AFFINITY, EL, ELS, FORM_NAME, FORM_OF, GRADE_NAME, LINE_FORM, MATS, PAIRED, RESONANCE, STAGES, fwArt, fwId, fwName, holdsLine, matId, matName, recipe, BASE_MATS, type El, type Form } from '../game/mats';
+import { AFFINITY, EL, ELS, FORM_NAME, FORM_OF, GRADE_NAME, LINE_FORM, MATS, PAIRED, RESONANCE, STAGES, TIERS, nextTier, prevTier, fwArt, fwId, fwName, holdsLine, matId, matName, recipe, BASE_MATS, type El, type Form } from '../game/mats';
 import { fwBlock, fwForge, houseOf, ownedStage, wielded } from '../game/forge';
 import { GEAR, SLOT_NAME, equipped, forge, forgeBlock, gearName, owned, wear, type Slot } from '../game/jianghu';
 import { bag, purse } from '../game/play';
@@ -130,10 +130,12 @@ export function WeaponGlyph({ form, el, n, size = 56 }: { form: Form; el: El; n:
 }
 
 /** a forged weapon's picture: rendered from its Tripo model when there is one, else drawn */
+/** whose weapons the pictures show (every house its one kind: set by the atlas as it draws) */
+let picHouse: string | null = null;
 export function WeaponPic({ el, n, size = 56 }: { el: El; n: number; size?: number }) {
-  if (fwArt(el, n))
+  if (fwArt(el, n) && holdsLine(picHouse, el))
     return <img className={'wpic' + (n >= 4 ? ' pulse' : '')} src={`${import.meta.env.BASE_URL}portraits/fw-${el}-${n}.png`} width={size} height={size} alt="" style={{ filter: `drop-shadow(0 0 ${[2, 3, 5, 8, 12][n - 1]}px ${EL[el].color})` }} />;
-  return <WeaponGlyph form={LINE_FORM[el]} el={el} n={n} size={size} />;
+  return <WeaponGlyph form={picHouse ? FORM_OF[picHouse] ?? 'jian' : 'jian'} el={el} n={n} size={size} />;
 }
 
 /** a material's seal: its element's character, its grade in the border */
@@ -166,16 +168,17 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
   const materialIds = [...ELS.flatMap((el) => ([0, 1, 2] as const).map((g) => matId(el, g))), ...Object.keys(BASE_MATS)]
     .filter((id) => (!onlyOwned || (B[id] ?? 0) > 0) && (!query || `${matName(id)} ${MATS[id]?.from ?? BASE_MATS[id]?.from ?? ''}`.toLowerCase().includes(query)));
   const element = EL[sel.el];
+  picHouse = houseOf(P);
   const have = ownedStage(P, sel.el);
   const ready = ELS.filter((el) => {
-    const next = ownedStage(P, el) + 1;
-    return next <= STAGES.length && !fwBlock(sim, el, next, true);
+    const next = nextTier(ownedStage(P, el));
+    return next <= 5 && !fwBlock(sim, el, next, true);
   });
   const inspect = (el: El, n: number) => {
     setSel({ el, n });
     setNotice('');
   };
-  const selectElement = (el: El) => inspect(el, Math.min(STAGES.length, ownedStage(P, el) + 1));
+  const selectElement = (el: El) => inspect(el, Math.min(5, nextTier(ownedStage(P, el))));
   const confirm = (message: string) => {
     setNotice(message);
     bump();
@@ -197,7 +200,7 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
         </header>
         <nav className="atlas-tabs" aria-label="铁铺分类">
           {([
-            ['atlas', '兵器 · 重铸'], ['mats', '材料与来源'], ['armor', '护甲 · 佩饰 · 鞋履'], ['old', '旧兵与奖赏'],
+            ['atlas', '兵器 · 品级'], ['mats', '材料与来源'], ['armor', '护甲 · 佩饰 · 鞋履'], ['old', '旧兵与奖赏'],
           ] as [Tab, string][]).map(([key, name]) => (
             <button type="button" key={key} aria-pressed={tab === key} onClick={() => { setTab(key); setNotice(''); }}>{name}</button>
           ))}
@@ -221,16 +224,16 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
                   {ELS.filter((el) => !readyElements || ready.includes(el) || el === sel.el).map((el) => (
                     <button type="button" className="atlas-element" key={el} aria-pressed={sel.el === el} onClick={() => selectElement(el)}>
                       <span className="ag-el" style={{ background: EL[el].deep, borderColor: EL[el].color, color: EL[el].color }}>{EL[el].name}</span>
-                      <span><strong>{EL[el].effect}</strong><small>{aff === el ? '本命共鸣' : make && ready.includes(el) ? '可锻造' : ownedStage(P, el) ? `已铸到 ${ownedStage(P, el)} 阶` : '未铸造'}</small></span>
+                      <span><strong>{EL[el].effect}</strong><small>{aff === el ? '本命共鸣' : make && ready.includes(el) ? '可锻造' : ownedStage(P, el) ? `已有${STAGES[ownedStage(P, el) - 1].name}` : '未铸造'}</small></span>
                     </button>
                   ))}
                 </div>
-                <div className="atlas-section-head"><h3>{element.name}系进阶</h3></div>
-                <div className="atlas-stages" aria-label="兵器进阶">
-                  {STAGES.map((stage) => {
+                <div className="atlas-section-head"><h3>{element.name}系 · 品级</h3></div>
+                <div className="atlas-stages" aria-label="兵器品级">
+                  {TIERS.map((stage) => {
                     const n = stage.n;
-                    const status = w?.el === sel.el && w.n === n ? '已装备' : have === n ? '已拥有' : have > n ? '已重铸'
-                      : stage.pro && !P.hero ? '转职后解锁' : n === have + 1 && ready.includes(sel.el) && make ? '可锻造' : `需 ${stage.lvl} 级`;
+                    const status = w?.el === sel.el && w.n === n ? '已装备' : have === n ? '已拥有' : have > n ? '已升级'
+                      : stage.pro && !P.hero ? '散人不能用' : n === have + 1 && ready.includes(sel.el) && make ? '可锻造' : `需 ${stage.lvl} 级`;
                     return (
                       <button type="button" className="atlas-stage" key={n} aria-pressed={sel.n === n} onClick={() => inspect(sel.el, n)}>
                         <WeaponPic el={sel.el} n={n} size={54} />
@@ -242,7 +245,7 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
                 <button type="button" className="atlas-jump atlas-plain" onClick={() => document.getElementById(detailId)?.scrollIntoView({ block: 'start' })}>
                   查看所选兵器 ↓
                 </button>
-                <p className="atlas-tip">{make ? '重铸会消耗上一阶兵器。已装备的同系兵器会随之升级。' : '可查看配方或切换已拥有的装备。打造和重铸需找张大锤。'}</p>
+                <p className="atlas-tip">{make ? '升级会把上一档兵器回炉。已装备的同系兵器会随之升级。散人最高白银，黄金要转职。' : '可查看配方或切换已拥有的兵器。打造和升级找张大锤；宝箱、秘洞、副本和打碎的罐子里也能捡到。'}</p>
               </div>
               <Detail sectionId={detailId} sim={sim} make={make} el={sel.el} n={sel.n} onForge={confirm} onWear={bump} />
             </div>
@@ -273,7 +276,7 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
           )}
         </div>
         <footer className="atlas-footer">
-          <span role="status">{notice || (make ? '张大锤在此打造、重铸与换装' : '图谱查阅 · 已拥有武器可随时换装')}</span>
+          <span role="status">{notice || (make ? '张大锤在此打造、升级与换兵器' : '图谱查阅 · 已拥有武器可随时换装')}</span>
           <button type="button" className="atlas-plain" onClick={onClose}>离开 · Esc</button>
         </footer>
       </div>
@@ -326,10 +329,10 @@ function Detail({ sectionId, sim, make, el, n, onForge, onWear }: { sectionId: s
           <h3 className="atlas-recipe-title">锻造配方</h3>
           <div className="ad-recipe">
             {n > 1 && (
-              <div className={'ar-line' + (have >= n - 1 ? '' : ' short')}>
-                <WeaponPic el={el} n={n - 1} size={26} />
-                <span>{fwName(el, n - 1, house)}（回炉重铸）</span>
-                <span className="ar-n">{have >= n - 1 ? '有' : '没有'}</span>
+              <div className={'ar-line' + (have >= prevTier(n) ? '' : ' short')}>
+                <WeaponPic el={el} n={prevTier(n)} size={26} />
+                <span>{fwName(el, prevTier(n), house)}（回炉升级）</span>
+                <span className="ar-n">{have >= prevTier(n) ? '有' : '没有'}</span>
               </div>
             )}
             {Object.entries(R).map(([m, k]) => {
@@ -358,19 +361,19 @@ function Detail({ sectionId, sim, make, el, n, onForge, onWear }: { sectionId: s
             className="ad-forge"
             disabled={!!why}
             onClick={() => {
-              if (fwForge(sim, el, n)) onForge(`${fwName(el, n, house)} · ${n === 1 ? '打造完成' : '重铸完成'}`);
+              if (fwForge(sim, el, n)) onForge(`${fwName(el, n, house)} · ${n === 1 ? '打造完成' : '升级完成'}`);
             }}
           >
-            {n === 1 ? '打造兵器' : `重铸至${st.name}`}
+            {n === 1 ? '打造兵器' : `升级为${st.name}`}
           </button>
           {why && <p className="atlas-block">{why}</p>}
         </>
       )}
       <details className="ad-more">
-        <summary>三阶与五阶特效</summary>
+        <summary>白银与黄金特效</summary>
         <ul className="ad-fx">
-          <li className={n >= 3 ? '' : 'off'}><b style={{ color: E.color }}>三阶 · {E.sub[0]}</b>　{E.sub[1]}</li>
-          <li className={n >= 5 ? '' : 'off'}><b style={{ color: E.color }}>五阶异象 · {E.ult[0]}</b>　{E.ult[1]}</li>
+          <li className={n >= 3 ? '' : 'off'}><b style={{ color: E.color }}>白银 · {E.sub[0]}</b>　{E.sub[1]}</li>
+          <li className={n >= 5 ? '' : 'off'}><b style={{ color: E.color }}>黄金异象 · {E.ult[0]}</b>　{E.ult[1]}</li>
         </ul>
       </details>
     </section>

@@ -30,7 +30,7 @@ import type { Folk } from './places';
 import type { Fighter, Fx, InputState, Projectile, SectId, Status, Team, Zone } from './types';
 import { DENS, DEN_R, FOE_KINDS, TQ_DEN, bossNameOf, menNameOf } from './foes';
 import { ICE, MAX_SLOPE, VILLAGE_R, VILLAGE_SPAWN, WATER_Y, buildingFloor, clampWorld, groundHeight, pushOutOfBuildings, pushOutOfTrees } from './world';
-import { wpnDodge, wpnHit, wpnKill, wpnPre, wpnStep, wpnSwing, wpnSwingK } from './forge';
+import { settleWeapons, wpnDodge, wpnHit, wpnKill, wpnPre, wpnStep, wpnSwing, wpnSwingK } from './forge';
 import { JH_TOUCH, giveGear, allyDown, allyPower, compPerk, wear, startEscort, endEscort, allyThink, allyUp, doJhTouch, dropFrom, fullHp, gearOf, jhTouch, levelFor, makeArenaPool, makeJianghu, newJH, rivalBeaten, stepArena, stepRivals, stepSeasons, warm, addVillagePts, type JH } from './jianghu';
 
 /** what a body stands on: the ground, or the lake's surface (wading / swimming) */
@@ -411,6 +411,7 @@ export class Sim {
       }
     } catch {}
     this.clock = clockOf(this.worldT);
+    settleWeapons(this.progress); // forge.ts: tiers, and a weapon of your own kind for everyone
     if (this.progress.storyV === -2 || this.progress.storyV === -3 || this.progress.storyV === -4) {
       // an older story's save: the same quests with new ones slotted in between
       const from = -this.progress.storyV as 2 | 3 | 4;

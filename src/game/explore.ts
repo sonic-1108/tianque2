@@ -20,7 +20,7 @@ import { FISH, ITEMS } from './economy';
 import { DUNGEONS } from './dungeonLayout';
 import { addRep } from './rep';
 import { addTitle, earn, giveXp } from './play';
-import { giveMats } from './forge';
+import { giveMats, scavWeapon } from './forge';
 import type { El } from './mats';
 import type { ClockInfo, Weather } from './clock';
 import { weatherMix } from './clock';
@@ -548,6 +548,8 @@ export function openChest(s: Sim, c: Chest) {
   const el = els[Math.floor(Math.random() * els.length)];
   giveMats(s, [[`${el}_c`, deep ? 3 : 2], ...(deep || lv > 1 ? [[`${el}_r`, 1] as [string, number]] : [])]);
   note(s, 't', c.curio, true);
+  // 拾荒: a weapon in it now and then (forge.ts), better in the far lands and the hidden caves
+  if (Math.random() < (deep ? 0.7 : 0.45)) scavWeapon(s, deep || lv > 1 ? 2 : 1);
   if (c.zone !== 'mid') addRep(s, c.zone, deep ? 10 : 5);
   s.toast(`打开了箱子：得到宝物「${curioName(c.curio)}」（N 图鉴）`);
   s.chron(`你在${ZONE_NAME[c.zone]}${deep ? '的秘洞里' : '的荒野里'}找到了${curioName(c.curio)}。`);

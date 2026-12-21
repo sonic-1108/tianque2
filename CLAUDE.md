@@ -788,3 +788,11 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   bodies), a breathing halo along the player's blade that flares on a cut (`sigHalo`, `sigFlare`), motes drifting off it
   and the house's flourish on every new cut (`sigMotes`, `sigSwing` from Juice; mote / flourish borrowed from
   forgedLook). A forged weapon outshines it. Not yet looked at on a real GPU: the grip and blade direction of each.
+- 品级 (owner 2026-12: every house its one kind of weapon; tiers 自制 / 青铜 / 白银 / 黄金; from foes' elements at the
+  forge, or found; a 散人 at most 白银): the 铸兵 stages are now tiers kept as n = 1, 2, 3, 5 (mats.ts `STAGES` names, the
+  4th hidden, `TIERS`, `nextTier` / `prevTier`; an old 四阶 parses as 黄金 and `settleWeapons` rewrites its id). Names are
+  tier · element word · the house's kind (`fwName` uses `formOf(house)`: one kind per house, 散人 剑). Upgrade = reforge the
+  one below; swap among owned in the atlas / bag. Everyone without a forged weapon gets a 自制 of their house's element at
+  load. 拾荒 `scavWeapon(s, q)` (forge.ts): jars / crates / barrels 2.5% (q 0), chests 45% / caves 70% (q 1 / 2), the
+  dungeon's daily haul (q 3); a find no better than the line you own is broken down for its stuff. Look: `TIER_METAL`
+  (rough iron, bronze, bright silver, gold) in forgedLook, halo and pulse from 白银, 异象 at 黄金. Test: /tmp-style tier.mts.

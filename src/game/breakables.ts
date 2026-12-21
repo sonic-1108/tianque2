@@ -3,6 +3,7 @@
 // fire, a body thrown into them) breaks them: they fly apart (render/Breakables.tsx, render/env), some spill coins, a
 // 血参, iron. They're back a few minutes later once you're away. Unbroken, they stand in your way like anything solid.
 // Placed by a seeded hand so every player's world (and a 联机 guest's) has them in the same places.
+import { scavWeapon } from './forge';
 import type { Sim } from './sim';
 import type { Impact } from './impacts';
 import { DENS, DEN_R } from './foes';
@@ -206,6 +207,8 @@ function breakIt(s: Sim, b: Breakable, im: Impact) {
     else if (b.kind === 'crate' && r < 0.22 * good) loot = 'iron';
     else if (b.kind === 'barrel' && r < 0.25 * good) loot = 'coins';
     else if (b.kind === 'basket' && r < 0.14 * good) loot = 'herb';
+    // 拾荒: once in a while a weapon in the straw (forge.ts)
+    if (b.kind !== 'basket' && Math.random() < 0.025 * good) scavWeapon(s, 0);
     if (loot === 'coins') {
       const n = Math.round((3 + Math.random() * 9) * (b.den ? 1.6 : 1));
       earn(s, n);
