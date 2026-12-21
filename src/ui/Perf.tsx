@@ -1,10 +1,14 @@
 // F9: 性能 (render/gfx.ts). What the browser draws with, how fast, how much; 画质 自动 / 高 / 中 / 低. A browser drawing on
 // the CPU (hardware acceleration off, often in a browser managed by an organisation) says so in red, with what to do.
+import { useState } from 'react';
 import { GFX, gfxLevel, setGfx, toggleGfxPanel, usePerfPanel, type GfxPick } from '../render/gfx';
+import { diag, sendDiag } from '../net/diag';
 
 const NAME: Record<string, string> = { auto: '自动', high: '高', mid: '中', low: '低' };
-export function Perf() {
+export function Perf({ sim }: { sim: any }) {
   usePerfPanel();
+  const [, setT] = useState(0);
+  const usePerfTick = () => setT((n) => n + 1);
   if (!GFX.show) return null;
   const lv = gfxLevel();
   const fpsCol = GFX.fps >= 50 ? '#86efac' : GFX.fps >= 30 ? '#fde68a' : '#fca5a5';
@@ -48,6 +52,14 @@ export function Perf() {
         ))}
       </div>
       <p className="perf-note">现在：{NAME[lv]}{GFX.pick === 'auto' ? '（自动调）' : ''}</p>
+      <div className="perf-q">
+        <button onClick={() => void sendDiag(sim, 'button').then(() => usePerfTick())} disabled={diag.sending}>
+          {diag.sending ? '发送中……' : '发送诊断'}
+        </button>
+        {diag.code && <b className="perf-code">诊断码 {diag.code}</b>}
+        {diag.err && <span className="perf-tip bad">{diag.err}</span>}
+      </div>
+      <p className="perf-note">诊断只含显卡型号、帧率、卡顿、绘制量和浏览器版本这些数字，发到游戏服务器，开发者在后台看。很卡的时候也会自动发一份。</p>
     </div>
   );
 }

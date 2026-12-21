@@ -13,6 +13,7 @@ import { LAND_SHOE } from './shoes';
 import { ashore, makeMounts, mountWades, rideMul, sailBlocked, sailFloor, sailing, stepMounts } from './mounts';
 import { makeSnow, snowSpeed, stepSnow, type SnowState } from './snow';
 import { makeHanzhong } from './hanzhong';
+import { makeSagas, stepSagas } from './sagas';
 import { gateAt, stepGates } from './gates';
 import { ROAD_N, roadPoint } from './layout';
 import { makeAnimals, stepAnimals, type Animal } from './animals';
@@ -34,6 +35,7 @@ import { JH_TOUCH, giveGear, allyDown, allyPower, compPerk, wear, startEscort, e
 
 /** what a body stands on: the ground, or the lake's surface (wading / swimming) */
 /** what a body stands on: the ground (or the river's bed), or, given its feet's height, a roof, a terrace or a step it's on */
+const NO_CELL: number[] = [];
 const floorAt = (x: number, z: number, y?: number) => {
   const room = roomAt(x, z);
   if (room) {
@@ -42,7 +44,7 @@ const floorAt = (x: number, z: number, y?: number) => {
     if (room.theme === 'twin') return Math.max(twinFloor(room, x, z), y === undefined ? -Infinity : buildingFloor(x, z, y)); // 天工阙: its pit and chasm drop away
     return Math.max(ROOM_Y, y === undefined ? -Infinity : buildingFloor(x, z, y)); // in a room: its floor, or the bench you're on
   }
-  return Math.max(groundHeight(x, z), ICE.on && freezes(x, z) ? WATER_Y : WATER_Y - 1.1, y === undefined ? -Infinity : buildingFloor(x, z, y));
+  return Math.max(groundHeight(x, z), ICE.on && freezes(x, z) ? WATER_Y : WATER_Y - 1.1, y === undefined ? -Infinity : Math.max(buildingFloor(x, z, y), rockTop(x, z, y)));
 };
 /** no way out but up a slope too steep to walk, whichever way you turn */
 function boxedIn(x: number, z: number, g: number) {
@@ -63,6 +65,7 @@ import { controlRemote, hostKill, makeCoopSlots } from '../net/coop';
 import { makeGhosts } from '../net/world';
 import { fromVfx, type Impact } from './impacts';
 import { pushOutOfBreakables, shotBreaks, smash, stepBreakables, type BreakEv } from './breakables';
+import { pushOutOfRocks, rockTop } from './rocks';
 import { eventPlayerDown, makeEvents, newEvents, stepEvents } from './events';
 import { endLunhui, lhKill, lhMods, makeLunhui, newLunhui, stepLunhui } from './lunhui';
 import { realmName, takeXwUps, xw, xwOf } from './xiuwei';
@@ -273,6 +276,20 @@ export class Sim {
     return best;
   }
   /** how near the nearest of you and the guests is to a spot */
+  /** bodies by metre square for the push between bodies (reused every frame) */
+  pushCells = new Map<number, number[]>();
+  /** far from everyone (150 m), at rest, minding its own: not moved this frame (and it doesn't push or get pushed).
+   *  Not: you, a guest, a companion, anyone chasing or chased, in a move, airborne, a giant, a story's or event's man. */
+  markDormant() {
+    for (const f of this.fighters) {
+      const a = f as any;
+      a.dormant =
+        f.id !== PLAYER && !a.remote && !a.ghost && !a.benched && f.team !== 'ally' && !a.giant && !a.mode && f.hp > 0 && !f.aggro && f.grounded && !f.run &&
+        (f.act === 'idle' || f.act === 'run') && f.st.stun <= 0 && f.st.root <= 0 && !a.frozen &&
+        this.watchDist(f.pos[0], f.pos[2]) > 150;
+      if (a.dormant) f.vel[0] = f.vel[2] = 0;
+    }
+  }
   watchDist(x: number, z: number): number {
     let d = Math.hypot(this.player.pos[0] - x, this.player.pos[2] - z);
     for (const g of this.guestBodies) if (!(g as any).benched) d = Math.min(d, Math.hypot(g.pos[0] - x, g.pos[2] - z));
@@ -477,6 +494,8 @@ export class Sim {
     makeTwin(this);
     // 雪岭 · 寒钟记 (hanzhong.ts): 寒鸮 and 影阁's men, benched till the story calls them
     makeHanzhong(this);
+    // 江湖传 (sagas.ts): each story's men, one set per fight, benched
+    makeSagas(this);
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -1307,7 +1326,10 @@ export class Sim {
     (this as any).lastDt = dt;
     // 夜行衣 by night: foes must come closer before they see you
     this.seenK = this.clock.night && hasPerk(this.progress, 'dark') ? 0.6 : 1;
-    for (const f of this.fighters) this.timers(f, dt);
+    // 模拟分级 (the world model's rule: work only where someone can see): a body on the bench does nothing at all; one far
+    // from everyone, at rest and minding its own business, doesn't move (`dormant`, worked out once a frame)
+    this.markDormant();
+    for (const f of this.fighters) if (!(f as any).benched) this.timers(f, dt);
     if (this.soon.length) {
       const due = this.soon.filter((x) => (x.t -= dt) <= 0);
       if (due.length) {
@@ -1319,15 +1341,29 @@ export class Sim {
     this.allyList = this.fighters.filter((f) => f.team === 'ally' && f.hp > 0 && !(f as any).away);
     kitStep(this, dt);
     if (!this.netGuest) wpnStep(this, dt);
-    for (const f of this.fighters) if (f.team !== 'player') this.think(f, dt);
-    for (const f of this.fighters) this.physics(f, dt);
-    // bodies don't stand inside each other
+    for (const f of this.fighters) if (f.team !== 'player' && !(f as any).benched) this.think(f, dt);
+    for (const f of this.fighters) if (!(f as any).benched && !(f as any).dormant) this.physics(f, dt);
+    // bodies don't stand inside each other (only bodies in the same or a neighbouring metre square are compared: a grid
+    // of them each frame; every pair of the 545 used to be looked at)
     const F = this.fighters;
+    const cells = this.pushCells;
+    cells.clear();
+    const ck = (i: number, j: number) => i * 65536 + j;
+    for (let i = 0; i < F.length; i++) {
+      const a = F[i];
+      if (a.hp <= 0 || (a as any).away || (a as any).ghost || (a as any).benched || (a as any).dormant) continue;
+      const k = ck(Math.floor(a.pos[0]), Math.floor(a.pos[2]));
+      const l = cells.get(k);
+      if (l) l.push(i);
+      else cells.set(k, [i]);
+    }
     for (let i = 0; i < F.length; i++) {
       const a = F[i];
       if (a.hp <= 0 || a.act === 'burrow' || a.st.invuln > 0) continue; // a roll or a blink goes through bodies
-      if ((a as any).away || (a as any).ghost) continue;
-      for (let j = i + 1; j < F.length; j++) {
+      if ((a as any).away || (a as any).ghost || (a as any).benched || (a as any).dormant) continue;
+      const ci = Math.floor(a.pos[0]), cj = Math.floor(a.pos[2]);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const j of cells.get(ck(ci + di, cj + dj)) ?? NO_CELL) {
+        if (j <= i) continue;
         const b = F[j];
         if (b.hp <= 0 || b.act === 'burrow' || (b.st.invuln > 0 && !b.master) || (b as any).away || (b as any).ghost) continue;
         const dx = b.pos[0] - a.pos[0];
@@ -1350,7 +1386,7 @@ export class Sim {
     }
     pushFromGiants(this);
     stepTeles(this, dt);
-    for (const f of this.fighters) this.acts(f, dt);
+    for (const f of this.fighters) if (!(f as any).benched) this.acts(f, dt);
     this.projectiles(dt);
     this.zoneStep(dt);
     // 玩法: boosts run out, the horse carries you, the bouts go on, what's in reach
@@ -1425,6 +1461,7 @@ export class Sim {
       stepAnimals(this.animals, dt, { px: pl.pos[0], pz: pl.pos[2], here: pl.hp > 0 && this.indoor < 0, loud: pl.act === 'attack' || !!pl.run, gore: (a) => this.gore(a), far: this.guestBodies.length ? (x, z) => this.watchDist(x, z) : undefined });
     }
     stepSnow(this, dt);
+    stepSagas(this, dt); // 江湖传
     if ((this.gateT -= dt) <= 0) {
       this.gateT = 0.4;
       stepGates(this);
@@ -2036,6 +2073,7 @@ export class Sim {
     f.pos[2] += f.vel[2] * dt;
     if (f.team === 'player' || f.act !== 'dead') {
       pushOutOfTrees(f.pos);
+      pushOutOfRocks(f.pos);
       pushOutOfBuildings(f.pos);
       pushOutOfBreakables(f.pos);
       const R = roomRealm(roomAt(f.pos[0], f.pos[2]));

@@ -7,6 +7,7 @@
 // in the round hall the floor's ring turns, the pillars stand till the beam wears them down, saws fly, the colossus'
 // beam sweeps, its two cores glow on its sides. Seals glow round your feet; the automatons' shields shimmer in theirs.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { capTextures, texCap } from './texcap';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
@@ -29,6 +30,7 @@ function load(file: string) {
   let p = cache.get(file);
   if (!p) {
     p = loader.loadAsync(import.meta.env.BASE_URL + 'props/' + file).then((g) => {
+      capTextures(g.scene, texCap('prop')); // (video memory: render/texcap.ts)
       g.scene.traverse((o: any) => {
         if (o.isMesh) {
           o.castShadow = true;

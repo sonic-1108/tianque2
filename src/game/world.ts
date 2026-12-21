@@ -4,7 +4,7 @@
 import { STELE, TOWER } from './endLayout';
 import { DENS, DEN_R } from './foes';
 import { INNER_R, ROADS, nearTq, TQ_POS, TQ_ROT, TQ_TOP, tqWorld, TQ_Y, VILLAGE_R, WORLD_R, TQ_ROAD, GD_ARCH_R, GD_PAV, GD_PAV_R, onGudao, roadFrame, roadPoint } from './layout';
-import { SUM_CLIMB, SUM_Y, climbStep, sumAt, BASIN, CAVE, PADS, PEAK_SLOPE, ROAD_EASE, ROAD_HALF, SNOW_BOX, SNOW_PARTS, SNOW_ROAD, SUMMIT_H, SUMMIT_PATH, SUMMIT_TOP, inSnowBox, nearOnLine, padById } from './snowmap';
+import { SUM_CLIMB, SUM_Y, canyonCrystals, climbStep, sumAt, BASIN, CAVE, PADS, PEAK_SLOPE, ROAD_EASE, ROAD_HALF, SNOW_BOX, SNOW_PARTS, SNOW_ROAD, SUMMIT_H, SUMMIT_PATH, SUMMIT_TOP, inSnowBox, nearOnLine, padById } from './snowmap';
 import { mapBig, mapRough, mapSnow, mapWater } from './mapsample';
 import { FISH_SPOT, IN_TOWN, PLACES, PLACE_PARTS, innHouses, nearPlace, placeAt } from './places';
 import { ROOM_Y, roomSolids } from './interiors';
@@ -693,6 +693,7 @@ export const BUILDINGS: Building[] = (() => {
   // 雪岭 (snowmap.ts, drawn by render/Snow.tsx): the gate's pillars, the pavilion's posts, the camp's tents and stakes,
   // the stupas and the temple's broken gate before the ice cave, the summit's stele, the rock shelters
   // 雪岭's boulders: round posts as wide as the rock is at a body's height (the big ones stand out of the snow)
+  for (const [x, z] of canyonCrystals()) out.push({ x, z, rot: 0, hx: 0.9, hz: 0.9, h: 1.6, model: '', scale: 1, posts: [[0, 0, 0.75]] });
   for (const [x, z, r] of snowBoulders()) if (r > 0.55) out.push({ x, z, rot: 0, hx: r, hz: r, h: r * 0.8, model: '', scale: 1, posts: [[0, 0, r * 0.82]] });
   for (const p of SNOW_PARTS) {
     // 雪岭之巅's 天梯: each step at least a hand above the ground under it (so you always stand on stone, never on the

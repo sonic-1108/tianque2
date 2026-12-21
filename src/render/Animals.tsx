@@ -1,6 +1,7 @@
 // The beasts (game/animals.ts) drawn: Tripo's rigged animals with their walk, played faster as they speed up and
 // faded out to the standing pose when they stop. A beast's model is only made once you come near it.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { capTextures, texCap } from './texcap';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { GLTFLoader, SkeletonUtils, MeshoptDecoder } from 'three-stdlib';
@@ -23,6 +24,7 @@ export function kitOf(s: AnimalSpec): Promise<Kit> {
   let p = kits.get(s.file);
   if (!p) {
     p = loader.loadAsync(BASE + s.file).then((g) => {
+      capTextures(g.scene, texCap('prop')); // (video memory: render/texcap.ts)
       g.scene.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(g.scene);
       const scale = s.h / Math.max(0.05, box.max.y - box.min.y);

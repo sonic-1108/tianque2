@@ -1,6 +1,7 @@
 // What the kit's summons look like (game/kit.ts pets): 御兽师's wolves (Tripo, rigged, with their walk), the hawk and
 // 机关师's puppet and crossbow tower (Tripo props), the spirit deer (the wild deer's body, glowing pale).
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { capTextures, texCap } from './texcap';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { GLTFLoader, SkeletonUtils, MeshoptDecoder } from 'three-stdlib';
@@ -30,6 +31,7 @@ function bodyOf(kind: PetKind): Promise<Body> {
   let p = bodies.get(L.file);
   if (!p) {
     p = loader.loadAsync(BASE + L.file).then((g) => {
+      capTextures(g.scene, texCap('prop')); // (video memory: render/texcap.ts)
       g.scene.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(g.scene);
       const size = box.getSize(new THREE.Vector3());

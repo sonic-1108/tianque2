@@ -351,3 +351,25 @@ export const NICHE: [number, number] = (() => {
   const dx = SUMMIT_TOP[0] - x, dz = SUMMIT_TOP[1] - z, l = Math.hypot(dx, dz);
   return [x + (dx / l) * 1.7, z + (dz / l) * 1.7];
 })();
+
+/** the canyon's ice crystals: clusters at the feet of its walls, both sides (render/Snow.tsx draws four shards round each;
+ *  world.ts makes each cluster a round post, so nobody walks through the ice) */
+export function canyonCrystals(): [number, number, number][] {
+  const hash = (a: number, b: number) => {
+    const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const out: [number, number, number][] = [];
+  for (let i = GATE_AT; i < GATE_AT + 5; i++) {
+    const a = SNOW_ROAD[i], c = SNOW_ROAD[i + 1];
+    const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const sx = (c[1] - a[1]) / L, sz = -(c[0] - a[0]) / L;
+    for (let s = 3; s < L - 3; s += 3.2)
+      for (const side of [-1, 1]) {
+        if (hash(s + i * 7, side) < 0.45) continue;
+        const u = s / L, off = 7.6 + hash(s, side * 3) * 1.2;
+        out.push([a[0] + (c[0] - a[0]) * u + sx * side * off, a[1] + (c[1] - a[1]) * u + sz * side * off, side]);
+      }
+  }
+  return out;
+}

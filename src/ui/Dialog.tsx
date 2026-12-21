@@ -10,6 +10,7 @@ import { save } from '../game/progress';
 import { lhBest, startLunhui } from '../game/lunhui';
 import { ALL_FOLK } from '../game/interiors';
 import { snowRouteActions } from '../game/snowRoute';
+import { sagaActions } from '../game/sagas';
 import { BUYERS, ITEMS, SHOPS, bag, buy, deliverVillageLetter, done, fillFishOrder, fishOrder, give, letterRecipient, nextCase, priceOf, purse, sell, startSpar, takeVillageLetter, wantOf } from '../game/play';
 import { SNOW_CLOTHIER, WARD_SHOPS } from '../game/wardrobe';
 import { VILLAGE_GAMES } from '../game/villagePlay';
@@ -80,6 +81,8 @@ function actionsFor(sim: SimT, name: string, changed: () => void, startGame: () 
   for (const action of snowRouteActions(sim, name)) {
     out.push({ label: action.label, hot: true, go: () => (action.act(), changed()) });
   }
+  // 江湖传 (sagas.ts): a story this one offers, or the word they're waiting for
+  for (const action of sagaActions(sim, name)) out.push({ label: action.label, hot: true, go: () => (action.act(), changed()) });
   if (letterRecipient(sim) === name) {
     out.push({ label: '转交石伯的信 · 22文', hot: true, go: () => (deliverVillageLetter(sim, name), changed()) });
   }

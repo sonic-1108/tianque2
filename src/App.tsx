@@ -6,6 +6,8 @@ import { DPR, GFX, readGpu, toggleGfxPanel, useGfx } from './render/gfx';
 import { Perf } from './ui/Perf';
 import { PhotoMode } from './ui/PhotoMode';
 import { loadBrush } from './render/brush';
+import { onSecond } from './render/gfx';
+import { watchDiag } from './net/diag';
 /** made once (a new object each render could make the canvas think its options changed) */
 const GL_OPTS = { antialias: true, powerPreference: 'high-performance' as const };
 import { placed } from './game/explore';
@@ -69,6 +71,7 @@ export function App() {
   useEffect(() => {
     void checkSession(); // still signed in? (and what the cloud holds)
     void loadBrush(); // the calligraphy fonts (titles, boards, photo frames)
+    onSecond(() => watchDiag(sim)); // 诊断: a session that runs badly for a minute reports itself (net/diag.ts)
   }, []);
   // a refresh (or a new version) puts this tab back in the 联机 room it was in
   useEffect(() => {
@@ -148,6 +151,9 @@ export function App() {
             gl={GL_OPTS}
             onCreated={({ gl }) => {
               gl.toneMapping = THREE.NoToneMapping; // the post pass does ACES
+              // (hitches) don't ask the driver whether each shader compiled: the question makes the browser wait for the
+              // compile right there, on the main thread (slow on Windows); dev builds still check
+              if (!import.meta.env.DEV) gl.debug.checkShaderErrors = false;
               gl.shadowMap.type = THREE.PCFShadowMap;
               // which GPU the browser really draws with (none at all: drawn on the CPU, say so and drop to 低)
               readGpu(gl.getContext());
@@ -159,7 +165,7 @@ export function App() {
           </Canvas>
           {!photoOn && <Hud sim={sim} tick={tick} />}
           {photoOn && <PhotoMode sim={sim} onClose={() => setPhotoOn(false)} />}
-          <Perf />
+          <Perf sim={sim} />
           {sim.dialog >= 0 && !tree && <Dialog sim={sim} onClose={() => (sim.dialog = -1)} onChange={() => setTick((n) => n + 1)} />}
           {note && <NoteCard sim={sim} onClose={() => setTick((n) => n + 1)} />}
           {card && <ChapterCard sim={sim} onClose={() => setTick((n) => n + 1)} />}

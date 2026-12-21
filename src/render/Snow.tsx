@@ -10,10 +10,10 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import { GLOW_LOTUS, LOTUS, SNOW_FIRES, glowLotusNow, onSnow } from '../game/snow';
-import { SNOW_Y, groundHeight, onSnowPad, slopeAt, snowBoulders, snowLand, snowTrailDist } from '../game/world';
+import { SNOW_Y, groundHeight, snowBoulders } from '../game/world';
 import {
   CAMP, CAMP_FENCE, CAMP_FIRE, CAVE, GATE, GATE_AT, GATE_HALF, LAKE, NICHE, PAVILION, RUIN_HALF, RUIN_Z, SNOW_BOX, SNOW_ROAD, STUPAS, SUMMIT_PATH, SUMMIT_TOP, TENTS,
-  SNOW_PARTS, SUMMIT_H, inFrame, padById, shelterRot, type Frame,
+  SUMMIT_H, canyonCrystals, inFrame, padById, shelterRot, type Frame,
 } from '../game/snowmap';
 import { Builder, Built } from './build';
 import { textTex } from './Gudao';
@@ -565,23 +565,15 @@ export function Snow({ sim }: { sim: Sim }) {
     {
       const geo = new THREE.ConeGeometry(0.22, 1, 5).translate(0, 0.5, 0);
       const list: THREE.Matrix4[] = [];
-      for (let i = GATE_AT; i < GATE_AT + 5; i++) {
-        const a = SNOW_ROAD[i], c = SNOW_ROAD[i + 1];
-        const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-        const sx = (c[1] - a[1]) / L, sz = -(c[0] - a[0]) / L;
-        for (let s = 3; s < L - 3; s += 3.2)
-          for (const side of [-1, 1]) {
-            if (hash(s + i * 7, side) < 0.45) continue;
-            const u = s / L, off = 7.6 + hash(s, side * 3) * 1.2;
-            const x = a[0] + (c[0] - a[0]) * u + sx * side * off, z = a[1] + (c[1] - a[1]) * u + sz * side * off;
-            const y = groundHeight(x, z);
-            for (let n = 0; n < 4; n++) {
-              const hh = 0.6 + hash(x + n, z) * 1.6;
-              e.set((hash(n, x) - 0.5) * 0.9 - side * 0.25, hash(z, n) * 6.28, (hash(x, n) - 0.5) * 0.9);
-              q.setFromEuler(e);
-              list.push(m4.clone().compose(pv.set(x + (hash(n, 1) - 0.5) * 0.8, y - 0.1, z + (hash(n, 2) - 0.5) * 0.8), q, sc.set(1 + hash(n, 3), hh, 1 + hash(n, 4))));
-            }
-          }
+      // (where: snowmap.ts canyonCrystals, the same clusters world.ts makes solid)
+      for (const [x, z, side] of canyonCrystals()) {
+        const y = groundHeight(x, z);
+        for (let n = 0; n < 4; n++) {
+          const hh = 0.6 + hash(x + n, z) * 1.6;
+          e.set((hash(n, x) - 0.5) * 0.9 - side * 0.25, hash(z, n) * 6.28, (hash(x, n) - 0.5) * 0.9);
+          q.setFromEuler(e);
+          list.push(m4.clone().compose(pv.set(x + (hash(n, 1) - 0.5) * 0.8, y - 0.1, z + (hash(n, 2) - 0.5) * 0.8), q, sc.set(1 + hash(n, 3), hh, 1 + hash(n, 4))));
+        }
       }
       const im = new THREE.InstancedMesh(geo, ice, list.length);
       list.forEach((m, i) => im.setMatrixAt(i, m));

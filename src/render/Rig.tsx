@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { photo } from './photo';
+import { capTextures, texCap } from './texcap';
 import { GLTFLoader, SkeletonUtils, MeshoptDecoder } from 'three-stdlib';
 import type { Fighter } from '../game/types';
 import { giantOf, giantOpen, giantPhase } from '../game/giants';
@@ -232,6 +233,8 @@ function loadModel(file: string): Promise<Loaded> {
               o.frustumCulled = false;
             }
           });
+          // (video memory) textures down to what the quality level allows: the player's own kinds of body keep more
+          capTextures(g.scene, texCap(/^(hero-|wanderer|berserker|ranger|monk|shadowblade|emperor|trader|dixian)/.test(file) ? 'me' : 'body'));
           res({ scene: g.scene, clips: g.animations ?? [], scale, floor: -box.min.y * scale });
         },
         undefined,
@@ -260,6 +263,7 @@ function noRootMotion(c: THREE.AnimationClip) {
   return out;
 }
 
+const CLIPS = new Map<string, ReturnType<typeof buildClips>>();
 function buildClips(raw: THREE.AnimationClip[], plan: Record<string, Spec> = PLAN) {
   const clean = raw.map(noRootMotion);
   const out: Record<string, { clip: THREE.AnimationClip; spec: Spec }> = {};
@@ -288,8 +292,12 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
   const [model, setModel] = useState<{ obj: THREE.Object3D; clips: ReturnType<typeof buildClips>; scale: number; floor: number } | null>(null);
   // the body file shown (changes when the 散人 changes his outfit)
   const [file, setFile] = useState(() => bodyOf(sim, f));
+  // (speed, memory) a body on the bench (a pool's man, a ghost slot, a story's foe not yet called) loads its model the
+  // first time it's called up, not at the start: most of them are never seen in a session
+  const [wanted, setWanted] = useState(() => !(f as any).benched);
 
   useEffect(() => {
+    if (!wanted) return;
     let alive = true;
     const humanGiant = !!giantOf(f) && giantOf(f)!.look !== 'beast';
     const base = BODY_AS[file] ? [BODY_AS[file], ...(CLIP_SOURCE[BODY_AS[file]] ?? [])] : CLIP_SOURCE[file] ?? [];
@@ -373,13 +381,18 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
           ((obj as any).userData.mats ||= []).push(mat);
         });
         ((globalThis as any).__T2_OBJ ??= {})[f.id] = obj; // headless tests read bone positions
-        setModel({ obj, clips: buildClips(raw, humanGiant ? { ...planOf(file), ...(GIANT_CLIPS as Record<string, Spec>) } : planOf(file)), scale: m.scale, floor: m.floor });
+        // (speed) a body's clips are the same for every body of its file: built once and shared (every bandit used to clone
+        // and cut its whole clip library again as it came into view: a second of the main thread when a den woke)
+        const ck = `${file}|${extra.join(',')}|${humanGiant ? 'g' : ''}|${swimSrc ? 's' : ''}`;
+        let clips = CLIPS.get(ck);
+        if (!clips) CLIPS.set(ck, (clips = buildClips(raw, humanGiant ? { ...planOf(file), ...(GIANT_CLIPS as Record<string, Spec>) } : planOf(file))));
+        setModel({ obj, clips, scale: m.scale, floor: m.floor });
       })
       .catch((e) => console.warn('[tq2] model', file, e));
     return () => {
       alive = false;
     };
-  }, [file, f.team]);
+  }, [file, f.team, wanted]);
 
   const mixer = useMemo(() => (model ? new THREE.AnimationMixer(model.obj) : null), [model]);
   const actions = useMemo(() => {
@@ -414,6 +427,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
   const body = useMemo(() => ({ spin: 0, lean: 0, lev: 0, lastHit: -1, jolt: 0, flash: 0, flashOn: false, openT: 0, gpId: null as object | null, yaw: 0, turn: 0, swimY: 0, swimRoll: 0, swimYaw: f.yaw, shadowKey: '' }), []);
 
   useFrame((state, dt) => {
+    if (!wanted && !(f as any).benched) setWanted(true);
     const g = group.current;
     if (!g) return;
     const p = sim.player;

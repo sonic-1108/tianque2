@@ -1,18 +1,19 @@
 // The 2 km landscape: the ground in 125 m chunks whose detail drops with distance (rebuilt a few per frame as you
 // move), coloured by height and slope with fine noise in the shader; lakes; forests of instanced trees; the sky.
-import { CT_PAD, nearCourt } from '../game/court';
+
 import { Water, RiverLife } from './Water';
 import { SEASON_U, WATER_U, withSnow } from './season';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Sky, mergeVertices } from 'three-stdlib';
-import { GROUND_CELL, ICE, INNER_R, SNOW_Y, VILLAGE_R, WATER_Y, WORLD_R, biomeAt, groundHeight, noise, onSnowPad, pathDist, slopeAt, snowTrailDist } from '../game/world';
+import { GROUND_CELL, ICE, INNER_R, SNOW_Y, VILLAGE_R, WATER_Y, WORLD_R, biomeAt, groundHeight, noise, pathDist, snowTrailDist } from '../game/world';
 import { DENS, DEN_R } from '../game/foes';
-import { nearTq, onGudao } from '../game/layout';
-import { PLACES, nearPlace } from '../game/places';
-import { TOWNS } from '../game/outer';
+
+import { PLACES } from '../game/places';
+
 import { Grass, Shrubs, Trees } from './Flora';
+import { worldRocks } from '../game/rocks';
 export { GRASS } from './Flora';
 import type { Sim } from '../game/sim';
 
@@ -372,37 +373,9 @@ function lumpy(r: number, detail: number, amp: number, seed: number) {
 /** boulders and stones: big ones on the hillsides and in the mountains, small ones by the paths */
 function Rocks() {
   const mesh = useMemo(() => {
-    const spots: { x: number; z: number; s: number; y: number }[] = [];
-    const R = INNER_R - 30;
-    for (let k = 0; k < 9000 && spots.length < 2600; k++) {
-      const x = (hash(k, 1.7) * 2 - 1) * R;
-      const z = (hash(k * 1.3, 9.1) * 2 - 1) * R;
-      const h = groundHeight(x, z);
-      if (h < WATER_Y + 0.5 || Math.hypot(x, z) < VILLAGE_R + 15 || pathDist(x, z) < 3.5 || snowTrailDist(x, z) < 6.5 || onSnowPad(x, z, 3)) continue;
-      if (nearTq(x, z, 47) || nearCourt(x, z, CT_PAD) || onGudao(x, z, pathDist(x, z)) || nearPlace(x, z, 2) || DENS.some((d) => Math.hypot(d.x - x, d.z - z) < DEN_R + 4)) continue;
-      const sl = slopeAt(x, z);
-      const want = sl > 0.35 ? 0.9 : h > 40 ? 0.6 : pathDist(x, z) < 12 ? 0.5 : 0.18;
-      if (hash(x, z) > want) continue;
-      const s = sl > 0.35 ? 0.6 + hash(z, x) * 2.4 : 0.25 + hash(z, x) * 0.9;
-      spots.push({ x, z, s, y: h });
-    }
-    // the lands beyond: stones on the steppe, sandstone blocks in the desert, mossy boulders in the south, rocks
-    // along the shore and under the headlands, scree in the mountains
+    // (where they lie is game/rocks.ts worldRocks: the same rocks the bodies step onto or go round)
+    const spots = worldRocks();
     const bb: [number, number, number, number] = [0, 0, 0, 0];
-    for (let k = 0; k < 40000 && spots.length < 6400; k++) {
-      const x = (hash(k, 4.7) * 2 - 1) * (WORLD_R - 30);
-      const z = (hash(k * 1.9, 2.3) * 2 - 1) * (WORLD_R - 30);
-      if (Math.max(Math.abs(x), Math.abs(z)) < INNER_R + 20) continue;
-      const h = groundHeight(x, z);
-      if (h < WATER_Y - 1.5 || pathDist(x, z) < 3.5 || nearPlace(x, z, 2) || DENS.some((d) => Math.hypot(d.x - x, d.z - z) < DEN_R + 4)) continue;
-      if (Object.values(TOWNS).some((t) => Math.hypot(t.x - x, t.z - z) < t.pad + 6)) continue;
-      const [sand, , , beach] = biomeAt(x, z, bb);
-      const sl = slopeAt(x, z);
-      const want = sl > 0.35 ? 0.7 : beach > 0.3 ? 0.35 : h > 40 ? 0.5 : sand > 0.5 ? 0.05 : 0.14;
-      if (hash(x, z) > want) continue;
-      const s = sl > 0.35 ? 0.6 + hash(z, x) * 2.4 : beach > 0.3 ? 0.4 + hash(z, x) * 1.6 : 0.25 + hash(z, x) * 0.9;
-      spots.push({ x, z, s, y: h });
-    }
     const geo = lumpy(1, 2, 0.3, 5).scale(1, 0.62, 1);
     const mat = withSnow(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }));
     // (speed) in 160 m cells, each its own instanced draw that the camera and the sun's shadow can skip: all 2600 used
@@ -421,9 +394,9 @@ function Rocks() {
     for (const list of cells.values()) {
       const im = new THREE.InstancedMesh(geo, mat, list.length);
       list.forEach((r, i) => {
-        e.set((hash(r.x, 3) - 0.5) * 0.5, hash(r.z, 4) * 6.28, (hash(r.x, 5) - 0.5) * 0.5);
+        e.set(r.rx, r.ry, r.rz);
         q.setFromEuler(e);
-        m.compose(new THREE.Vector3(r.x, r.y - r.s * 0.25, r.z), q, new THREE.Vector3(r.s * (0.8 + hash(r.x, 6) * 0.5), r.s, r.s * (0.8 + hash(r.z, 7) * 0.5)));
+        m.compose(new THREE.Vector3(r.x, r.y - r.s * 0.25, r.z), q, new THREE.Vector3(r.sx, r.s, r.sz));
         im.setMatrixAt(i, m);
         const g = 0.36 + hash(r.x, r.z) * 0.16;
         const [sd, lu] = biomeAt(r.x, r.z, bb);

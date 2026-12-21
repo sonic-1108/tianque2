@@ -1,5 +1,6 @@
 // The land: terrain coloured by height and paths, scattered trees, the village in the middle and the seven camps.
 import { Frozen } from './Frozen';
+import { capTextures, texCap } from './texcap';
 import { WaterFx } from './WaterFx';
 import { Endgame } from './Endgame';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -49,6 +50,7 @@ export function loadProp(file: string) {
   let p = propCache.get(file);
   if (!p) {
     p = propLoader.loadAsync(import.meta.env.BASE_URL + 'props/' + file).then((g) => {
+      capTextures(g.scene, texCap('prop')); // (video memory: render/texcap.ts)
       g.scene.traverse((o: any) => {
         if (o.isMesh) {
           o.castShadow = true;

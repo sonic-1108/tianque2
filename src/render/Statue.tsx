@@ -2,6 +2,7 @@
 // earth god seated on his stone throne), set in the shrine's niche outside and on his plinth inside. Tripo's model
 // faces +x and sits centred on its origin, one unit tall.
 import { useEffect, useRef, useState } from 'react';
+import { capTextures, texCap } from './texcap';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
@@ -13,6 +14,7 @@ function load() {
     const L = new GLTFLoader();
     L.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
     cache = L.loadAsync(import.meta.env.BASE_URL + 'props/' + FILE).then((g) => {
+      capTextures(g.scene, texCap('prop')); // (video memory: render/texcap.ts)
       g.scene.traverse((o: any) => {
         if (o.isMesh) {
           o.castShadow = true;

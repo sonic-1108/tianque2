@@ -61,6 +61,8 @@ export class Hub {
       `CREATE TABLE IF NOT EXISTS requests (src TEXT NOT NULL, dst TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (src, dst))`,
       `CREATE TABLE IF NOT EXISTS mail (n INTEGER PRIMARY KEY AUTOINCREMENT, dst TEXT NOT NULL, src TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)`,
       // 排行榜: each player's bests (the game sends them with its cloud save)
+      // 诊断: a browser's own report of how the game runs there (net/diag.ts), read back by the repo's diag workflow
+      `CREATE TABLE IF NOT EXISTS diag (n INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL)`,
       `CREATE TABLE IF NOT EXISTS ranks (id TEXT PRIMARY KEY, name TEXT NOT NULL, level INTEGER NOT NULL, lunhui INTEGER NOT NULL, tower INTEGER NOT NULL, xw INTEGER NOT NULL, ev INTEGER NOT NULL, at INTEGER NOT NULL)`,
     ])
       this.sql.exec(q);
@@ -164,6 +166,24 @@ export class Hub {
       }
       this.sql.exec('UPDATE accounts SET last = ? WHERE id = ?', now, a.id);
       return json({ token: await this.newSession(a.id), id: a.id, name: a.name, email: a.email, save: this.saveMeta(a.id) });
+    }
+    // 诊断 (anyone may send one; technical numbers only, no name): kept the last 300
+    if (path === '/diag/put') {
+      if (this.limited('dg:' + ip, 20, 3600000)) return json({ error: '发得太频繁了，过一会儿再来' }, 429);
+      this.miss('dg:' + ip);
+      const data = JSON.stringify(b.d ?? null);
+      if (data.length > 40000) return json({ error: '太大了' }, 413);
+      const code = rand(6).toUpperCase().replace(/[^0-9A-Z]/g, 'X').slice(0, 6);
+      this.sql.exec('INSERT INTO diag (code, at, data) VALUES (?, ?, ?)', code, now, data);
+      this.sql.exec('DELETE FROM diag WHERE n <= (SELECT MAX(n) FROM diag) - 300');
+      return json({ code });
+    }
+    // read back: one by its code, or the latest few (up to 20)
+    if (path === '/diag/get') {
+      const rows = b.code
+        ? this.rows('SELECT code, at, data FROM diag WHERE code = ?', String(b.code).toUpperCase())
+        : this.rows('SELECT code, at, data FROM diag ORDER BY n DESC LIMIT ?', Math.max(1, Math.min(20, Number(b.n) || 5)));
+      return json({ list: rows.map((r) => ({ code: r.code, at: r.at, d: JSON.parse(r.data) })) });
     }
     // 排行榜 (anyone may look): the top thirty on one board, and where you stand if you're signed in
     if (path === '/rank/get') {

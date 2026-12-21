@@ -29,6 +29,7 @@ import { heroOf } from '../game/heroes';
 import { BAR_KEYS, spFree } from '../game/progress';
 import { eventLine } from '../game/events';
 import { errandLine, errandWays } from '../game/errands';
+import { SAGAS, sagaWays } from '../game/sagas';
 import { dirWord, freshRumors, wayOf } from '../game/folk';
 import { BLESS, inLunhui } from '../game/lunhui';
 import { realmName, xw, xwFor, xwFree, xwOpen } from '../game/xiuwei';
@@ -194,6 +195,20 @@ function Minimap({ sim }: { sim: Sim }) {
           }
           return [S / 2 + qx, S / 2 + qz];
         };
+        for (const e of sagaWays(sim)) {
+          const [x, y] = pin(e.x, e.z);
+          g.fillStyle = '#b07cf0';
+          g.strokeStyle = '#2a1240';
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(x, y - 6);
+          g.lineTo(x + 5, y);
+          g.lineTo(x, y + 6);
+          g.lineTo(x - 5, y);
+          g.closePath();
+          g.fill();
+          g.stroke();
+        }
         for (const e of errandWays(sim)) {
           const [x, y] = pin(e.x, e.z);
           g.fillStyle = '#7ee08a';
@@ -445,6 +460,22 @@ function ErrandTracker({ sim }: { sim: Sim }) {
   );
 }
 
+/** 江湖传 (sagas.ts): the story you touched last that's under way, its step, how far */
+function SagaTracker({ sim }: { sim: Sim }) {
+  const W = sagaWays(sim);
+  if (!W.length) return null;
+  const last = SAGAS[(sim.progress.done as any)?.['sg:last'] ?? -1]?.title;
+  const w = W.find((x) => x.title === last) ?? W[0], p = sim.player.pos;
+  const d = Math.round(Math.hypot(w.x - p[0], w.z - p[2]));
+  return (
+    <div className="quest sg-box">
+      <div className="quest-title">江湖传 · {w.title}{W.length > 1 ? `（另有 ${W.length - 1} 件）` : ''}</div>
+      <div className="quest-what">{w.what}</div>
+      {sim.indoor < 0 && <div className="quest-dist">往{dirWord(w.x - p[0], w.z - p[2])} {d} 米 · 紫色记号</div>}
+    </div>
+  );
+}
+
 /** 江湖奇遇 (events.ts): what's happening, how far, how long it waits */
 function EventTracker({ sim }: { sim: Sim }) {
   const L = eventLine(sim);
@@ -691,6 +722,7 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
         <QuestTracker sim={sim} />
         <EventTracker sim={sim} />
         <ErrandTracker sim={sim} />
+        <SagaTracker sim={sim} />
         <LunhuiLine sim={sim} />
         <LandLine sim={sim} />
       </div>

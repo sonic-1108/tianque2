@@ -397,7 +397,7 @@ function stepHunt(s: Sim, dt: number) {
   }
   if (!exposed(s)) return;
   // not while another fight of the story's is on you (雪岭's 影阁, a 奇遇, a boss), nor on a road you've just cleared
-  if ((s as any).hz?.out || s.ev.cur?.state === 'on' || (s.giantFight >= 0 && s.fighters[s.giantFight]?.hp > 0)) return;
+  if ((s as any).hz?.out || (s as any).sg?.out || s.ev.cur?.state === 'on' || (s.giantFight >= 0 && s.fighters[s.giantFight]?.hp > 0)) return;
   if (s.fighters.some((f) => f.team === 'sect' && f.hp > 0 && f.aggro && Math.hypot(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]) < 40)) return;
   // the countdown runs a little faster at night and as the false court grows bolder
   // (owner: too many strangers jumping you: a band every five to eight minutes now, not two or three)

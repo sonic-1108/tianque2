@@ -1,13 +1,14 @@
 import { KuhanLava } from './KuhanLava';
 // The 3D view: steps the sim every frame, puts the camera over the player's shoulder, draws the world and everyone in it.
 import { coop, guestStep, hostAfterStep } from '../net/coop';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { gfxFrame, useGfx } from './gfx';
+import { GLREF, gfxFrame, useGfx } from './gfx';
 import { compose, keepSnap, photo } from './photo';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import { groundHeight, inBuilding } from '../game/world';
+import { inRock } from '../game/rocks';
 import { ROOMS, ROOM_Y, roomRealm } from '../game/interiors';
 import { realmFloor, realmGap } from '../game/realms';
 import { giantOf } from '../game/giants';
@@ -151,6 +152,27 @@ function PhotoCapture() {
   return null;
 }
 
+/** (hitches) shaders compiled ahead, in the background where the browser can: a material's first appearance used to
+ *  stall the frame while its program compiled (slow on Windows, where the browser turns GL into Direct3D) */
+function Warmup() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    const go = () => {
+      try {
+        const r: any = gl;
+        if (typeof r.compileAsync === 'function') void r.compileAsync(scene, camera).catch(() => undefined);
+      } catch {
+        /* a nicety */
+      }
+    };
+    const a = setTimeout(go, 3000), b = setTimeout(go, 15000), c = setTimeout(go, 45000);
+    return () => [a, b, c].forEach(clearTimeout);
+  }, [gl, scene, camera]);
+  return null;
+}
+
 /** the sim's time last frame (the F9 panel shows it) */
 let simMs = 0;
 function Loop({ sim }: { sim: Sim }) {
@@ -163,6 +185,7 @@ function Loop({ sim }: { sim: Sim }) {
   useFrame((_, dt) => {
     // last frame's draw calls and triangles, every pass together (headless tests read them)
     gl.info.autoReset = false;
+    GLREF.gl = gl;
     (globalThis as any).__T2_INFO = { calls: gl.info.render.calls, tris: gl.info.render.triangles };
     const info = gl.info.render;
     const cv = gl.domElement;
@@ -270,7 +293,7 @@ function Loop({ sim }: { sim: Sim }) {
     for (let k = 1; k <= 24; k++) {
       const t = k / 24;
       const x = tx + (c.x - tx) * t, y = ty + (c.y - ty) * t, z = tz + (c.z - tz) * t;
-      if (inBuilding(x, y, z, 0.3) || inRealmWall(x, y, z) || inGround(x, y, z)) {
+      if (inBuilding(x, y, z, 0.3) || inRock(x, y, z, 0.2) || inRealmWall(x, y, z) || inGround(x, y, z)) {
         const back = Math.max(0.04, (k - 1.5) / 24);
         c.set(tx + (c.x - tx) * back, ty + (c.y - ty) * back, tz + (c.z - tz) * back);
         break;
@@ -375,6 +398,7 @@ export function Scene({ sim, version }: { sim: Sim; version: number }) {
       <Breakables sim={sim} />
       <Post sim={sim} />
       <PhotoCapture />
+      <Warmup />
     </>
   );
 }

@@ -10,6 +10,7 @@
 // and bursting up for the dive, rearing to roar for the rain and the tide. Open (破绽) it lays its head on the water;
 // killed, it rolls over and sinks. Drawn here, not by Rig. The fighter stands for its neck (ZC): blows reach it there.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { capTextures, texCap } from './texcap';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
@@ -657,7 +658,7 @@ function load(url: string) {
   if (!FILE) {
     const l = new GLTFLoader();
     l.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
-    FILE = new Promise((res, rej) => l.load(url, (g) => res(g.scene), undefined, rej));
+    FILE = new Promise((res, rej) => l.load(url, (g) => (capTextures(g.scene, texCap('body')), res(g.scene)), undefined, rej));
   }
   return FILE;
 }

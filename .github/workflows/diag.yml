@@ -1,0 +1,17 @@
+# 诊断: read back the reports browsers sent with 发送诊断 (F9) or by themselves when the game ran badly a minute
+# (net/diag.ts → the hub's /api/diag/get). Run: gh workflow run diag.yml [-f code=ABC123] [-f n=5]; then read the log.
+name: diag
+on:
+  workflow_dispatch:
+    inputs:
+      code: { description: 'a report code (empty: the latest few)', required: false, default: '' }
+      n: { description: 'how many of the latest', required: false, default: '5' }
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: read the reports
+        run: |
+          body=$(jq -nc --arg c "${{ inputs.code }}" --arg n "${{ inputs.n }}" '{code: ($c | select(. != "")), n: ($n | tonumber)}')
+          curl -sS -X POST https://tianque2-relay.msjzxy2022.workers.dev/api/diag/get -d "$body" > out.json
+          jq -r '.list[] | "==== \(.code)  \(.at / 1000 | todate)\n" + (.d | del(.hist) | to_entries | map("\(.key): \(.value)") | join("\n")) + "\n-- last 2 min (t fps worst sim calls tris hitch lv hidden):\n" + ((.d.hist // []) | map("\(.t) \(.fps) \(.worst) \(.sim) \(.calls) \(.tris) \(.hitch) \(.lv) \(.hidden)") | join("\n"))' out.json || cat out.json

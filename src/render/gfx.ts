@@ -41,7 +41,23 @@ export const GFX = {
   /** the panel (F9) */
   show: false,
   ups: 0,
+  /** the last two minutes, a line a second (诊断: net/diag.ts sends it) */
+  hist: [] as { t: number; fps: number; worst: number; sim: number; calls: number; tris: number; hitch: number; lv: string; hidden: boolean }[],
+  /** the browser's own long tasks (over 50 ms on the main thread) in the last minute: count and total ms */
+  longN: 0,
+  longMs: 0,
 };
+/** the renderer, for 诊断 (Scene sets it) */
+export const GLREF: { gl: any } = { gl: null };
+// long tasks, as the browser counts them (Chrome / Edge): scripts, layout, garbage collection, shader compiles
+const longs: { at: number; ms: number }[] = [];
+try {
+  new PerformanceObserver((l) => {
+    for (const e of l.getEntries()) longs.push({ at: e.startTime, ms: e.duration });
+  }).observe({ type: 'longtask', buffered: true } as any);
+} catch {
+  /* not in this browser */
+}
 // two kinds of listener: the level (App, Climate, Post re-render only when it changes) and the panel's numbers
 const subs = new Set<() => void>();
 const panelSubs = new Set<() => void>();
@@ -135,6 +151,11 @@ export function gfxFrame(dt: number, simMs: number, calls: number, tris: number,
   GFX.worst = worst * 1000;
   GFX.sim = simAcc / n;
   GFX.hitches = hitchTimes.length;
+  while (longs.length && now - longs[0].at > 60000) longs.shift();
+  GFX.longN = longs.length;
+  GFX.longMs = Math.round(longs.reduce((a, b) => a + b.ms, 0));
+  GFX.hist.push({ t: Math.round(now / 1000), fps: +GFX.fps.toFixed(1), worst: Math.round(GFX.worst), sim: +GFX.sim.toFixed(2), calls, tris, hitch: GFX.hitches, lv: gfxLevel(), hidden: document.hidden });
+  if (GFX.hist.length > 120) GFX.hist.shift();
   acc = n = worst = simAcc = 0;
   // 自动: four slow seconds in a row step down; twenty fast ones step back up (twice at most, so it can't see-saw)
   if (GFX.pick === 'auto' && !document.hidden) {
@@ -156,5 +177,9 @@ export function gfxFrame(dt: number, simMs: number, calls: number, tris: number,
       notify();
     }
   }
+  diagTick?.();
   if (GFX.show) panelSubs.forEach((f) => f());
 }
+/** once a second (net/diag.ts watches for a bad minute through this) */
+let diagTick: (() => void) | null = null;
+export const onSecond = (f: () => void) => (diagTick = f);

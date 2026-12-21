@@ -7,6 +7,7 @@
 //   高人试招  an old man by the road offers to test you: three palms from nowhere, step out of each
 // The bodies are benched with the world (made last, so no one else's number moves) and called up as needed.
 import type { Sim } from './sim';
+import { inRock } from './rocks';
 import type { Fighter } from './types';
 import { DENS, DEN_R, FOE_KINDS } from './foes';
 import { groundHeight, inBuilding, slopeAt, SNOW_Y, WATER_Y, WORLD_R } from './world';
@@ -105,7 +106,7 @@ function okSpot(x: number, z: number) {
     const qy = groundHeight(qx, qz);
     if (slopeAt(qx, qz) > 0.3 || qy < WATER_Y + 0.5 || Math.abs(qy - y) > 3.5 || inBuilding(qx, qy + 1, qz, 1)) return false;
   }
-  return slopeAt(x, z) < 0.22 && !inBuilding(x, y + 1, z, 2);
+  return slopeAt(x, z) < 0.22 && !inBuilding(x, y + 1, z, 2) && !inRock(x, y + 0.3, z, 2);
 }
 function pickSpot(s: Sim, min: number, max: number): [number, number] | null {
   const p = s.player.pos;

@@ -716,3 +716,35 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   `done['card:<id>']`, 20 文, titles 到此一游 3 / 踏遍青山 10 / 丹青行客 25 / 江湖画卷 45). Alone the world holds still while
   the camera is out; in a party it runs on. Numbers, speech, slips, name tags and the quest beam stay out of pictures.
   Test: scratch hz/photo.cjs (built game: L, HUD gone, world still, filter, shot read back, 打卡, album, close).
+- 世界模型 (owner 2026-12: deep fixes for 穿模 and 卡顿, "bring world model ideas in"; write-up in docs/world-model.md):
+  one model of the world that drawing, physics and the camera all read. Rocks: `src/game/rocks.ts` `worldRocks()` is
+  where all 6400 lie (Terrain.tsx draws exactly these); `pushOutOfRocks` (sim physics, a body goes round a rock too tall
+  to step onto), `rockTop` (floorAt: small rocks are stepped onto, a dome), `inRock` (Scene's camera boom, events'
+  okSpot, sagas' spots). 雪岭's canyon ice (`canyonCrystals` in snowmap.ts) and boulders are solid posts too.
+  Simulation LOD (`Sim.markDormant`): a benched body does nothing (timers, think, physics, acts all skip it); one more
+  than 150 m from you and every guest, at rest, not chasing, not in a move or a story's / pool's `mode`, isn't moved;
+  bodies push each other through a 1 m grid (`pushCells`) instead of every pair. Sim cost per frame went from 3.2 to
+  3.7 ms to 0.9 to 1.75 ms (scratch wm/simprof.mts). Video memory (`render/texcap.ts`): every model's textures are
+  scaled down as it loads (your own kinds of body 2048 / 1024 at 低, other bodies 1024 / 512 at 低, props 1024 / 512);
+  all models' textures were about 5 GB decoded. A body on the bench loads its model the first time it's called up
+  (Rig `wanted`); each body file's clips are built once and shared (`CLIPS`). Shaders: `Warmup` (Scene) runs
+  `compileAsync` at 3 / 15 / 45 s, and production builds don't ask the driver for shader errors
+  (`checkShaderErrors = false`: the question blocked the main thread on every compile). Profiles: scratch wm/prof.cjs
+  (built game, CPU profile while running).
+- 江湖传 (owner: much more story; `src/game/sagas.ts`): stories as data run by one engine, steps `talk` (a folk by
+  name: the line shows in their talk menu), `visit` (a spot, `night` only after 19:00), `stand` (hold a spot n seconds),
+  `fight` (men called out when you're within 30 m, done when they're down or the leader runs at `flee`). Progress
+  `P.done['sg:<id>']` (1.., 99), `sg:last` for the HUD; bodies benched last in the Sim (`makeSagas`, one set per fight,
+  mode `saga`); HUD `SagaTracker`, minimap violet diamonds, big map 传. Stories: 宫墙夜行 (长公主 · 萧清徽, Lv 12, court:
+  玄素, 顾老, an ambush on road 1, 霍铮, the gate at night), 老钓的网 (渔翁 · 老钓: the old net at night, 水寇, 芦花驿,
+  the son found), 风雨桥上的琴声 (阿朵, Lv 18: 龙公, the bridge, 瘴林, 血蛊门), 塞上烽烟 (秦烈, Lv 20: 阿木古, the dead
+  horse, 马匪 (秃鹫 runs), 敖包). Add one: a new entry in SAGAS (names must match ALL_FOLK). Test: scratch wm/sagas.mts.
+- 加载和诊断 (owner 2026-12: the Windows laptop in China sat on a black page, then ran badly): index.html has a `#boot`
+  loading screen (title, bar, seconds; a VPN hint at 20 s, an error hint if a script fails), main.tsx removes it once
+  React drew. vite `manualChunks` splits node_modules into `three` and `vendor` so the game's own chunk is smaller.
+  Far bodies rest (`markDormant`: test scratch wm/lod.mts). 诊断: F9 panel → 发送诊断 (`net/diag.ts` `sendDiag`, also sent by
+  itself once after a minute of bad frames: `watchDiag`) posts a snapshot (GPU, level, fps, worst frame, sim ms, draw
+  calls, programs, hitches, long tasks, memory, screen, UA, where you stand, the last 120 s) to the hub
+  `/api/diag/put` (table `diag`, 20 an hour per ip, last 300 kept) and shows a 诊断码. This container can't reach
+  workers.dev, so read them with `gh workflow run diag.yml -R sonic-1108/tianque2 -f code=<码>` (or `-f n=5` for the
+  latest) and `gh run view <id> --log`. The hub must be deployed for it (t2-relay.yml).

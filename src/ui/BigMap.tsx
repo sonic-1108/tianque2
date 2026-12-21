@@ -25,6 +25,7 @@ import { ex, explored, FOG_N, fogBits, placed } from '../game/explore';
 import { lpPlaces } from '../game/landplay';
 import { DUNGEONS } from '../game/dungeonLayout';
 import { errandWays } from '../game/errands';
+import { sagaWays } from '../game/sagas';
 import { freshRumors, wayOf } from '../game/folk';
 import { TW_DOOR } from '../game/twinLayout';
 import { coop, mateName, mates } from '../net/coop';
@@ -361,6 +362,19 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         g.setLineDash([]);
         label('闻', x, y + 4 * u, 12, '#ffe0a0');
         label(r.label, x, y - 14 * u, 11, '#ffe0a0');
+      }
+      // 江湖传 (sagas.ts): where each story under way goes next
+      for (const e of sagaWays(sim)) {
+        const x = X(e.x), y = Z(e.z);
+        g.fillStyle = '#6b3fa0';
+        g.strokeStyle = '#efe0ff';
+        g.lineWidth = 1.5 * u;
+        g.beginPath();
+        g.arc(x, y, 8 * u, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        label('传', x, y + 4 * u, 12, '#f3e8ff');
+        label(`${e.title} · ${e.label}`, x, y - 14 * u, 11, '#e9d5ff');
       }
       for (const e of errandWays(sim)) {
         const x = X(e.x), y = Z(e.z);

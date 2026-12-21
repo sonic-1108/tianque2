@@ -699,6 +699,8 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .dialog-fv.tier4 { color: #ff6f7f; text-shadow: 0 0 6px rgba(255, 110, 130, 0.5); }
 .er-box { border-left: 3px solid #6fcf7a; }
 .er-box .quest-title { color: #9ff0a8; }
+.sg-box { border-left: 3px solid #b07cf0; }
+.sg-box .quest-title { color: #e2c8ff; }
 .way-line { color: #8eeef2; }
 /* 下厨, 划拳, 听书 (ui/Folk.tsx) */
 .cook-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
@@ -840,3 +842,4 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .photo-places { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 8px; }
 .photo-places span { font-size: 12px; padding: 2px 8px; border: 1px dashed #b9a47c; border-radius: 4px; color: #9a8868; }
 .photo-places span.on { border: 1px solid #b3221e; color: #b3221e; background: #fff2e6; }
+.perf-code { color: #86efac; margin-left: 8px; letter-spacing: 0.1em; }
