@@ -11,7 +11,8 @@ import type { Fighter } from '../game/types';
 import { giantOf, giantOpen, giantPhase } from '../game/giants';
 import { giantPose, GIANT_CLIPS, GIANT_SOURCES } from './giantMotion';
 import { GARMENTS, outfitBody, shown, wornKey, type Slot } from '../game/wardrobe';
-import { prepare } from './boot';
+import { prepare, upload } from './boot';
+import { blur, fetchBytes, freeTextures, HI_TIER, near, sharpen, STREAM } from './stream';
 import { TQ_DYE } from './characterShading';
 import { dressBody, keepRest, stepOutfit } from './outfit';
 TQ_DYE.a.value = new THREE.Color('#ffffff');
@@ -218,10 +219,11 @@ function inView(cam: THREE.Camera, pos: number[], r: number, t: number) {
 }
 const cache = new Map<string, Promise<Loaded>>();
 /** one try at a body file (a slow or broken line to GitHub Pages from China drops some of them) */
-function loadOnce(file: string): Promise<Loaded> {
-  return new Promise<Loaded>((res, rej) =>
-    loader.load(
-      BASE + file,
+function loadOnce(url: string, file: string, prio: () => number): Promise<Loaded> {
+  return fetchBytes(url, prio).then((buf) => new Promise<Loaded>((res, rej) =>
+    loader.parse(
+      buf,
+      '',
       (g) => {
         g.scene.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(g.scene);
@@ -237,32 +239,57 @@ function loadOnce(file: string): Promise<Loaded> {
         capTextures(g.scene, texCap(/^(hero-|wanderer|berserker|ranger|monk|shadowblade|emperor|trader|dixian)/.test(file) ? 'me' : 'body'));
         res({ scene: g.scene, clips: g.animations ?? [], scale, floor: -box.min.y * scale });
       },
-      undefined,
       rej,
     ),
-  );
+  ));
 }
-/** a body file, tried again after a failed download (2, 5, 10, 20 s apart); a file that still fails is dropped from the
- *  cache so the next body that wants it tries afresh (it used to stay a capsule for the whole session) */
-function loadModel(file: string): Promise<Loaded> {
-  let p = cache.get(file);
+const missing = (e: any) => e?.response?.status === 404;
+/** a body file in one of three cuts (render/stream.ts, tools/lite): 'lo' the light copy shown first, 'hi' the full
+ *  file (its textures are swapped onto the light copy when you're close), 'anim' its clips alone. Downloads wait their
+ *  turn in the stream queue, nearest first; a failed one is tried again (2, 5, 10, 20 s apart), a missing light copy
+ *  falls back to the full file; a file that still fails is dropped from the cache so the next body that wants it tries
+ *  afresh (it used to stay a capsule for the whole session) */
+type Tier = 'lo' | 'hi' | 'anim';
+function loadModel(file: string, tier: Tier = 'hi', prio: () => number = () => 0): Promise<Loaded> {
+  const key = tier + ':' + file;
+  let p = cache.get(key);
   if (!p) {
+    const url = BASE + (tier === 'hi' ? '' : tier + '/') + file;
     p = (async () => {
       const waits = [2000, 5000, 10000, 20000];
       for (let k = 0; ; k++) {
         try {
-          return await loadOnce(file);
+          return await loadOnce(url, file, tier === 'hi' ? () => prio() + HI_TIER : prio);
         } catch (e) {
+          if (missing(e)) {
+            if (tier === 'anim') return { scene: new THREE.Group(), clips: [], scale: 1, floor: 0 }; // a file with no clips
+            if (tier === 'lo') return loadModel(file, 'hi', prio);
+          }
           if (k >= waits.length) throw e;
           console.warn('[tq2] model retry', file, k + 1);
           await new Promise((r) => setTimeout(r, waits[k]));
         }
       }
     })();
-    p.catch(() => cache.delete(file));
-    cache.set(file, p);
+    p.catch(() => cache.delete(key));
+    cache.set(key, p);
   }
   return p;
+}
+/** how many bodies wear a file's full textures (freed when none do) */
+const sharpUsers = new Map<string, number>();
+function useSharp(file: string, by: number) {
+  const n = (sharpUsers.get(file) ?? 0) + by;
+  sharpUsers.set(file, n);
+  if (n > 0) return;
+  // nobody near wears them: free them in half a minute unless someone comes back
+  setTimeout(() => {
+    if ((sharpUsers.get(file) ?? 0) > 0) return;
+    const p = cache.get('hi:' + file);
+    if (!p) return;
+    cache.delete('hi:' + file);
+    p.then((m) => freeTextures(m.scene)).catch(() => {});
+  }, 30000);
 }
 
 /** hips keep their height but not their travel: the sim moves the body */
@@ -327,8 +354,10 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     const town = isTownsfolk(file);
     // the body itself must come; the borrowed clip files are a bonus (one that never arrives no longer leaves the body a
     // capsule: it stands in with the clips it has)
-    const opt = (x: string) => loadModel(x).catch(() => null);
-    Promise.all([loadModel(file), ...extra.map(opt), town ? Promise.resolve(null) : opt(SWIM_SRC)])
+    // nearest first (render/stream.ts); your own body before anything else
+    const prio = () => (f.id === sim.player.id ? -1 : near(f.pos[0], f.pos[2]));
+    const opt = (x: string) => loadModel(x, 'anim', prio).catch(() => null);
+    Promise.all([loadModel(file, 'lo', prio), ...extra.map(opt), town ? Promise.resolve(null) : opt(SWIM_SRC)])
       .then(([m, ...rest]) => {
         if (!alive || !m) return;
         const swimSrc = rest.pop() as Loaded | null;
@@ -427,6 +456,47 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       clearTimeout(later);
     };
   }, [file, f.team, wanted, tries]);
+
+  // 先糊后清 (render/stream.ts): shown first in its light copy; close to you (or your own body) the full file's textures
+  // are put on, nearest first; far off they go back to the light ones and the full ones are freed when nobody wears them
+  useEffect(() => {
+    if (!model) return;
+    const me = () => f.id === sim.player.id;
+    STREAM.ready.add(f.id);
+    if (me()) STREAM.playerReady = true;
+    let alive = true, sharp = false, asking = false;
+    const prio = () => (me() ? 50 - HI_TIER : near(f.pos[0], f.pos[2]) + 200 - HI_TIER);
+    const tick = () => {
+      const d = Math.hypot(f.pos[0] - STREAM.at[0], f.pos[2] - STREAM.at[1]);
+      const want = me() || (!(f as any).away && !(f as any).benched && d < 35);
+      if (want && !sharp && !asking) {
+        asking = true;
+        loadModel(file, 'hi', prio)
+          .then((hi) => {
+            if (!alive || sharp) return;
+            upload(hi.scene); // up to the graphics card first, not inside the frame that shows it
+            if (sharpen(model.obj, hi.scene)) {
+              sharp = true;
+              useSharp(file, 1);
+            }
+          })
+          .catch(() => {})
+          .finally(() => (asking = false));
+      } else if (sharp && !me() && d > 90) {
+        blur(model.obj);
+        sharp = false;
+        useSharp(file, -1);
+      }
+    };
+    tick();
+    const iv = setInterval(tick, 1000);
+    return () => {
+      alive = false;
+      clearInterval(iv);
+      STREAM.ready.delete(f.id);
+      if (sharp) useSharp(file, -1);
+    };
+  }, [model]);
 
   const mixer = useMemo(() => (model ? new THREE.AnimationMixer(model.obj) : null), [model]);
   const actions = useMemo(() => {

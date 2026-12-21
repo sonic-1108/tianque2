@@ -5,6 +5,7 @@
 // thread inside the first frames, so the page hung with nothing on it.
 import * as THREE from 'three';
 import { gfxLevel } from './gfx';
+import { STREAM } from './stream';
 
 export const BOOT = { ready: false, loaded: 0, total: 0, last: 0 };
 /** the renderer, scene and camera (set by FirstLight) */
@@ -73,15 +74,16 @@ export async function firstLight(gl: THREE.WebGLRenderer, scene: THREE.Scene, ca
   }
   const safe = setTimeout(bootDone, 75000); // whatever happens, never keep the world hidden longer
   const t0 = performance.now();
-  await sleep(500);
-  while (performance.now() - t0 < 20000) {
-    if (BOOT.total <= BOOT.loaded && performance.now() - BOOT.last > 800) break;
-    say(`载入模型 ${BOOT.loaded} / ${Math.max(BOOT.total, BOOT.loaded)}`);
-    await sleep(200);
+  await sleep(300);
+  // (owner: let people in at once) only your own body is waited for, in its light copy (render/stream.ts); everything
+  // else streams in behind, nearest first, blurry first. 12 s at most even for that
+  while (performance.now() - t0 < 12000 && !STREAM.playerReady) {
+    say(`载入你的角色……（排队 ${STREAM.running + STREAM.waiting} 个文件）`);
+    await sleep(150);
   }
-  say('准备画面（编译着色器）');
+  say('准备画面');
   try {
-    await warm(scene, 45000);
+    await warm(scene, 8000);
   } finally {
     clearTimeout(safe);
     bootDone();
@@ -126,12 +128,16 @@ export async function arrive() {
   HOLD.t0 = performance.now();
   try {
     await sleep(300); // the camera moves there and the places near it start loading
+    // the bodies in sight where you've landed (within 40 m) in their light copies, 4.5 s at most; the rest streams in
     const t0 = performance.now();
     while (performance.now() - t0 < 4500) {
-      if (BOOT.total <= BOOT.loaded && performance.now() - BOOT.last > 300) break;
+      const S = (globalThis as any).__T2, p = S?.player?.pos;
+      if (!S || !p) break;
+      const left = S.fighters.filter((f: any) => !f.benched && !f.away && !f.ghost && Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) < 40 && !STREAM.ready.has(f.id)).length;
+      if (!left) break;
       await sleep(100);
     }
-    await warm(WARM.scene, 5000);
+    await warm(WARM.scene, 4000);
   } finally {
     HOLD.on = false;
   }

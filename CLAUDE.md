@@ -767,3 +767,14 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   warmed (5 s at most). Headless skips it unless `__T2_HOLDTEST`; `__T2_HOLDST` is the state. outfit.ts `bodyPoints` is
   kept per body geometry (the 60000 vertex walk ran on every change of hat or cloak). Test: scratch /tmp-style hold.cjs
   (player model, outfit swap and its pieces shown, a jump held and released).
+- 流式加载 · 先糊后清 (owner 2026-12: in at once with your own body, what's in sight first, blurry first then sharp,
+  free what you left): `tools/lite/lite.mjs` makes `public/models/lo/` and `public/props/lo/` (textures 256 px jpeg,
+  simplify to a quarter within 0.002 error, clips resampled, meshopt) and `public/models/anim/` (clips alone, rotations
+  as shorts). Rerun after adding or changing a glb (it redoes only newer files). `render/stream.ts`: one download queue,
+  4 at a time, nearest to you first (prio read when a slot frees, so after a jump the new place goes first); only the
+  fetch waits, parsing is after. Rig: body from `lo:`, borrowed clips from `anim:` (a 404 there means no clips, a 404 on
+  `lo:` falls back to the full file), the full file's textures swapped on (`sharpen`) for your own body at once and for
+  bodies within 35 m, back to light (`blur`) past 90 m, the full textures freed 30 s after nobody wears them. Props
+  (World `loadProp`) light first, full textures after on the shared materials. Boot waits only for your own body
+  (`STREAM.playerReady`, 12 s at most) and 8 s of shader warmup; a jump waits for bodies within 40 m (`STREAM.ready`).
+  Geometry stays the light copy's (close to the full within the error bound). `__T2_STREAM` for tests.

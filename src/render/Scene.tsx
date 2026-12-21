@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLREF, gfxFrame, useGfx } from './gfx';
 import { arrive, BOOT, firstLight, HOLD, warm } from './boot';
+import { STREAM } from './stream';
 import { compose, keepSnap, photo } from './photo';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
@@ -232,6 +233,7 @@ function Loop({ sim }: { sim: Sim }) {
     }
     const t0 = performance.now();
     // 拍照: alone, the world holds still for the picture; in a party it runs on (you stand still in it)
+    STREAM.at = [sim.player.pos[0], sim.player.pos[2]]; // render/stream.ts loads nearest first
     // a jump to a far place (a gate, a door): the world holds still behind the black until it's ready (boot.ts arrive)
     if ((sim as any).arrive) {
       (sim as any).arrive = false;

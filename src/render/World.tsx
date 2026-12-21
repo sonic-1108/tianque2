@@ -1,6 +1,8 @@
 // The land: terrain coloured by height and paths, scattered trees, the village in the middle and the seven camps.
 import { Frozen } from './Frozen';
 import { capTextures, texCap } from './texcap';
+import { fetchBytes, near, sharpen } from './stream';
+import { upload } from './boot';
 import { WaterFx } from './WaterFx';
 import { Endgame } from './Endgame';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -46,20 +48,34 @@ import { LandPlayThings } from './LandPlay';
 const propCache = new Map<string, Promise<THREE.Group>>();
 const propLoader = new GLTFLoader();
 propLoader.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
-export function loadProp(file: string) {
+const fromProp = (g: { scene: THREE.Group }, file: string) => {
+  capTextures(g.scene, texCap('prop')); // (video memory: render/texcap.ts)
+  g.scene.traverse((o: any) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  liftProp(g.scene, file);
+  return g.scene;
+};
+/** a prop (render/stream.ts): its light copy first (props/lo/), nearest first; then the full file's textures are put on
+ *  the shared materials of every copy of it, after the bodies near you have theirs */
+export function loadProp(file: string, at?: [number, number]) {
   let p = propCache.get(file);
   if (!p) {
-    p = propLoader.loadAsync(import.meta.env.BASE_URL + 'props/' + file).then((g) => {
-      capTextures(g.scene, texCap('prop')); // (video memory: render/texcap.ts)
-      g.scene.traverse((o: any) => {
-        if (o.isMesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-        }
-      });
-      liftProp(g.scene, file);
-      return g.scene;
-    });
+    const prio = () => (at ? near(at[0], at[1]) : 300);
+    const get = (url: string, pr = prio) => fetchBytes(url, pr).then((buf) => propLoader.parseAsync(buf, ''));
+    p = get(import.meta.env.BASE_URL + 'props/lo/' + file)
+      .catch(() => get(import.meta.env.BASE_URL + 'props/' + file))
+      .then((g) => fromProp(g as any, file));
+    p.then((lo) =>
+      get(import.meta.env.BASE_URL + 'props/' + file, () => prio() + 300).then((g) => {
+        const hi = fromProp(g as any, file);
+        upload(hi);
+        sharpen(lo, hi);
+      }),
+    ).catch(() => {});
     propCache.set(file, p);
   }
   return p;
@@ -79,7 +95,7 @@ export function Prop({ file, x, z, rot, scale, turn = 0, lift = -0.25 }: { file:
   useEffect(() => {
     if (!near) return;
     let alive = true;
-    loadProp(file)
+    loadProp(file, [x, z])
       .then((s) => alive && setObj(s.clone()))
       .catch((e) => console.warn('[tq2] prop', file, e));
     return () => {
