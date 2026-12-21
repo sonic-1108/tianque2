@@ -8,7 +8,7 @@
       /* the loading screen, drawn before the game's script has arrived (it's several MB; from China without a VPN
          GitHub Pages can take a minute): the name, a running bar, the time so far, and after a while why it's slow */
       html, body { margin: 0; background: #0b0a08; }
-      #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #e8d9b5; font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif; z-index: 1; }
+      #boot { position: fixed; inset: 0; background: #0b0a08; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #e8d9b5; font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif; z-index: 1; }
       #boot h1 { margin: 0; font-weight: normal; font-size: 44px; letter-spacing: 0.4em; color: #e8b54a; text-shadow: 0 0 24px rgba(232, 181, 74, 0.25); }
       #boot .bar { width: min(360px, 70vw); height: 3px; background: rgba(232, 181, 74, 0.15); overflow: hidden; border-radius: 2px; }
       #boot .bar i { display: block; width: 30%; height: 100%; background: #e8b54a; animation: bootrun 1.4s ease-in-out infinite; }
@@ -31,10 +31,18 @@
         var t0 = Date.now(), t = document.getElementById('boot-t'), tip = document.getElementById('boot-tip');
         var id = setInterval(function () {
           if (!document.getElementById('boot')) return clearInterval(id);
-          var s = Math.round((Date.now() - t0) / 1000);
-          t.textContent = '正在加载……' + s + ' 秒';
-          if (s === 20) {
+          var msg = window.__bootMsg, s = Math.round((Date.now() - (window.__bootT0 || t0)) / 1000);
+          t.textContent = (msg || '正在下载游戏') + '……' + s + ' 秒';
+          if (!msg && s === 20) {
             tip.textContent = '比平常慢。游戏放在 GitHub 上，从国内直连往往很慢：开着 VPN 再刷新，一般十几秒就好。第一次下载完以后，浏览器会记住大部分内容。';
+            tip.className = 'tip on';
+          }
+          if (msg && msg.indexOf('着色器') >= 0 && !window.__bootTip) {
+            window.__bootTip = Date.now();
+          }
+          if (window.__bootTip && Date.now() - window.__bootTip > 25000 && tip.getAttribute('data-k') !== 'gpu') {
+            tip.setAttribute('data-k', 'gpu');
+            tip.textContent = '电脑在准备画面，这一步通常几秒。这么慢多半是浏览器没用上显卡：换 Edge 试试，或在 Windows 设置 → 系统 → 屏幕 → 显示卡 里把浏览器设为「高性能」，然后重开浏览器。';
             tip.className = 'tip on';
           }
         }, 1000);

@@ -740,8 +740,11 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   the son found), 风雨桥上的琴声 (阿朵, Lv 18: 龙公, the bridge, 瘴林, 血蛊门), 塞上烽烟 (秦烈, Lv 20: 阿木古, the dead
   horse, 马匪 (秃鹫 runs), 敖包). Add one: a new entry in SAGAS (names must match ALL_FOLK). Test: scratch wm/sagas.mts.
 - 加载和诊断 (owner 2026-12: the Windows laptop in China sat on a black page, then ran badly): index.html has a `#boot`
-  loading screen (title, bar, seconds; a VPN hint at 20 s, an error hint if a script fails), main.tsx removes it once
-  React drew. vite `manualChunks` splits node_modules into `three` and `vendor` so the game's own chunk is smaller.
+  loading screen (title, bar, seconds; a VPN hint at 20 s, an error hint if a script fails, a GPU hint if shaders take
+  long) that stays until the world is ready (`render/boot.ts`: the main scene isn't drawn and the sim holds still until the models near you are
+  in, 20 s at most, and `warm(scene)` built every shader through compileAsync into a linear target like the post pass;
+  App wraps `gl.render`; the start screen hides it with `bootHide`; webdriver and `__T2_NOBOOT` skip it; test scratch
+  boot/boot.cjs). vite `manualChunks` splits node_modules into `three` and `vendor` so the game's own chunk is smaller.
   Far bodies rest (`markDormant`: test scratch wm/lod.mts). 诊断: F9 panel → 发送诊断 (`net/diag.ts` `sendDiag`, also sent by
   itself once after a minute of bad frames: `watchDiag`) posts a snapshot (GPU, level, fps, worst frame, sim ms, draw
   calls, programs, hitches, long tasks, memory, screen, UA, where you stand, the last 120 s) to the hub

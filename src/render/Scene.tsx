@@ -4,6 +4,7 @@ import { coop, guestStep, hostAfterStep } from '../net/coop';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLREF, gfxFrame, useGfx } from './gfx';
+import { BOOT, firstLight, warm } from './boot';
 import { compose, keepSnap, photo } from './photo';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
@@ -159,16 +160,12 @@ function Warmup() {
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   useEffect(() => {
-    const go = () => {
-      try {
-        const r: any = gl;
-        if (typeof r.compileAsync === 'function') void r.compileAsync(scene, camera).catch(() => undefined);
-      } catch {
-        /* a nicety */
-      }
-    };
-    const a = setTimeout(go, 3000), b = setTimeout(go, 15000), c = setTimeout(go, 45000);
-    return () => [a, b, c].forEach(clearTimeout);
+    // the first light: models near you in, every shader built, then the world is drawn (render/boot.ts)
+    void firstLight(gl, scene, camera);
+    // later models: built ahead again now and then (the right way for the post pass: a linear target)
+    const go = () => void warm(scene, 20000);
+    const ts = [15000, 45000, 90000, 180000].map((t) => setTimeout(go, t));
+    return () => ts.forEach(clearTimeout);
   }, [gl, scene, camera]);
   return null;
 }
@@ -235,7 +232,7 @@ function Loop({ sim }: { sim: Sim }) {
     }
     const t0 = performance.now();
     // 拍照: alone, the world holds still for the picture; in a party it runs on (you stand still in it)
-    if (photo.on && coop.role === 'off') {
+    if ((photo.on && coop.role === 'off') || !BOOT.ready) {
       /* frozen */
     } else if (coop.role === 'guest' && sim.netGuest) guestStep(sim, sdt, readInput(cam.yaw));
     else {

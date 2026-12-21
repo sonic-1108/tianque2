@@ -7,6 +7,7 @@ import { Perf } from './ui/Perf';
 import { PhotoMode } from './ui/PhotoMode';
 import { loadBrush } from './render/brush';
 import { onSecond } from './render/gfx';
+import { BOOT, bootHide } from './render/boot';
 import { watchDiag } from './net/diag';
 /** made once (a new object each render could make the canvas think its options changed) */
 const GL_OPTS = { antialias: true, powerPreference: 'high-performance' as const };
@@ -46,6 +47,10 @@ export function App() {
   const sim = useMemo(() => new Sim(), []);
   const gfx = useGfx(); // 画质 (F9)
   const [started, setStarted] = useState(sim.progress.chosen);
+  // the start screen is drawn: the loading screen steps aside (render/boot.ts brings it back while the world gets ready)
+  useEffect(() => {
+    if (!started) bootHide();
+  }, [started]);
   const [tree, setTree] = useState(false);
   const [tick, setTick] = useState(0);
   const [version, setVersion] = useState(0);
@@ -149,7 +154,14 @@ export function App() {
             dpr={DPR[gfx]}
             camera={{ fov: 62, near: 0.15, far: 2000 }}
             gl={GL_OPTS}
-            onCreated={({ gl }) => {
+            onCreated={({ gl, scene }) => {
+              // (render/boot.ts) the world isn't drawn until its models are in and its shaders are built: drawn at
+              // once, every shader was built inside the first frames on the main thread and the page hung, black
+              const draw = gl.render.bind(gl);
+              gl.render = ((s: THREE.Object3D, c: THREE.Camera) => {
+                if (!BOOT.ready && s === scene) return;
+                draw(s, c);
+              }) as typeof gl.render;
               gl.toneMapping = THREE.NoToneMapping; // the post pass does ACES
               // (hitches) don't ask the driver whether each shader compiled: the question makes the browser wait for the
               // compile right there, on the main thread (slow on Windows); dev builds still check
