@@ -54,7 +54,9 @@ export function queued<T>(prio: () => number, run: () => Promise<T>): Promise<T>
 export function fetchBytes(url: string, prio: () => number) {
   return queued(prio, () =>
     fetch(url).then((r) => {
-      if (!r.ok) throw Object.assign(new Error(r.status + ' ' + url), { response: { status: r.status } });
+      // (a server that answers a missing file with its index page counts as missing too)
+      const html = /text\/html/.test(r.headers.get('content-type') ?? '');
+      if (!r.ok || html) throw Object.assign(new Error(r.status + ' ' + url), { response: { status: html ? 404 : r.status } });
       return r.arrayBuffer();
     }),
   );

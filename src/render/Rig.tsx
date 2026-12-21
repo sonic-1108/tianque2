@@ -357,7 +357,12 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     // nearest first (render/stream.ts); your own body before anything else
     const prio = () => (f.id === sim.player.id ? -1 : near(f.pos[0], f.pos[2]));
     const opt = (x: string) => loadModel(x, 'anim', prio).catch(() => null);
-    Promise.all([loadModel(file, 'lo', prio), ...extra.map(opt), town ? Promise.resolve(null) : opt(SWIM_SRC)])
+    // the body and its first clip file are waited for; the others (the 散人's cheers and claps from the monk, the swim)
+    // get a second and a half after those, else the body comes on without them (on a slow line they cost 10 s more)
+    const body = loadModel(file, 'lo', prio), first = extra.length ? opt(extra[0]) : Promise.resolve(null);
+    const grace = Promise.all([body, first]).then(() => new Promise<null>((r) => setTimeout(() => r(null), 1500)));
+    const soon = (x: string) => Promise.race([opt(x), grace]);
+    Promise.all([body, first, ...extra.slice(1).map(soon), town ? Promise.resolve(null) : soon(SWIM_SRC)])
       .then(([m, ...rest]) => {
         if (!alive || !m) return;
         const swimSrc = rest.pop() as Loaded | null;
