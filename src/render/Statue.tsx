@@ -5,14 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import { capTextures, texCap } from './texcap';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
+import { QLoader } from './qloader';
 
 const FILE = 'prop-tudigong.glb';
 let cache: Promise<THREE.Group> | null = null;
 function load() {
   if (!cache) {
-    const L = new GLTFLoader();
-    L.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
+    const L = new QLoader(() => 500);
     cache = L.loadAsync(import.meta.env.BASE_URL + 'props/' + FILE).then((g) => {
       capTextures(g.scene, texCap('prop')); // (video memory: render/texcap.ts)
       g.scene.traverse((o: any) => {

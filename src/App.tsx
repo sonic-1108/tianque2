@@ -1,4 +1,5 @@
 // The page: the start screen until a path is chosen, then the 3D view with the HUD over it.
+import { keepFiles } from './net/keep';
 import * as FOLK_T from './game/furnish';
 import { whistle } from './game/mounts';
 import { twSwapKey } from './net/coop';
@@ -75,6 +76,7 @@ export function App() {
   const note = started && !tree && !!sim.note && !(globalThis as any).__T2_NOCARD;
 
   useEffect(() => {
+    keepFiles(); // the files stay on this computer (net/keep.ts)
     void checkSession(); // still signed in? (and what the cloud holds)
     void loadBrush(); // the calligraphy fonts (titles, boards, photo frames)
     onSecond(() => watchDiag(sim)); // 诊断: a session that runs badly for a minute reports itself (net/diag.ts)

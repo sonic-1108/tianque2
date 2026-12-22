@@ -860,3 +860,10 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
 - 换衣服后动不了 (owner 2026-12, found at last): `ui.open` stayed true with nothing open (an effect with dependencies read
   sim.game after its render), so keys and clicks were dropped. It's now set on every render. Test: scratch /tmp/wardall2.cjs
   (pretends to be an RTX card so the full model path runs, changes every outfit, closes, walks; `__T2_UI`).
+- 加载 (owner 2026-12-22: "载入你的角色" 70 s): Spark (2.7 MB) had been in the first download all along through a static import
+  of ./Realm; it's lazy now (Interiors.tsx). Measured data (propocc, realmData, mapdata) sit in a `data` chunk of their own.
+  First code download 1.25 MB gzipped (was 2.2). Every glTF goes through the one queue (`render/qloader.ts` QLoader; never a
+  bare GLTFLoader). The 散人 stands in with `anim/core-wanderer.glb` (tools/lite/coreanim.mjs, rerun if shadowblade's clips
+  change), the rest of his clips join later (`put` early / full in Rig). index.html preloads what you wore last (`tq2_boot`).
+  `sw.js` (tools/sw.js + vite.config.ts keepOnDisk, started by net/keep.ts once the queue is quiet) keeps every file on disk by
+  its hash: a second visit downloads nothing. Test: scratch /tmp/slow.cjs (50 KB/s, first and second visit): 127 → 84 s, 11 s.

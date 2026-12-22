@@ -11,7 +11,7 @@ import { capTextures, texCap } from './texcap';
 import * as THREE from 'three';
 import { lumpGeo } from './rockShape';
 import { useFrame } from '@react-three/fiber';
-import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
+import { QLoader } from './qloader';
 import type { Sim } from '../game/sim';
 import type { Room } from '../game/interiors';
 import { Builder, Built } from './build';
@@ -25,8 +25,7 @@ import { groundHeight } from '../game/world';
 const OFF = (): string => (globalThis as any).__TW_OFF ?? '';
 // ---------------------------------------------------------------- models
 const cache = new Map<string, Promise<THREE.Group>>();
-const loader = new GLTFLoader();
-loader.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
+const loader = new QLoader(() => 20);
 function load(file: string) {
   let p = cache.get(file);
   if (!p) {

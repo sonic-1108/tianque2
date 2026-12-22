@@ -6,7 +6,8 @@
 // arrow falling like a meteor. 双刀客 修罗刀狱: a tornado of blades. 气宗 天地无极: the azure dragon. 机关师 木鸢轰炸:
 // wooden kites over the field dropping bombs.
 import * as THREE from 'three';
-import { GLTFLoader, SkeletonUtils, MeshoptDecoder } from 'three-stdlib';
+import { SkeletonUtils } from 'three-stdlib';
+import { QLoader } from '../qloader';
 import { DragonFX, DRAGON_PALETTES } from './DragonFX';
 import { sigilOf } from './sigils';
 
@@ -361,8 +362,7 @@ export class ShowFX {
 
   private wolfBody() {
     if (!this.wolf) {
-      const loader = new GLTFLoader();
-      loader.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
+      const loader = new QLoader(() => 40);
       this.wolf = loader.loadAsync(import.meta.env.BASE_URL + 'models/s-wolf.glb').then((g) => {
         g.scene.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(g.scene);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader, MeshoptDecoder, SkeletonUtils } from 'three-stdlib';
+import { SkeletonUtils } from 'three-stdlib';
+import { QLoader } from '../qloader';
 
 // ==================================================================
 // 天子 the hero's four imperial moves (EmperorFX owns one of these):
@@ -298,8 +299,7 @@ export class ImperialFX {
 
     this.loading = true;
     const base = (import.meta as any).env?.BASE_URL ?? '/';
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
+    const loader = new QLoader(() => 600);
     loader.load(`${base}models/guard.glb`, (gm) => {
       loader.load(`${base}models/berserker.glb`, (bm) => {
         const run = bm.animations.find((c) => /^run/i.test(c.name));

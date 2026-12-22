@@ -1,12 +1,23 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <!-- (a slow line from China: the 散人's own body and its clips start down at once, beside the scripts, so they
-         don't wait for the 1.8 MB game script first) -->
-    <link rel="preload" as="fetch" crossorigin="anonymous" href="%BASE_URL%models/lo/wanderer_m.glb" />
-    <link rel="preload" as="fetch" crossorigin="anonymous" href="%BASE_URL%models/anim/shadowblade.glb" />
-    <link rel="preload" as="fetch" crossorigin="anonymous" href="%BASE_URL%models/anim/monk.glb" />
     <meta charset="UTF-8" />
+    <!-- (a slow line from China) your own body and its clips start down at once, beside the scripts: the ones you wore
+         last time (render/Rig.tsx writes them down), else the 散人's -->
+    <script>
+      (function () {
+        var L = ['lo/wanderer_m.glb', 'anim/core-wanderer.glb'];
+        try {
+          var k = JSON.parse(localStorage.getItem('tq2_boot') || 'null');
+          if (Array.isArray(k) && k.length && k.length < 8 && k.every(function (x) { return /^(lo|anim)\/[\w-]+\.glb$/.test(x); })) L = k;
+        } catch (e) {}
+        L.forEach(function (f) {
+          var l = document.createElement('link');
+          l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = '%BASE_URL%models/' + f;
+          document.head.appendChild(l);
+        });
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>天阙 · 散人行</title>
     <style>

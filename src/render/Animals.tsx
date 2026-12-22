@@ -4,13 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { capTextures, texCap } from './texcap';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { GLTFLoader, SkeletonUtils, MeshoptDecoder } from 'three-stdlib';
+import { SkeletonUtils } from 'three-stdlib';
+import { QLoader } from './qloader';
 import type { Sim } from '../game/sim';
 import { ANIMALS, type Animal, type AnimalSpec } from '../game/animals';
 
 const BASE = import.meta.env.BASE_URL + 'models/';
-const loader = new GLTFLoader();
-loader.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
+const loader = new QLoader(() => 250);
 interface Kit {
   scene: THREE.Object3D;
   clip: THREE.AnimationClip | null;

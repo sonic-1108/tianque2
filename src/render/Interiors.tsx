@@ -8,11 +8,18 @@ import { TwinScene } from './Twin';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Builder, Built, type Mat } from './build';
 import { ROOMS, ROOM_Y, type Furn, type Room, type RoomTheme } from '../game/interiors';
 import type { Sim } from '../game/sim';
-import { RealmScene } from './Realm';
+// (owner 2026-12: the loading was endless) Spark, the splat renderer, is over half of all the game's code: it comes down
+// only on the way into a 秘境, or in the quiet once everything else is in (App.tsx, net/keep.ts), never at the start.
+// Nothing else may import ./Realm or Spark statically: that puts it back into the first download
+const RealmScene = lazy(() => import('./Realm').then((m) => ({ default: m.RealmScene })));
+function RealmWait({ sim }: { sim: Sim }) {
+  useEffect(() => sim.toast('正在载入秘境……'), [sim]);
+  return null;
+}
 import { Tudigong } from './Statue';
 
 const rnd = (a: number, b = 0) => {
@@ -457,7 +464,7 @@ export function Interiors({ sim }: { sim: Sim }) {
   const dungeon = !!r && (!!dgById(r.theme) || r.theme === 'twin');
   const parts = useMemo(() => (r && !r.realm && !r.lair && !dungeon ? buildRoom(r) : null), [r, dungeon]);
   if (r?.lair) return <LairScene key={r.id} room={r} sim={sim} />;
-  if (r?.realm) return <RealmScene room={r} sim={sim} />;
+  if (r?.realm) return <Suspense fallback={<RealmWait sim={sim} />}><RealmScene room={r} sim={sim} /></Suspense>;
   if (r && r.theme === 'twin') return <TwinScene room={r} sim={sim} />;
   if (r && dungeon) return <DungeonScene room={r} sim={sim} />;
   if (!r || !parts) return null;

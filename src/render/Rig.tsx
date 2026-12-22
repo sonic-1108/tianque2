@@ -220,6 +220,8 @@ function inView(cam: THREE.Camera, pos: number[], r: number, t: number) {
   return _fr.intersectsSphere(_sp);
 }
 const cache = new Map<string, Promise<Loaded>>();
+/** the 散人's first clips (tools/lite/coreanim.mjs) */
+const CORE_CLIPS = 'core-wanderer.glb';
 /** one try at a body file (a slow or broken line to GitHub Pages from China drops some of them) */
 function loadOnce(url: string, file: string, prio: () => number): Promise<Loaded> {
   return fetchBytes(url, prio).then((buf) => new Promise<Loaded>((res, rej) =>
@@ -353,7 +355,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     let alive = true;
     let later: ReturnType<typeof setTimeout> | undefined;
     const humanGiant = !!giantOf(f) && giantOf(f)!.look !== 'beast';
-    const base = BODY_AS[file] ? [BODY_AS[file], ...(CLIP_SOURCE[BODY_AS[file]] ?? [])] : CLIP_SOURCE[file] ?? [];
+    const base = BODY_AS[file] ? [...(BODY_AS[file] === 'wanderer_m.glb' ? [] : [BODY_AS[file]]), ...(CLIP_SOURCE[BODY_AS[file]] ?? [])] : CLIP_SOURCE[file] ?? [];
     // a giant borrows from the whole house library (slams, pounds, roars, throws, leaps: giantMotion.ts)
     const extra = [...new Set([...base, ...(humanGiant ? GIANT_SOURCES : [])])].filter((x) => x !== file);
     const town = isTownsfolk(file);
@@ -364,11 +366,29 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     const opt = (x: string) => loadModel(x, 'anim', prio).catch(() => null);
     // the body and every clip file it borrows are waited for (they download side by side, yours first); only the swim
     // clip gets a second and a half after them, else the body comes on without it
-    const body = loadModel(file, 'lo', prio), clipFiles = extra.map(opt);
+    // (a slow line) the 散人: his body and a small file of first clips are enough to stand in; the rest of his clips are
+    // put on when they come (the second pass below), instead of over a megabyte before he's seen at all
+    const quick = f.id === sim.player.id && extra.includes('shadowblade.glb') && !cache.has('anim:shadowblade.glb') ? loadModel(CORE_CLIPS, 'anim', prio).catch(() => null) : null;
+    let first: THREE.Object3D | null = null, shown: Promise<unknown> = Promise.resolve();
+    // (his other clip files wait behind the quick ones, still ahead of everyone else's)
+    const clipFiles = quick ? extra.map((x) => quick.then(() => opt(x))) : extra.map(opt);
+    const body = loadModel(file, 'lo', prio);
     const grace = Promise.all([body, ...clipFiles]).then(() => new Promise<null>((r) => setTimeout(() => r(null), 1500)));
-    Promise.all([body, ...clipFiles, town ? Promise.resolve(null) : Promise.race([opt(SWIM_SRC), grace])])
-      .then(([m, ...rest]) => {
+    const put = ([m, ...rest]: (Loaded | null)[], early = false) => {
         if (!alive || !m) return;
+        if (first && !early) {
+          // the same body, now with all its clips
+          const all = (rest.slice(0, extra.length).filter(Boolean) as Loaded[]).flatMap((x) => x.clips);
+          const seen = new Set<string>(), raw = all.filter((c) => !seen.has(c.name) && !!seen.add(c.name));
+          const clips = buildClips(raw, planOf(file)), obj = first;
+          if (clips.idle) void shown.then(() => alive && setModel((was) => (was && was.obj === obj ? { ...was, clips } : was)));
+          return;
+        }
+        // the page starts these beside its scripts next time (index.html)
+        if (f.id === sim.player.id)
+          try {
+            localStorage.setItem('tq2_boot', JSON.stringify(['lo/' + file, ...(extra.includes('shadowblade.glb') ? ['anim/' + CORE_CLIPS] : extra.map((x) => 'anim/' + x))]));
+          } catch {}
         const swimSrc = rest.pop() as Loaded | null;
         const got = rest as (Loaded | null)[];
         const more = got.filter((x): x is Loaded => !!x);
@@ -451,17 +471,23 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
         ((globalThis as any).__T2_OBJ ??= {})[f.id] = obj; // headless tests read bone positions
         // (speed) a body's clips are the same for every body of its file: built once and shared (every bandit used to clone
         // and cut its whole clip library again as it came into view: a second of the main thread when a den woke)
-        const ck = `${file}|${gotNames.join(',')}|${humanGiant ? 'g' : ''}|${swimSrc ? 's' : ''}`;
+        const ck = `${early ? 'early|' : ''}${file}|${gotNames.join(',')}|${humanGiant ? 'g' : ''}|${swimSrc ? 's' : ''}`;
         let clips = CLIPS.get(ck);
         if (!clips) CLIPS.set(ck, (clips = buildClips(raw, humanGiant ? { ...planOf(file), ...(GIANT_CLIPS as Record<string, Spec>) } : planOf(file))));
         // (hitches) textures up and shaders built before it's shown: a new body (an outfit, a den waking) used to do
         // both inside the frame that first drew it
         // a borrowed clip file that never came leaves the body without its stance: fetch it all again in 10 s
-        if (!clips!.idle && extra.length) later = setTimeout(() => alive && setTries((n) => n + 1), 10000);
+        if (!early && !clips!.idle && extra.length) later = setTimeout(() => alive && setTries((n) => n + 1), 10000);
         ((globalThis as any).__T2_CLIPS ??= {})[f.id] = Object.keys(clips!).length;
         const ready = { obj, clips: clips!, scale: m.scale, floor: m.floor };
-        prepare(obj).then(() => alive && setModel(ready));
-      })
+        if (early) first = obj;
+        shown = prepare(obj).then(() => alive && setModel(ready));
+    };
+    const everything = () => Promise.all([body, ...clipFiles, town ? Promise.resolve(null) : Promise.race([opt(SWIM_SRC), grace])]);
+    (quick ? Promise.all([body, quick]).then(([m, q]) => {
+      if (q?.clips.length) put([m, q, ...extra.slice(1).map(() => null), null], true);
+    }).then(everything) : everything())
+      .then((got) => put(got as (Loaded | null)[]))
       .catch((e) => {
         console.warn('[tq2] model', file, e);
         // try the whole body again in half a minute
@@ -515,8 +541,9 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       STREAM.ready.delete(f.id);
       if (sharp) useSharp(file, -1);
     };
-  }, [model]);
+  }, [model?.obj]); // (the body: its clips may still be growing)
 
+  const cur = useRef('idle');
   const mixer = useMemo(() => (model ? new THREE.AnimationMixer(model.obj) : null), [model]);
   const actions = useMemo(() => {
     const out: Record<string, THREE.AnimationAction> = {};
@@ -528,9 +555,9 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       out[k] = a;
     }
     actions_play(out, 'idle');
+    cur.current = 'idle'; // (a new mixer starts from the stance)
     return out;
   }, [mixer, model]);
-  const cur = useRef('idle');
   // gliding (Patagonia 起飞): arms up on the straps of an umbrella-glider that opens over the head
   const glide = useMemo(() => {
     const umb: Umbrella = buildUmbrella();

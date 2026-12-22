@@ -1,6 +1,6 @@
 // Hand weapons from the old game (天阙 1): each hero's own, built from shapes (a few load a Tripo prop). Laid along +Y with the grip at the origin; base/tip markers drive the ribbon trail.
 import * as THREE from 'three';
-import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
+import { QLoader } from './qloader';
 const DAGGER_URL = `${import.meta.env.BASE_URL}models/dagger.glb`;
 const EMPEROR_SWORD_URL = `${import.meta.env.BASE_URL}models/emperor_sword.glb`;
 export function buildJian() {
@@ -275,8 +275,7 @@ export function buildDagger(glow: THREE.Color) {
 }
 
 function newLoader() {
-  const l = new GLTFLoader();
-  l.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
+  const l = new QLoader(() => 60);
   return l;
 }
 

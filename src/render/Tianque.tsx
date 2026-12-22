@@ -4,7 +4,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
+import { QLoader } from './qloader';
+import { near } from './stream';
 import { Builder, Built } from './build';
 import { liftProp } from './propLook';
 import { fit } from '../game/props';
@@ -129,8 +130,7 @@ function Banners() {
   );
 }
 
-const gateLoader = new GLTFLoader();
-gateLoader.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
+const gateLoader = new QLoader(() => near(TQ_POS[0], TQ_POS[1]));
 function Gate() {
   const [obj, setObj] = useState<THREE.Object3D | null>(null);
   useEffect(() => {

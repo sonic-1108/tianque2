@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { capTextures, texCap } from './texcap';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
+import { QLoader } from './qloader';
 import type { Sim } from '../game/sim';
 import type { Fighter } from '../game/types';
 import { giantOf, giantOpen, giantPhase } from '../game/giants';
@@ -656,8 +656,7 @@ export function bodyPath(P: ReturnType<typeof pathLive>, nx: number, nz: number,
 let FILE: Promise<THREE.Object3D> | null = null;
 function load(url: string) {
   if (!FILE) {
-    const l = new GLTFLoader();
-    l.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as any)() : MeshoptDecoder);
+    const l = new QLoader(() => 900);
     FILE = new Promise((res, rej) => l.load(url, (g) => (capTextures(g.scene, texCap('body')), res(g.scene)), undefined, rej));
   }
   return FILE;
