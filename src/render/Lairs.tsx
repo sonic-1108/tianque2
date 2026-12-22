@@ -12,6 +12,8 @@ import type { Room } from '../game/interiors';
 import { LAIRS, lairById, lairDoor, lairDoorAt, lairDoorParts, type Lair } from '../game/lairs';
 import { groundHeight } from '../game/world';
 import { Builder, Built } from './build';
+import { Sky } from 'three-stdlib';
+import { SKY } from './Terrain';
 
 const hash = (a: number, b = 0) => {
   const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -307,9 +309,18 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
   });
   void sim;
   const R = L.R;
+  // open to the sky (gorges, the clouds): a sky of its own wearing the land's sky material, which Climate keeps moving
+  const sky = useMemo(() => {
+    if (L.kind === 'under' || !SKY.sky) return null;
+    const k = new Sky();
+    k.scale.setScalar(20000);
+    k.material = SKY.sky.material;
+    return k;
+  }, [L]);
   return (
     <group position={[room.ox, 0, room.oz]}>
       <Built parts={parts} />
+      {sky && <primitive object={sky} />}
       {/* the floor */}
       {L.kind !== 'sky' && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
@@ -377,11 +388,11 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
           {isle && <mesh geometry={isle} material={rockMat} />}
           <mesh ref={sea} rotation={[-Math.PI / 2, 0, 0]} position={[0, -70, 0]}>
             <planeGeometry args={[3000, 3000]} />
-            <meshBasicMaterial map={clouds()} transparent opacity={0.96} fog={false} />
+            <meshBasicMaterial map={clouds()} color="#b9c6d4" />
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0.7]} position={[0, -34, 0]} scale={[0.55, 0.55, 1]}>
             <planeGeometry args={[3000, 3000]} />
-            <meshBasicMaterial map={clouds()} transparent opacity={0.28} depthWrite={false} fog={false} />
+            <meshBasicMaterial map={clouds()} transparent opacity={0.3} depthWrite={false} />
           </mesh>
           {/* other rocks drifting in the clouds */}
           {[[-120, -30, -90, 14], [140, -42, -40, 20], [60, -20, 150, 10], [-90, -50, 130, 18]].map(([x, y, z, s], k) => (
