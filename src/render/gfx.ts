@@ -108,7 +108,11 @@ export function usePerfPanel() {
     };
   }, []);
 }
-export const DPR: Record<GfxLevel, number | [number, number]> = { high: [1, 1.75], mid: 1, low: 0.75 };
+// (owner 2026-12: everything looked like mosaic: on a 1.65 screen 低 drew 0.45 of the real pixels and stretched them)
+export const DPR: Record<GfxLevel, number | [number, number]> = { high: [1, 2], mid: [1, 1.4], low: 0.75 };
+/** a graphics card of its own (not the laptop's built-in one, not the CPU): never stepped below 中 by itself */
+const strong = () => !GFX.soft && !GFX.igpu && !!GFX.gpu;
+let born = 0;
 
 /** read what the browser really draws with (once, when the canvas is made) */
 export function readGpu(gl: WebGLRenderingContext | WebGL2RenderingContext) {
@@ -158,7 +162,10 @@ export function gfxFrame(dt: number, simMs: number, calls: number, tris: number,
   if (GFX.hist.length > 120) GFX.hist.shift();
   acc = n = worst = simAcc = 0;
   // 自动: four slow seconds in a row step down; twenty fast ones step back up (twice at most, so it can't see-saw)
-  if (GFX.pick === 'auto' && !document.hidden) {
+  // (the first 40 seconds and any second spent loading are not judged: boot, a jump and a new outfit stall on purpose)
+  born ||= now;
+  const busy = now - born < 40000 || (globalThis as any).__T2_HOLDST?.on || ((globalThis as any).__T2_STREAM?.waiting ?? 0) > 6;
+  if (GFX.pick === 'auto' && !document.hidden && !busy) {
     if (GFX.fps < 33) {
       slow++;
       fast = 0;
@@ -166,11 +173,11 @@ export function gfxFrame(dt: number, simMs: number, calls: number, tris: number,
       fast++;
       slow = 0;
     } else slow = fast = 0;
-    if (slow >= 4 && GFX.auto !== 'low') {
+    if (slow >= 4 && GFX.auto !== 'low' && !(strong() && GFX.auto === 'mid')) {
       GFX.auto = GFX.auto === 'high' ? 'mid' : 'low';
       slow = 0;
       notify();
-    } else if (fast >= 20 && GFX.auto !== 'high' && !GFX.soft && GFX.ups < 2) {
+    } else if (fast >= (strong() ? 8 : 20) && GFX.auto !== 'high' && !GFX.soft && (GFX.ups < 2 || strong())) {
       GFX.auto = GFX.auto === 'low' ? 'mid' : 'high';
       GFX.ups++;
       fast = 0;
