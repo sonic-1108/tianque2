@@ -485,6 +485,7 @@ export function Snow({ sim }: { sim: Sim }) {
       }
     });
     const stoneMesh = new THREE.InstancedMesh(rockGeo(1, 7, 0.8), new THREE.MeshStandardMaterial({ color: '#7d786f', roughness: 0.95 }), stones.length);
+    stoneMesh.userData.tag = 'snowrock'; // (穿模 audit: not a solid)
     stones.forEach((m, i) => stoneMesh.setMatrixAt(i, m));
     stoneMesh.castShadow = stoneMesh.receiveShadow = true;
     root.add(stoneMesh);
@@ -576,6 +577,7 @@ export function Snow({ sim }: { sim: Sim }) {
         }
       }
       const im = new THREE.InstancedMesh(geo, ice, list.length);
+      im.userData.tag = 'snowrock'; // (穿模 audit: not a solid)
       list.forEach((m, i) => im.setMatrixAt(i, m));
       root.add(im);
     }
@@ -592,6 +594,7 @@ export function Snow({ sim }: { sim: Sim }) {
         cols.push(new THREE.Color(g, g * 0.98, g * 0.95));
       }
       const im = new THREE.InstancedMesh(rockGeo(1, 13, 0.85), withSnow(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 })), list.length);
+      im.userData.tag = 'snowrock'; // (穿模 audit: not a solid)
       list.forEach((m, i) => {
         im.setMatrixAt(i, m);
         im.setColorAt(i, cols[i]);

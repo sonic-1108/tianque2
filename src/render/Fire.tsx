@@ -112,6 +112,7 @@ export function Fires({ spots }: { spots: FireSpot[] }) {
         side: THREE.DoubleSide,
       });
       const im = new THREE.InstancedMesh(geo, mat, n);
+      im.userData.tag = 'fire'; // (穿模 audit: not a solid)
       const m = new THREE.Matrix4();
       spots.forEach((p, i) => im.setMatrixAt(i, m.makeTranslation(p.x, p.y + lift, p.z)));
       im.frustumCulled = false;

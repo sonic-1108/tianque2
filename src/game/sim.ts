@@ -1,5 +1,6 @@
 // The whole game world, stepped once per frame: the player, the bandits in their dens, projectiles, zones on
 // the ground and the little effects the renderer draws. Pure logic: no React, no three.js.
+import './auditAreas';
 import { denDetour } from './props';
 import { addRep } from './rep';
 import { stepExplore } from './explore';
@@ -2453,3 +2454,14 @@ export function turn(a: number, b: number, step: number) {
   while (d < -Math.PI) d += Math.PI * 2;
   return a + Math.max(-step, Math.min(step, d));
 }
+
+// (test hook, 穿模 audit) would a body standing at (x, z) on the ground be pushed by anything solid?
+(globalThis as any).__T2_SOLID = (x: number, z: number) => {
+  const y = groundHeight(x, z);
+  const p: [number, number, number] = [x, y + 0.05, z];
+  pushOutOfTrees(p);
+  pushOutOfRocks(p);
+  pushOutOfBuildings(p);
+  pushOutOfBreakables(p);
+  return Math.hypot(p[0] - x, p[2] - z) > 0.05 || buildingFloor(x, z, y + 0.05) > y + 0.3;
+};

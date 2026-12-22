@@ -9,11 +9,11 @@ import { mapBig, mapRough, mapSnow, mapWater } from './mapsample';
 import { FISH_SPOT, IN_TOWN, PLACES, PLACE_PARTS, innHouses, nearPlace, placeAt } from './places';
 import { ROOM_Y, roomSolids } from './interiors';
 import { DEN_SOLIDS, MILL_FILE, PROP_DIMS, STALLS, TEAHOUSE, fit, modelPoint } from './props';
-import { GATE_TOWERS, HOME, HOME_D, HOME_W, VILLAGE_PROPS, WALL_RUNS } from './village';
+import { GATE_A, GATE_HALF, WALL_R, GATE_TOWERS, HOME, HOME_D, HOME_W, VILLAGE_PROPS, WALL_RUNS } from './village';
 import { BOARDS, COURT_PIECES, CT_PAD, CT_POS, CT_ROT, CT_Y, ctWorld, nearCourt } from './court';
 import { DRESS_SOLIDS } from './dress';
 import { OUTER_ROADS, TOWNS, outerLand, seamRange } from './outer';
-import { BRIDGE, OUTER_PIECES, OUTER_SOLIDS } from './regions';
+import { BRIDGE, OUTER_LAMPS, OUTER_PIECES, OUTER_SOLIDS } from './regions';
 export { WORLD_R, VILLAGE_R, INNER_R } from './layout';
 
 export const WATER_Y = -2; // lakes fill the ground below this
@@ -28,6 +28,7 @@ const smooth = (e0: number, e1: number, x: number) => {
 };
 
 import { noise } from './noise';
+import OCC from './propocc.json';
 export { noise } from './noise';
 
 /** the raw mountains: rolling ground plus ridged peaks that grow taller away from the village */
@@ -455,6 +456,11 @@ const baseOf = (b: Building) => (b.y0 ??= groundHeight(b.x, b.z));
 // a body only ever looks at the few buildings round it, never the whole list
 const BC = 24;
 let bgrid: Map<number, Building[]> | null = null;
+/** solids worked out in a module that needs the world first (gates.ts): added once, the grid rebuilt on next use */
+export function addSolids(list: Building[]) {
+  BUILDINGS.push(...list);
+  bgrid = null;
+}
 const trig = new WeakMap<Building, [number, number]>();
 function nearBuildings(x: number, z: number): Building[] {
   if (!bgrid) {
@@ -633,9 +639,16 @@ export const BUILDINGS: Building[] = (() => {
   // 青石村's stockade (village.ts): every run of wall blocks; at each gate the two towers block, the road runs between
   for (const [x0, z0, x1, z1] of WALL_RUNS) {
     const L = Math.hypot(x1 - x0, z1 - z0);
-    out.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, rot: Math.atan2(x1 - x0, z1 - z0), hx: 0.35, hz: L / 2 + 0.25, h: 3.6, model: '', scale: 1 });
+    // the logs and, inside them, the plank walk at head height (Stockade.tsx): nobody walks in under it
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, k = 0.5 / Math.hypot(mx, mz);
+    out.push({ x: mx - mx * k, z: mz - mz * k, rot: Math.atan2(x1 - x0, z1 - z0), hx: 0.85, hz: L / 2 + 0.25, h: 3.6, model: '', scale: 1 });
   }
   for (const pair of GATE_TOWERS) for (const [x, z] of pair) out.push({ x, z, rot: Math.atan2(-x, -z), hx: 1.3, hz: 1.3, h: 7.4, model: '', scale: 1 });
+  // the gate doors, swung open outward along the road (render/Stockade.tsx)
+  for (const a of GATE_A) for (const s of [-1, 1]) {
+    const da = a + (s * (GATE_HALF - 0.25)) / WALL_R;
+    out.push({ x: Math.cos(da) * (WALL_R + 2.4), z: Math.sin(da) * (WALL_R + 2.4), rot: -a, hx: GATE_HALF * 0.475, hz: 0.18, h: 3.3, model: '', scale: 1 });
+  }
   // and what stands in its grounds (each once its model is in)
   for (const [file, deg, r, size] of VILLAGE_PROPS) {
     if (!(file in PROP_DIMS)) continue;
@@ -650,6 +663,7 @@ export const BUILDINGS: Building[] = (() => {
   out.push({ x: HOME.x, z: HOME.z, rot: HOME.rot, hx: HOME_W / 2, hz: HOME_D / 2, h: 4.8, model: '', scale: 1 });
   // after 伪帝 (endLayout.ts): the trial tower's walls (its platform is a step) and 巨灵碑
   out.push({ x: TOWER.x, z: TOWER.z, rot: TOWER.rot, hx: 5.2, hz: 5.2, h: TOWER.h, model: '', scale: 1 });
+  out.push({ x: TOWER.x, z: TOWER.z, rot: TOWER.rot, hx: 7, hz: 7, h: 0.6, model: '', scale: 1, y0: groundHeight(TOWER.x, TOWER.z) }); // its platform (Endgame.tsx), stepped onto
   out.push({ x: STELE.x, z: STELE.z, rot: STELE.rot, hx: 1.7, hz: 1.1, h: 7.6, model: '', scale: 1 });
   // the notice boards: their two legs block
   for (const [x, z] of BOARDS) out.push({ x, z, rot: Math.atan2(-x, -z), hx: 1.3, hz: 0.2, h: 2.7, model: '', scale: 1, posts: [[-1.1, 0, 0.18], [1.1, 0, 0.18]] });
@@ -731,8 +745,93 @@ export const BUILDINGS: Building[] = (() => {
     out.push({ x: BRIDGE.x, z: BRIDGE.z, rot: BRIDGE.rot, hx: g.hx, hz: g.hz, h: g.h, model: 'nj-bridge.glb', scale: g.scale, turn: g.turn, lift: g.lift + 0.12 + bottom - y0, posts: [] });
     out.push({ x: BRIDGE.x, z: BRIDGE.z, rot: BRIDGE.rot, hx: g.hx + 1.5, hz: Math.min(1.9, g.hz * 0.55), h: deck - Math.min(y0, WATER_Y - 2), model: '', scale: 1, y0: Math.min(y0, WATER_Y - 2) });
   }
+  // what render/World.tsx VillageDressing lays round the village (same sums): haystacks by the fields, barrels and a
+  // crate by every house.glb, the hay cart
+  {
+    const solid = (x: number, z: number, hx: number, hz: number, h: number, rot = 0, posts?: [number, number, number][]) => out.push({ x, z, rot, hx, hz, h, model: '', scale: 1, posts });
+    const RA = ROADS.map((r) => Math.atan2(r[2][1], r[2][0]));
+    for (let k = 0; k < RA.length; k += 2) {
+      let a0 = RA[k], a1 = RA[(k + 1) % RA.length];
+      if (a1 < a0) a1 += Math.PI * 2;
+      const am = (a0 + a1) / 2, cx = Math.cos(am) * 52, cz = Math.sin(am) * 52, ux = Math.cos(am), uz = Math.sin(am), vx = -uz, vz = ux;
+      for (let h = 0; h < 3; h++) solid(cx + vx * (11 + h * 2.6) + ux * (h - 1) * 3, cz + vz * (11 + h * 2.6) + uz * (h - 1) * 3, 1.3, 1.3, 2.5, 0, [[0, 0, 1.25]]);
+    }
+    out.forEach((h, i) => {
+      if (h.model !== 'house.glb') return;
+      const c = Math.cos(h.rot), sn = Math.sin(h.rot);
+      const at = (lx: number, lz: number): [number, number] => [h.x + lx * c + lz * sn, h.z - lx * sn + lz * c];
+      const side = i % 2 ? 1 : -1;
+      solid(...at(side * (h.hx + 0.8), h.hz - 1), 0.5, 0.5, 1, 0, [[0, 0, 0.42]]);
+      solid(...at(side * (h.hx + 0.9), h.hz - 2.1), 0.5, 0.5, 1, 0, [[0, 0, 0.42]]);
+      solid(...at(-side * (h.hx + 0.9), h.hz - 1.5), 0.5, 0.5, 1.5, h.rot + 0.3);
+    });
+    solid(-7, -6, 1.3, 0.9, 1.3, 0.4);
+    // stone lanterns (Builder.lantern: a 0.9 m base, its cap 0.85 m across at 2.3 m): the court's way and street, the
+    // four lands' towns, 天阙's forecourt
+    const lamp = (x: number, z: number) => solid(x, z, 0.5, 0.5, 2.35, 0, [[0, 0, 0.5]]);
+    for (const lz of [33, 19, 5, -9]) for (const sd of [-1, 1]) lamp(...ctWorld(sd * 14, lz));
+    for (const lz of [64, 80, 96, 112]) for (const sd of [-1, 1]) lamp(...ctWorld(sd * 8.5, lz));
+    for (const [x, z] of OUTER_LAMPS) lamp(x, z);
+    for (const lz of [26, 18, 10]) for (const sd of [-1, 1]) lamp(...tqWorld(sd * 7, lz));
+  }
+  if (!(globalThis as any).__NOOCC) occPass(out);
   return out;
 })();
+
+/** 穿模 audit (owner 2026-12): what a prop's box misses. tools/propocc.mts measured each prop in columns; a column
+ *  outside the box (or in an open prop) whose surface fills any of a body's height (0.55 to 1.7 m over the ground there)
+ *  becomes a round post. Things that move, float or are walked on keep their own rules. */
+function occPass(list: Building[]) {
+  const OCC_SKIP = /^(tg-|dh-boat|inn-boat|nj-bridge|waterwheel|v-stage|v-cart|pavilion|bj-gate)/; // pavilions: walked into, their floor raised; 飞狐关 gate: its doors stand in the road
+  const occCache = new Map<string, Uint32Array>();
+  const extra: Building[] = [];
+  for (const b of list) {
+    const d = (OCC as Record<string, { x0: number; z0: number; c: number; y0: number; y1: number; m: string }>)[b.model];
+    if (!d || OCC_SKIP.test(b.model)) continue;
+    let m = occCache.get(b.model);
+    if (!m) {
+      const bin = atob(d.m), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      occCache.set(b.model, (m = new Uint32Array(u8.buffer)));
+    }
+    const N = 32, c = Math.cos(b.rot), sn = Math.sin(b.rot), y0 = b.y0 ?? groundHeight(b.x, b.z), lift = b.lift ?? 0;
+    const bh = (d.y1 - d.y0) / 32;
+    // columns are merged in blocks of k x k so a post is at least 0.4 m across
+    const cm = d.c * b.scale, K = Math.max(1, Math.ceil(0.4 / cm)), blocks = new Map<number, [number, number, number]>();
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const mk = m[j * N + i];
+        if (!mk) continue;
+        const [lx, lz] = modelPoint(b.model, d.x0 + (i + 0.5) * d.c, d.z0 + (j + 0.5) * d.c, b.scale);
+        if (!b.posts && Math.abs(lx) < b.hx && Math.abs(lz) < b.hz) continue; // the box has it
+        const g = groundHeight(b.x + lx * c + lz * sn, b.z - lx * sn + lz * c);
+        // what fills the body's height there: a run of surface at least half a metre tall (a wall, a post, a rail with
+        // its balusters) blocks; a single thin layer is a floor, a step or a stair's tread (sunk into, never a wall)
+        let run = 0, best = 0;
+        const bm = bh * b.scale;
+        for (let k = 0; k < 32; k++) {
+          const lo = y0 + lift + (d.y0 + k * bh) * b.scale, hi = lo + bm;
+          if (hi <= g + 0.55 || lo >= g + 1.7) continue;
+          if (mk & (1 << k)) best = Math.max(best, (run += Math.min(hi, g + 1.7) - Math.max(lo, g + 0.55)));
+          else run = 0;
+        }
+        if (best < Math.max(0.45, bm * 1.5)) continue;
+        const key = Math.floor(j / K) * 64 + Math.floor(i / K), e = blocks.get(key);
+        if (e) { e[0] += lx; e[1] += lz; e[2]++; } else blocks.set(key, [lx, lz, 1]);
+      }
+    const posts: [number, number, number][] = [];
+    let ext = 0;
+    for (const [sx, sz, n] of blocks.values()) {
+      const r = cm * (0.5 * Math.sqrt(n) + 0.15), lx = sx / n, lz = sz / n;
+      posts.push([lx, lz, r]);
+      ext = Math.max(ext, Math.abs(lx) + r, Math.abs(lz) + r);
+    }
+    if (!posts.length) continue;
+    if (b.posts) b.posts.push(...posts);
+    else extra.push({ x: b.x, z: b.z, rot: b.rot, hx: ext, hz: ext, h: b.h, model: '', scale: 1, posts, y0 });
+  }
+  list.push(...extra);
+}
 /** a point inside a building footprint (and below its roof)? */
 export function inBuilding(x: number, y: number, z: number, pad = 0) {
   for (const b of nearBuildings(x, z)) {

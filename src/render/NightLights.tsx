@@ -171,6 +171,7 @@ export function NightLights({ sim }: { sim: Sim }) {
     const trimMat = new THREE.MeshStandardMaterial({ color: '#1c1410', roughness: 0.5, metalness: 0.2 });
     const make = (list: V3[], s: number, geo: THREE.BufferGeometry = lanternGeo(s), m0: THREE.Material = mat) => {
       const im = new THREE.InstancedMesh(geo, m0, list.length);
+      im.userData.tag = 'lantern'; // (穿模 audit: not a solid)
       const m = new THREE.Matrix4();
       list.forEach((p, i) => im.setMatrixAt(i, m.makeTranslation(p[0], p[1], p[2])));
       im.frustumCulled = false;
@@ -188,6 +189,7 @@ export function NightLights({ sim }: { sim: Sim }) {
     const pg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const pmat = new THREE.MeshBasicMaterial({ map: glowTex(), color: '#ff9a4a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true, toneMapped: false });
     const pools = new THREE.InstancedMesh(pg, pmat, sp.big.length);
+    pools.userData.tag = 'lantern'; // (穿模 audit: not a solid)
     {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(5, 1, 5), v = new THREE.Vector3();
       sp.big.forEach((p, i) => pools.setMatrixAt(i, m.compose(v.set(p[0], groundHeight(p[0], p[2]) + 0.06, p[2]), q, sc)));

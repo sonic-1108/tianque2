@@ -126,6 +126,7 @@ export function Breakables({ sim }: { sim: Sim }) {
     for (const k of ['jar', 'crate', 'barrel', 'basket'] as BrKind[]) {
       const ids = BREAKABLES.filter((b) => b.kind === k).map((b) => b.id);
       const mesh = new THREE.InstancedMesh(geos[k], mats[k], Math.max(1, ids.length));
+      mesh.userData.tag = 'break'; // (穿模 audit: not a solid)
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;

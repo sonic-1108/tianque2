@@ -198,6 +198,7 @@ export function HouseFx({ sim }: { sim: Sim }) {
     const shells = Array.from({ length: MAX_HEADS }, () => add(Object.assign(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), shellM), { visible: false })));
     const im = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => {
       const x = new THREE.InstancedMesh(g, m, n);
+      x.userData.tag = 'fx'; // (穿模 audit: not a solid)
       x.count = 0;
       x.frustumCulled = false;
       return add(x);

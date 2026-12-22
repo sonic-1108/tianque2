@@ -69,6 +69,7 @@ export function Festive({ sim }: { sim: Sim }) {
     const geo = new THREE.LatheGeometry(prof, 12);
     const mat = new THREE.MeshStandardMaterial({ color: '#d4261c', emissive: '#ff4a1a', emissiveIntensity: 0.4, roughness: 0.6 });
     const im = new THREE.InstancedMesh(geo, mat, spots.length);
+    im.userData.tag = 'festive'; // (穿模 audit: not a solid)
     const m = new THREE.Matrix4();
     spots.forEach((p, i) => im.setMatrixAt(i, m.makeTranslation(p[0], p[1], p[2])));
     im.frustumCulled = false;
@@ -80,6 +81,7 @@ export function Festive({ sim }: { sim: Sim }) {
     for (const post of [false, true]) {
       const list = segs.filter((g) => g.post === post);
       const mesh = new THREE.InstancedMesh(cyl, new THREE.MeshStandardMaterial({ color: post ? '#7a2116' : '#3b2a1c', roughness: post ? 0.55 : 0.95, side: THREE.DoubleSide }), list.length);
+      mesh.userData.tag = 'festive'; // (穿模 audit: not a solid)
       list.forEach((g, i) => {
         d.subVectors(g.b, g.a);
         const len = d.length();

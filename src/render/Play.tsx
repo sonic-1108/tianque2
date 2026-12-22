@@ -42,12 +42,14 @@ function Herbs({ sim }: { sim: Sim }) {
     const g = new THREE.SphereGeometry(0.14, 8, 6);
     const m = new THREE.MeshStandardMaterial({ color: '#c8202a', emissive: '#ff3030', emissiveIntensity: 1.4, roughness: 0.5 });
     const mesh = new THREE.InstancedMesh(g, m, sim.herbs.length * 4);
+    mesh.userData.tag = 'herb'; // (穿模 audit: not a solid)
     mesh.frustumCulled = false;
     return mesh;
   }, [sim]);
   const leaves = useMemo(() => {
     const g = new THREE.ConeGeometry(0.09, 0.5, 4);
     const mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: '#2e5a22', roughness: 0.9 }), sim.herbs.length * 4);
+    mesh.userData.tag = 'herb'; // (穿模 audit: not a solid)
     mesh.frustumCulled = false;
     return mesh;
   }, [sim]);
@@ -85,6 +87,7 @@ function Glades({ sim }: { sim: Sim }) {
     const g = new THREE.SphereGeometry(0.05, 5, 4);
     const m = new THREE.MeshBasicMaterial({ color: '#d9ff7a' });
     const mesh = new THREE.InstancedMesh(g, m, GLADES.length * N);
+    mesh.userData.tag = 'herb'; // (穿模 audit: not a solid)
     mesh.frustumCulled = false;
     return mesh;
   }, []);

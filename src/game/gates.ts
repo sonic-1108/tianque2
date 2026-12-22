@@ -7,7 +7,7 @@ import type { Sim } from './sim';
 import { ROAD_N, roadFrame, TQ_ROAD, GD_ARCH_R } from './layout';
 import { PLACES } from './places';
 import { CT_R, CT_ROAD } from './court';
-import { WATER_Y, groundHeight, inBuilding } from './world';
+import { WATER_Y, addSolids, groundHeight, inBuilding } from './world';
 import { SNOW_CAMP } from './snow';
 import { CAMP_GATE } from './snowmap';
 import { save } from './progress';
@@ -107,6 +107,9 @@ export const GATES: Gate[] = (() => {
 
 const D = (s: Sim) => (s.progress.done ??= {}) as Record<string, any>;
 export const lit = (s: Sim, g: Gate) => g.id === 'village' || !!D(s)['gate:' + g.id];
+
+// the four lamp pillars round each gate (render/Gates.tsx) are solid
+addSolids(GATES.map((g) => ({ x: g.x, z: g.z, rot: 0, hx: GATE_R + 0.6, hz: GATE_R + 0.6, h: 1.9, model: '', scale: 1, posts: [0, 1, 2, 3].map((k): [number, number, number] => { const a = g.out + Math.PI / 4 + (k * Math.PI) / 2; return [Math.sin(a) * (GATE_R + 0.3), Math.cos(a) * (GATE_R + 0.3), 0.32]; }) })));
 
 /** every frame or so: light a gate you walk near */
 export function stepGates(s: Sim) {

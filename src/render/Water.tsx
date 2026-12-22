@@ -592,6 +592,7 @@ function flowerGeometry() {
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), E = new THREE.Euler();
 function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, list: { x: number; y: number; z: number; s: number; rot: number; tilt?: number }[]) {
   const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
+  m.userData.tag = 'water'; // (穿模 audit: not a solid)
   m.count = list.length;
   list.forEach((p, i) => {
     E.set(p.tilt ?? 0, p.rot, 0);

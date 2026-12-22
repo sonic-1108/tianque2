@@ -696,6 +696,7 @@ export function Trees() {
         const g = def.grow(0.137 + vi * 0.311 + kind.length * 0.0731);
         const mk = (geo: THREE.BufferGeometry, mat: THREE.Material, attr: THREE.InstancedBufferAttribute, col: THREE.InstancedBufferAttribute, n: number, shadow: boolean) => {
           const im = new THREE.InstancedMesh(geo, mat, n);
+          im.userData.tag = 'flora'; // (穿模 audit: not a solid)
           im.instanceMatrix = attr;
           im.instanceColor = col;
           im.count = n;
@@ -947,6 +948,7 @@ export function Grass({ sim }: { sim: Sim }) {
     const root = new THREE.Group();
     const mk = (geo: THREE.BufferGeometry, mat: THREE.Material, cap: number, tint = true) => {
       const im = new THREE.InstancedMesh(geo, mat, cap);
+      im.userData.tag = 'flora'; // (穿模 audit: not a solid)
       im.count = 0;
       im.frustumCulled = false;
       im.receiveShadow = true;
@@ -1174,6 +1176,7 @@ export function Shrubs() {
       const list = spots.filter((s) => Math.floor(s[2] * 3) === ki).map(([x, z, h]) => [x, z, h, groundHeight(x, z)]);
       const cap = Math.min(list.length, 2500);
       const im = new THREE.InstancedMesh(shrubGeo(0.21 + ki * 0.17, k.cell), leafMat(k.def, 'all'), Math.max(1, cap));
+      im.userData.tag = 'flora'; // (穿模 audit: not a solid)
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.count = 0;

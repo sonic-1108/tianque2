@@ -160,3 +160,5 @@ export async function arrive() {
   }
 }
 (globalThis as any).__T2_HOLDST = HOLD;
+(globalThis as any).__T2_WARM = WARM;
+(globalThis as any).__T2_THREE = THREE;

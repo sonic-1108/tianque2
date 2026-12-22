@@ -393,6 +393,7 @@ function Rocks() {
     const e = new THREE.Euler();
     for (const list of cells.values()) {
       const im = new THREE.InstancedMesh(geo, mat, list.length);
+      im.userData.tag = 'rock'; // (穿模 audit: not a solid)
       list.forEach((r, i) => {
         e.set(r.rx, r.ry, r.rz);
         q.setFromEuler(e);

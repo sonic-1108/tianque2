@@ -108,8 +108,22 @@ export const DEN_SOLIDS: DenSolid[] = (() => {
   // the tents (round: a post as wide as most of the tent) and the watchtower (its four legs)
   for (const dc of DECOR) {
     const g = fit(dc.file, dc.size);
-    if (/tower/.test(dc.file)) out.push({ x: dc.x, z: dc.z, rot: dc.rot, hx: g.hx, hz: g.hz, h: g.h, posts: [[-g.hx * 0.7, -g.hz * 0.7, 0.3], [g.hx * 0.7, -g.hz * 0.7, 0.3], [-g.hx * 0.7, g.hz * 0.7, 0.3], [g.hx * 0.7, g.hz * 0.7, 0.3]] });
-    else out.push({ x: dc.x, z: dc.z, rot: dc.rot, hx: g.hx, hz: g.hz, h: g.h, posts: [[0, 0, Math.min(g.hx, g.hz) * 0.85]] });
+    // (穿模 audit: the tower's braces run between its legs at knee and waist height, so the space between them is closed;
+    // a tent is long, its sloped sides reach the ground front and back; a yurt is round to its rim)
+    if (/tower/.test(dc.file)) {
+      if ((globalThis as any).__TOWERLEGS) out.push({ x: dc.x, z: dc.z, rot: dc.rot, hx: g.hx, hz: g.hz, h: g.h, posts: [[-g.hx * 0.7, -g.hz * 0.7, 0.3], [g.hx * 0.7, -g.hz * 0.7, 0.3], [-g.hx * 0.7, g.hz * 0.7, 0.3], [g.hx * 0.7, g.hz * 0.7, 0.3]] });
+      else {
+        // its braced legs as four big round posts (a body slides round them; a flat box face stopped the men dead)
+        const ax = g.hx * 0.93, az = g.hz * 0.7, r = Math.min(ax, az) * 0.55;
+        out.push({ x: dc.x, z: dc.z, rot: dc.rot, hx: g.hx, hz: g.hz, h: g.h, posts: [[-(ax - r), -(az - r), r], [ax - r, -(az - r), r], [-(ax - r), az - r, r], [ax - r, az - r, r]] });
+      }
+    }
+    else if (/yurt/.test(dc.file)) out.push({ x: dc.x, z: dc.z, rot: dc.rot, hx: g.hx, hz: g.hz, h: g.h, posts: [[0, 0, Math.min(g.hx, g.hz) * 0.98]] });
+    else {
+      // a tent: long, so two round posts along it (front and back), its sides reaching the ground
+      const r = Math.min(g.hx, g.hz) * 0.92, L = Math.max(g.hx, g.hz) * 0.94 - r;
+      out.push({ x: dc.x, z: dc.z, rot: dc.rot, hx: g.hx, hz: g.hz, h: g.h, posts: g.hz > g.hx ? [[0, -L, r], [0, L, r]] : [[-L, 0, r], [L, 0, r]] });
+    }
   }
   return out;
 })();

@@ -236,7 +236,7 @@ export function Built({ parts, shadows = true }: { parts: { m: Mat; g: THREE.Buf
   return (
     <>
       {list.map(({ m, g }, i) => (
-        <mesh key={m + i} geometry={g} material={matOf(m)} castShadow={shadows && m !== 'flame'} receiveShadow />
+        <mesh key={m + i} geometry={g} material={matOf(m)} castShadow={shadows && m !== 'flame'} receiveShadow userData={{ built: m }} />
       ))}
     </>
   );

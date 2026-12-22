@@ -96,7 +96,12 @@ export function Prop({ file, x, z, rot, scale, turn = 0, lift = -0.25 }: { file:
     if (!near) return;
     let alive = true;
     loadProp(file, [x, z])
-      .then((s) => alive && setObj(s.clone()))
+      .then((s) => {
+        if (!alive) return;
+        const o = s.clone();
+        o.userData.file = file; // (the 穿模 audit names what it finds)
+        setObj(o);
+      })
       .catch((e) => console.warn('[tq2] prop', file, e));
     return () => {
       alive = false;

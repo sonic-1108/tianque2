@@ -799,3 +799,18 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   load. 拾荒 `scavWeapon(s, q)` (forge.ts): jars / crates / barrels 2.5% (q 0), chests 45% / caves 70% (q 1 / 2), the
   dungeon's daily haul (q 3); a find no better than the line you own is broken down for its stuff. Look: `TIER_METAL`
   (rough iron, bronze, bright silver, gold) in forgedLook, halo and pulse from 白银, 异象 at 黄金. Test: /tmp-style tier.mts.
+- 穿模巡检 (owner 2026-12: "详细的跑穿模这个事情，当个事办好"): what's drawn against what's solid, everywhere people stand.
+  Audit: scratch /tmp/t/clip.cjs (built game, every area of `auditAreas()` in src/game/auditAreas.ts: village, dens,
+  places, towns, court, 天阙, 雪岭, outer pieces, gates; upward rays on a 2 m grid from the ground through a body's
+  height, a hit where `__T2_SOLID(x, z)` (sim.ts) says nothing solid stands is a clip, grouped by what was hit:
+  Builder meshes carry `userData.built` (their material), props `userData.file`, instanced flora / rocks / lanterns /
+  fire / herbs a `userData.tag` and are skipped). Fixes from it: the stockade's solid covers its plank walk; haystacks,
+  house barrels and crates, the hay cart, the gate doors, the trial tower's platform, every 传送阵's four lamp pillars
+  (gates.ts `addSolids`), stone lanterns (court, towns, 天阙) are solid; den tents are two round posts along their
+  length, watchtowers four big round posts (a flat box face stopped men dead, scratch /tmp/den3.mts 107/111).
+  Props measured: `tools/propocc.mts` writes src/game/propocc.json (each prop in 32 x 32 columns, 32 height bands);
+  world.ts `occPass` turns columns outside a prop's box (or in an open prop) whose surface fills half a metre or more of
+  0.55 to 1.7 m over the ground into round posts (thin layers are floors and steps, left alone). Skipped: tg-*, boats,
+  the bridge, the wheel, the stage, carts, pavilions (raised floors), 飞狐关's gate (its doors stand in the road).
+  Rerun propocc after adding a prop. Village went from 115 clip spots to 4, towns' houses to 0. Left: low steps and
+  floors under 0.6 m (feet sink a little), 天阙's front stairs, the ruin's low rubble.
