@@ -2,7 +2,7 @@
 import * as FOLK_T from './game/furnish';
 import { whistle } from './game/mounts';
 import { twSwapKey } from './net/coop';
-import { DPR, GFX, readGpu, toggleGfxPanel, useGfx } from './render/gfx';
+import { DPR, GFX, readGpu, strongGpu, toggleGfxPanel, useGfx } from './render/gfx';
 import { Perf } from './ui/Perf';
 import { PhotoMode } from './ui/PhotoMode';
 import { loadBrush } from './render/brush';
@@ -152,7 +152,7 @@ export function App() {
         <>
           <Canvas
             shadows
-            dpr={DPR[gfx]}
+            dpr={gfx === 'high' && !strongGpu() ? [1, 1.6] : DPR[gfx]}
             camera={{ fov: 62, near: 0.15, far: 2000 }}
             gl={GL_OPTS}
             onCreated={({ gl, scene }) => {

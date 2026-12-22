@@ -111,7 +111,9 @@ export function usePerfPanel() {
 // (owner 2026-12: everything looked like mosaic: on a 1.65 screen 低 drew 0.45 of the real pixels and stretched them)
 export const DPR: Record<GfxLevel, number | [number, number]> = { high: [1, 2], mid: [1, 1.4], low: 0.75 };
 /** a graphics card of its own (not the laptop's built-in one, not the CPU): never stepped below 中 by itself */
-const strong = () => !GFX.soft && !GFX.igpu && !!GFX.gpu;
+// (a named card of its own: NVIDIA, a Radeon RX, Intel Arc, or Apple's larger chips. Safari only says "Apple GPU" and a
+// base MacBook shares 8 GB with the system: it keeps the light copies and 1024 textures, so the tab isn't killed for memory)
+const strong = () => !GFX.soft && !GFX.igpu && /nvidia|geforce|rtx|gtx|radeon rx|radeon pro|arc\(tm\) a|arc a\d|apple m\d+ (pro|max|ultra)/i.test(GFX.gpu);
 /** a graphics card of its own: near bodies wear their full files (geometry and textures), not the light copies */
 export const strongGpu = () => strong() && gfxLevel() !== 'low';
 let born = 0;
