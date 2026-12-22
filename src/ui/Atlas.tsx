@@ -3,7 +3,7 @@
 // prizes. Forging and reforging only at the smithy (`make`); wearing anywhere. Logic in game/forge.ts, data in mats.ts.
 import { useId, useState } from 'react';
 import type { Sim } from '../game/sim';
-import { AFFINITY, EL, ELS, FORM_NAME, FORM_OF, GRADE_NAME, LINE_FORM, MATS, PAIRED, RESONANCE, STAGES, TIERS, nextTier, prevTier, fwArt, fwId, fwName, holdsLine, matId, matName, recipe, BASE_MATS, type El, type Form } from '../game/mats';
+import { AFFINITY, EL, ELS, FORM_NAME, FORM_OF, GRADE_NAME, LINE_FORM, MATS, PAIRED, RESONANCE, STAGES, TIERS, nextTier, prevTier, fwArt, fwId, fwName, formOf, holdsLine, matId, matName, recipe, BASE_MATS, type El, type Form } from '../game/mats';
 import { fwBlock, fwForge, houseOf, ownedStage, wielded } from '../game/forge';
 import { GEAR, SLOT_NAME, equipped, forge, forgeBlock, gearName, owned, wear, type Slot } from '../game/jianghu';
 import { bag, purse } from '../game/play';
@@ -303,7 +303,7 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
 
 function Detail({ sectionId, sim, make, el, n, onForge, onWear }: { sectionId: string; sim: Sim; make: boolean; el: El; n: number; onForge: (msg: string) => void; onWear: () => void }) {
   const P = sim.progress, B = bag(P), E = EL[el], st = STAGES[n - 1];
-  const house = houseOf(P), form = LINE_FORM[el], res = AFFINITY[house ?? ''] === el;
+  const house = houseOf(P), form = formOf(house), res = AFFINITY[house ?? ''] === el;
   const have = ownedStage(P, el), mine = have >= n, id = fwId(el, n);
   const why = mine ? null : fwBlock(sim, el, n, make);
   const R = recipe(el, n);
@@ -320,7 +320,6 @@ function Detail({ sectionId, sim, make, el, n, onForge, onWear }: { sectionId: s
       <div className="ad-sub">
         {E.name}系 · {st.name} · {FORM_NAME[form]}
         {house && PAIRED.has(house) && FORM_OF[house] === form ? '（一对）' : ''}
-        {!holdsLine(house, el) && <span className="ad-note">（你的职业不拿{FORM_NAME[form]}：手里还是原来的兵器，带上{E.name}系的光和特效）</span>}
         {res && <b className="ag-aff">本命共鸣：特效强 {Math.round((RESONANCE - 1) * 100)}%</b>}
       </div>
       <div className="ad-stats">
