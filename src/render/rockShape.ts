@@ -19,7 +19,7 @@ export function lumpGeo(seed: number, detail = 3): THREE.BufferGeometry {
     }
     g.computeVertexNormals();
     const uv: number[] = [];
-    for (let i = 0; i < P.count; i++) uv.push((P.getX(i) + P.getZ(i)) * 0.6, P.getY(i) * 0.6);
+    for (let i = 0; i < P.count; i++) uv.push((P.getX(i) + P.getZ(i)) * 1.4, P.getY(i) * 1.4);
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     cache.set(key, g);
   }
