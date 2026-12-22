@@ -231,22 +231,8 @@ export function stepLairs(s: Sim, dt: number) {
   S.t -= dt;
   if (S.t > 0) return;
   S.t = 0.5;
-  const D = done(s);
-  // the first time into a lair: what the place is, and how its boss is called
-  if (inL && !D['lair:' + inL.id]) {
-    D['lair:' + inL.id] = 1;
-    D['lairf:' + inL.id] = 1;
-    s.pushNote({ title: `${LAIR_KIND_NAME[inL.kind]} · ${inL.name}`, text: `${inL.intro}\n\n${RITES[inL.id].hint}` });
-  }
+  lairFinds(s);
   for (const L of LAIRS) {
-    // come upon its way in while roaming: from then on it's on the map
-    if (!D['lairf:' + L.id] && s.indoor < 0) {
-      const d = lairDoor(L);
-      if (Math.hypot(p.pos[0] - d.x, p.pos[2] - d.z) < 18) {
-        D['lairf:' + L.id] = 1;
-        s.toast(`你发现了一处${LAIR_KIND_NAME[L.kind]}的入口：${L.name}。`);
-      }
-    }
     const st = riteOf(s, L.id), f = bossOf(s, L);
     if (!f || !st.summoned) continue;
     const R = R_OF(L);
@@ -267,6 +253,26 @@ export function stepLairs(s: Sim, dt: number) {
     if (st.alone > 60) {
       hide(f);
       Object.assign(st, { summoned: false, seq: [], moon: 0, alone: 0, at: st.at.map(() => -1e9), done: st.done.map(() => false) });
+    }
+  }
+}
+
+/** coming upon a way in (then it's on the map) and the first time into a lair (its card); a 联机 guest runs this too */
+export function lairFinds(s: Sim) {
+  const D = done(s), p = s.player;
+  const inR = s.indoor >= 0 ? ROOMS[s.indoor] : null, inL = lairById(inR?.lair);
+  if (inL && !D['lair:' + inL.id]) {
+    D['lair:' + inL.id] = 1;
+    D['lairf:' + inL.id] = 1;
+    s.pushNote({ title: `${LAIR_KIND_NAME[inL.kind]} · ${inL.name}`, text: `${inL.intro}\n\n${RITES[inL.id].hint}` });
+  }
+  if (s.indoor >= 0) return;
+  for (const L of LAIRS) {
+    if (D['lairf:' + L.id]) continue;
+    const d = lairDoor(L);
+    if (Math.hypot(p.pos[0] - d.x, p.pos[2] - d.z) < 18) {
+      D['lairf:' + L.id] = 1;
+      s.toast(`你发现了一处${LAIR_KIND_NAME[L.kind]}的入口：${L.name}。`);
     }
   }
 }

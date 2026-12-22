@@ -18,7 +18,8 @@ import { kitCarries, kitOf, kitWorld } from '../game/kit';
 import { GATES, gateAt, lit, stepGates } from '../game/gates';
 import { ROOMS, roomAt } from '../game/interiors';
 import { DG, dgDo, dgTouch, pushGates } from '../game/dungeon';
-import { riteDo, riteTouch } from '../game/lairPlay';
+import { lairFinds, riteDo, riteOf, riteTouch } from '../game/lairPlay';
+import { LAIRS } from '../game/lairs';
 import { twApply, twBusy, twDo, twGuestStep, twSnap, twSpd, twSwap, twTouch } from '../game/twin';
 import { stepExplore } from '../game/explore';
 import { doFurn, furnNear, furnTouch } from '../game/furnish';
@@ -763,6 +764,14 @@ function newThings(s: Sim, near: (f: Fighter) => boolean, guests: Fighter[], slo
     dg: run ? { ...run, hurt: {} } : null,
     tw: twSnap(s),
     sand: r2((s as any).lp?.sand ?? 0),
+    // 首领巢穴: the rite of each lair someone is in (candles lit, spears pulled ...), so guests see it as it stands
+    lr: LAIRS.filter((L) => {
+      const R = ROOMS.find((r) => r.lair === L.id);
+      return R && [s.player, ...s.guestBodies].some((b) => roomAt(b.pos[0], b.pos[2])?.id === R.id);
+    }).map((L) => {
+      const st = riteOf(s, L.id);
+      return [L.id, st.at.map((t) => r1(Math.min(999, s.time - t))), st.done.map((d) => (d ? 1 : 0)), r1(st.moon), st.summoned ? 1 : 0];
+    }),
     bm,
     // the world's own happenings: a 奇遇 under way, the false court's patrols, checkpoints, raids and the band after me
     wev: s.ev.cur ? { ...s.ev.cur } : null,
@@ -1032,6 +1041,13 @@ function applySnap(s: Sim, m: any) {
   DG(s).run = m.dg ? { ...m.dg, room: m.dg.room } : null;
   twApply(s, m.tw ?? null, mapId);
   if (S.lp) S.lp.sand = m.sand ?? 0;
+  for (const [id, ages, dn, moon, sum] of (m.lr ?? []) as [string, number[], number[], number, number][]) {
+    const st = riteOf(s, id);
+    st.at = ages.map((a) => s.time - a);
+    st.done = dn.map((d) => !!d);
+    st.moon = moon;
+    st.summoned = !!sum;
+  }
   const minds = new Map<number, [number, number]>((m.bm ?? []).map((r: number[]) => [mapId(r[0]), [r[1], r[2]]]));
   for (const f of s.fighters) {
     if (!(f as any).boss) continue;
@@ -1162,6 +1178,11 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
   if (inp.interact && s.touch?.kind === 'gate' && !s.game) s.game = { kind: 'gates', from: GATES[s.touch.id].id } as any;
   else if (inp.interact && s.touch && s.touch.kind !== 'gate') coop.relay?.send({ t: 'use', gid: coop.gid });
   else guestFolk(s, inp.interact && !gate);
+  // 首领巢穴: ways in come upon, and a lair's card the first time in (on my own save)
+  if ((((s as any).lairFindT = ((s as any).lairFindT ?? 0) - dt)) <= 0) {
+    (s as any).lairFindT = 0.5;
+    lairFinds(s);
+  }
   // my own errands' places to reach, and the way someone pointed me (errands.ts, folk.ts)
   stepErrands(s, dt);
   stepWay(s);
