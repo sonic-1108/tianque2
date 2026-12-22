@@ -14,7 +14,7 @@ import { CT_ROT, HALL_DOOR, ctWorld } from './court';
 import { PLACES, placeAt, type Place } from './places';
 import { FOLK, type Folk } from './places';
 import { REALMS, openSpots, realmById, roomSplat } from './realms';
-import { LAIRS, LAIR_AT, lairById, lairDoor, lairExit, lairRoomH, lairRoomW, lairSpawn, lairWalls } from './lairs';
+import { LAIRS, LAIR_AT, lairById, lairDoor, lairExit, lairRoomH, lairRoomW, lairSpawn, lairSolids } from './lairs';
 
 /** furniture, by what it is: its footprint (half sizes) and height. render/Interiors.tsx draws each kind */
 export const FURN = {
@@ -355,7 +355,7 @@ export const ROOMS: Room[] = (() => {
   // 首领巢穴 (lairs.ts): last of all
   LAIRS.forEach((L, k) => {
     const [ox, oz] = LAIR_AT(k), w = lairRoomW(L), dr = lairDoor(L);
-    out.push({ id: out.length, name: L.name, theme: 'lair', ox, oz, w, d: w, h: lairRoomH(L), door: [dr.x, dr.z], doorYaw: dr.yaw, furn: [], floor: 'stone', wall: 'wall', walls: lairWalls(L), lair: L.id });
+    out.push({ id: out.length, name: L.name, theme: 'lair', ox, oz, w, d: w, h: lairRoomH(L), door: [dr.x, dr.z], doorYaw: dr.yaw, furn: [], floor: 'stone', wall: 'wall', walls: lairSolids(L), lair: L.id });
   });
   return out;
 })();

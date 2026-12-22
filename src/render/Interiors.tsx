@@ -456,7 +456,7 @@ export function Interiors({ sim }: { sim: Sim }) {
   const r = room >= 0 ? ROOMS[room] : null;
   const dungeon = !!r && (!!dgById(r.theme) || r.theme === 'twin');
   const parts = useMemo(() => (r && !r.realm && !r.lair && !dungeon ? buildRoom(r) : null), [r, dungeon]);
-  if (r?.lair) return <LairScene room={r} sim={sim} />;
+  if (r?.lair) return <LairScene key={r.id} room={r} sim={sim} />;
   if (r?.realm) return <RealmScene room={r} sim={sim} />;
   if (r && r.theme === 'twin') return <TwinScene room={r} sim={sim} />;
   if (r && dungeon) return <DungeonScene room={r} sim={sim} />;

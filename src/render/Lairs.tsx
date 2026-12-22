@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import type { Room } from '../game/interiors';
-import { LAIRS, lairById, lairDoor, lairDoorAt, lairDoorParts, type Lair } from '../game/lairs';
+import { LAIRS, RITES, lairById, lairDoor, lairDoorAt, lairDoorParts, type Lair } from '../game/lairs';
+import { BELL_GLYPH, bellOrder, riteOf } from '../game/lairPlay';
 import { groundHeight } from '../game/world';
 import { Builder, Built } from './build';
 import { Sky } from 'three-stdlib';
@@ -283,6 +284,186 @@ function Flags({ R }: { R: number }) {
   );
 }
 
+function glyphTex(text: string, w = 256, h = 128, bg = '#3a2a18', fg = '#f0d08a') {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = fg;
+  g.font = `bold ${Math.floor(h * 0.62)}px TQKai, "KaiTi", "STKaiti", serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, w / 2, h / 2 + 4);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+/** the things a lair's boss is called out with, drawn as they stand (lit, struck, pulled, burned) */
+function RiteThings({ L, sim }: { L: Lair; sim: Sim }) {
+  const rite = RITES[L.id];
+  const flames = useRef<(THREE.Object3D | null)[]>([]);
+  const gone = useRef<(THREE.Object3D | null)[]>([]);
+  const glow = useRef<THREE.Mesh>(null);
+  const plaque = useRef<THREE.MeshBasicMaterial>(null);
+  const bellTex = useMemo(() => (rite.kind === 'gongs' ? BELL_GLYPH.map((g) => glyphTex(g, 128, 128, '#b08a3a', '#3a2008')) : []), [rite.kind]);
+  const lastDay = useRef(-1);
+  useFrame(() => {
+    const st = riteOf(sim, L.id), t = sim.time;
+    if (rite.kind === 'candles' || rite.kind === 'conch')
+      flames.current.forEach((o, k) => o && (o.visible = !st.summoned && t - st.at[k] < (rite.kind === 'candles' ? 25 : 30)));
+    if (rite.kind === 'spears' || rite.kind === 'nests')
+      gone.current.forEach((o, k) => {
+        if (!o) return;
+        if (rite.kind === 'spears') o.visible = !st.done[k];
+        else o.scale.setScalar(st.done[k] ? 0.55 : 1);
+      });
+    if (glow.current) (glow.current.material as THREE.MeshBasicMaterial).opacity = st.summoned ? 0 : Math.max(0, Math.min(1, st.moon / 8)) * 0.8;
+    if (rite.kind === 'gongs' && plaque.current && sim.clock.day !== lastDay.current) {
+      lastDay.current = sim.clock.day;
+      const o = bellOrder(sim.clock.day);
+      plaque.current.map?.dispose();
+      plaque.current.map = glyphTex(o.map((k) => BELL_GLYPH[k]).join(' '), 384, 128, '#4a3a22', '#f6d890');
+      plaque.current.needsUpdate = true;
+    }
+  });
+  const P = rite.pts;
+  if (rite.kind === 'candles')
+    return (
+      <>
+        {P.map(([x, z], k) => (
+          <group key={k} position={[x, 0, z]}>
+            <mesh position={[0, 0.7, 0]} castShadow>
+              <cylinderGeometry args={[0.16, 0.24, 1.4, 10]} />
+              <meshStandardMaterial color="#e8dcc4" roughness={0.7} />
+            </mesh>
+            <mesh position={[0, 0.06, 0]}>
+              <cylinderGeometry args={[0.45, 0.5, 0.12, 12]} />
+              <meshStandardMaterial color="#3a2a22" roughness={0.9} />
+            </mesh>
+            <group ref={(o) => (flames.current[k] = o)} visible={false}>
+              <mesh position={[0, 1.6, 0]}>
+                <sphereGeometry args={[0.16, 10, 8]} />
+                <meshBasicMaterial color="#ff4a20" />
+              </mesh>
+              <pointLight position={[0, 1.8, 0]} color="#ff3a1a" intensity={14} distance={9} decay={1.6} />
+            </group>
+          </group>
+        ))}
+      </>
+    );
+  if (rite.kind === 'moon')
+    return (
+      <mesh ref={glow} rotation={[-Math.PI / 2, 0, 0]} position={[P[0][0], 0.06, P[0][1]]}>
+        <ringGeometry args={[4.2, 5, 48]} />
+        <meshBasicMaterial color="#dff0ff" transparent opacity={0} depthWrite={false} />
+      </mesh>
+    );
+  if (rite.kind === 'gongs')
+    return (
+      <>
+        {P.slice(0, 3).map(([x, z], k) => (
+          <group key={k} position={[x, 0, z]} rotation={[0, Math.atan2(x, z), 0]}>
+            {[-1.1, 1.1].map((sx) => (
+              <mesh key={sx} position={[sx, 1.6, 0]} castShadow>
+                <boxGeometry args={[0.22, 3.2, 0.22]} />
+                <meshStandardMaterial color="#5a3a22" roughness={0.8} />
+              </mesh>
+            ))}
+            <mesh position={[0, 3.2, 0]} castShadow>
+              <boxGeometry args={[2.7, 0.24, 0.3]} />
+              <meshStandardMaterial color="#5a3a22" roughness={0.8} />
+            </mesh>
+            <mesh position={[0, 1.8, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.85, 0.85, 0.12, 32]} />
+              <meshStandardMaterial color="#b08a3a" roughness={0.35} metalness={0.85} />
+            </mesh>
+            <mesh position={[0, 1.8, 0.07]}>
+              <planeGeometry args={[0.9, 0.9]} />
+              <meshBasicMaterial map={bellTex[k]} transparent opacity={0.9} />
+            </mesh>
+          </group>
+        ))}
+        <group position={[P[3][0], 0, P[3][1]]}>
+          <mesh position={[0, 0.9, 0]} castShadow>
+            <boxGeometry args={[1.6, 1.8, 0.3]} />
+            <meshStandardMaterial color="#7a6330" roughness={0.4} metalness={0.7} />
+          </mesh>
+          <mesh position={[0, 1.15, -0.16]} rotation={[0, Math.PI, 0]}>
+            <planeGeometry args={[1.4, 0.48]} />
+            <meshBasicMaterial ref={plaque} />
+          </mesh>
+        </group>
+      </>
+    );
+  if (rite.kind === 'offer')
+    return (
+      <mesh position={[P[0][0], 0.95, P[0][1] - 1.4]}>
+        <cylinderGeometry args={[0.38, 0.22, 0.22, 20, 1, true]} />
+        <meshStandardMaterial color="#dcdcd8" roughness={0.2} metalness={0.9} side={THREE.DoubleSide} />
+      </mesh>
+    );
+  if (rite.kind === 'spears')
+    return (
+      <>
+        {P.map(([x, z], k) => (
+          <group key={k} ref={(o) => (gone.current[k] = o)} position={[x, 0, z]} rotation={[0.18 * Math.sin(k * 2.3), k, 0.15 * Math.cos(k * 1.7)]}>
+            <mesh position={[0, 1.3, 0]} castShadow>
+              <cylinderGeometry args={[0.045, 0.05, 2.6, 6]} />
+              <meshStandardMaterial color="#4a3020" roughness={0.9} />
+            </mesh>
+            <mesh position={[0, 2.75, 0]} castShadow>
+              <coneGeometry args={[0.09, 0.4, 6]} />
+              <meshStandardMaterial color="#6a5a48" roughness={0.6} metalness={0.5} />
+            </mesh>
+            <mesh position={[0, 2.45, 0]}>
+              <sphereGeometry args={[0.13, 6, 5]} />
+              <meshStandardMaterial color="#6a1a12" roughness={1} />
+            </mesh>
+          </group>
+        ))}
+      </>
+    );
+  if (rite.kind === 'nests')
+    return (
+      <>
+        {P.map(([x, z], k) => (
+          <group key={k} ref={(o) => (gone.current[k] = o)} position={[x, 0, z]}>
+            <mesh position={[0, 0.9, 0]} scale={[1, 1.3, 1]} castShadow>
+              <sphereGeometry args={[0.9, 14, 10]} />
+              <meshStandardMaterial color="#5a4a2a" roughness={1} />
+            </mesh>
+            <mesh position={[0, 1.2, 0.82]}>
+              <circleGeometry args={[0.22, 12]} />
+              <meshBasicMaterial color="#0c0a04" />
+            </mesh>
+          </group>
+        ))}
+      </>
+    );
+  // conches on the shore
+  return (
+    <>
+      {P.map(([x, z], k) => (
+        <group key={k} position={[x, 0, z]} rotation={[0, k * 2, 0]}>
+          <mesh position={[0, 0.35, 0]}>
+            <dodecahedronGeometry args={[0.7, 0]} />
+            <meshStandardMaterial color="#4a5658" roughness={1} />
+          </mesh>
+          <mesh position={[0, 0.95, 0]} rotation={[0, 0, Math.PI / 2.4]} castShadow>
+            <coneGeometry args={[0.32, 1.1, 14, 1]} />
+            <meshStandardMaterial color="#e8c8b8" roughness={0.35} />
+          </mesh>
+          <group ref={(o) => (flames.current[k] = o)} visible={false}>
+            <pointLight position={[0, 1.6, 0]} color="#8ae0ff" intensity={10} distance={8} decay={1.6} />
+          </group>
+        </group>
+      ))}
+    </>
+  );
+}
+
 /** the lair you're in */
 export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
   const L = lairById(room.lair)!;
@@ -320,6 +501,7 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
   return (
     <group position={[room.ox, 0, room.oz]}>
       <Built parts={parts} />
+      <RiteThings L={L} sim={sim} />
       {sky && <primitive object={sky} />}
       {/* the floor */}
       {L.kind !== 'sky' && (

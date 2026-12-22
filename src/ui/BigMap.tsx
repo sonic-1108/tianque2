@@ -299,6 +299,7 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
           for (const b of LPP.beds) label('珠', X(b.x), Z(b.z) + 4 * u, 11, '#cfe8ff');
           // 首领巢穴 (lairs.ts): 地 谷 天 by the camps whose great boss waits there
           for (const L of LAIRS) {
+            if (!(sim.progress.done as any)?.['lairf:' + L.id]) continue; // only once come upon (owner: no pointing at bosses)
             const dr = lairDoor(L);
             label(L.kind === 'under' ? '地' : L.kind === 'sky' ? '天' : '谷', X(dr.x), Z(dr.z) + 4 * u, 13, '#ff7a5a');
           }

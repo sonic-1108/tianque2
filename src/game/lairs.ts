@@ -52,6 +52,31 @@ export const LAIRS: Lair[] = [
     intro: '潮水退下去，崖脚露出一个海蚀洞。洞里一副巨鲸的骨架拱成穹顶，海水在暗处翻着白，邓沧澜站在鲸骨底下。',
   },
 ];
+/** 召唤 (owner: a boss doesn't wait in plain sight; each lair has its own odd way to call it out). Room-local points. */
+export type RiteKind = 'candles' | 'moon' | 'gongs' | 'offer' | 'spears' | 'nests' | 'conch';
+export interface Rite {
+  kind: RiteKind;
+  /** the things to touch (F), or the spot to stand on (moon) */
+  pts: [number, number][];
+  /** what the place says when you look round it (the first time in, and at its plaque) */
+  hint: string;
+}
+export const RITES: Record<string, Rite> = {
+  // 以血点烛: four bone candles round the pool, each lit with your own blood; all four burning at once
+  xueku: { kind: 'candles', pts: [[11, -22], [-11, -22], [0, -11], [0, -33]], hint: '血池四角立着四根骨烛，烛芯是干的。烛台上刻着一行小字：以血为油。' },
+  // 月下立冰: at night, stand on the frozen pond under the moon
+  hanyue: { kind: 'moon', pts: [[12, -14]], hint: '冰面上一圈爪印，围着湖心。白天这里什么都没有。老猎人说，天狼只在月下出来。' },
+  // 三钟之序: three bronze bells, struck in the order the plaque gives that day
+  tongtai: { kind: 'gongs', pts: [[-15, -6], [15, -6], [0, -26], [0, 30]], hint: '台上三口铜钟，分刻天、地、人。台边一块铜牌，刻着今天的次序。敲错了，铜台会咬人。' },
+  // 敬天: a bowl of 马奶酒 into the silver bowl at the obo
+  yingtai: { kind: 'offer', pts: [[0, -19.5]], hint: '敖包前摆着一只空银碗。草原人敬长生天，用的是马奶酒。' },
+  // 拔枪: five old spears driven into the sand, the dead men's; pull them all and he comes for them
+  heifeng: { kind: 'spears', pts: [[12, 0], [3.7, 11.4], [-9.7, 7], [-9.7, -7], [3.7, -11.4]], hint: '峡底插着五杆锈枪，枪缨早烂了。拓跋烈的枪阵，死人的枪他也要收回去。' },
+  // 焚巢: burn her three gu nests
+  zhanggu: { kind: 'nests', pts: [[-12, 8], [14, -6], [-6, -14]], hint: '三个蛊巢挂在毒潭边上，嗡嗡作响。烧了她的巢，她自己会出来。' },
+  // 三螺唤潮: blow the three conches on the shore, all within half a minute
+  jingku: { kind: 'conch', pts: [[-19, -9], [19, -9], [-14, 14]], hint: '海边三只大海螺，被人用铁链锁在礁石上。渔民说，三螺齐鸣，鲸王听得见。' },
+};
 export const LAIR_KIND_NAME: Record<LairKind, string> = { under: '地下', valley: '山谷', sky: '天上' };
 /** each lair's place off the map (after the dungeons and 天工阙) */
 export const LAIR_AT = (k: number): [number, number] => [7200 + (k % 4) * 160, 7200 + Math.floor(k / 4) * 160];
@@ -94,4 +119,18 @@ export function lairDoorAt(L: Lair, lx: number, lz: number): [number, number] {
   const d = lairDoor(L), fx = Math.sin(d.yaw), fz = Math.cos(d.yaw); // +z of the frame: the way out
   // +x of the frame: +z turned a quarter right
   return [d.x + lx * fz + lz * fx, d.z - lx * fx + lz * fz];
+}
+/** the ring plus the solid things of its rite (bell frames, the plaque, the candle stands, the obo), room-local boxes */
+export function lairSolids(L: Lair) {
+  const out = lairWalls(L);
+  const r = RITES[L.id];
+  const box = (x: number, z: number, hx: number, hz: number, h: number, rot = 0) => out.push({ x, z, hx, hz, h, rot });
+  if (r.kind === 'gongs') {
+    r.pts.slice(0, 3).forEach(([x, z]) => box(x, z, 1.3, 0.3, 3.4, Math.atan2(x, z)));
+    box(r.pts[3][0], r.pts[3][1], 0.8, 0.25, 1.8);
+  }
+  if (r.kind === 'candles') r.pts.forEach(([x, z]) => box(x, z, 0.3, 0.3, 1.6));
+  if (r.kind === 'offer') box(0, -L.R + 5, 3.2, 3.2, 4.5); // the obo (render/Lairs.tsx)
+  if (r.kind === 'conch') r.pts.forEach(([x, z]) => box(x, z, 0.7, 0.7, 0.9));
+  return out;
 }

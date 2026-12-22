@@ -324,7 +324,7 @@ export function makeHerbs(): Herb[] {
 }
 export { BOARDS, DRUM };
 
-export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn' | 'twmirror' | 'twwinch' | 'twcore' | 'twchest' | 'twexit' | 'bell'; id: number; label: string };
+export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn' | 'twmirror' | 'twwinch' | 'twcore' | 'twchest' | 'twexit' | 'bell' | 'rite'; id: number; label: string };
 /** what's within reach to do something with (when nobody is there to talk to and no door) */
 export function touchable(s: Sim): Touch | null {
   const p = s.player.pos;
@@ -341,7 +341,11 @@ export function touchable(s: Sim): Touch | null {
   // 副本: levers, cranks, braziers, the chest, the rope out
   const dt0 = dgTouch(s);
   if (dt0) return { kind: dt0.kind, id: dt0.id, label: dt0.label };
-  if (s.indoor >= 0) return null;
+  // 首领巢穴's things to call the boss out with (lairPlay.ts, installed on the sim)
+  if (s.indoor >= 0) {
+    const rt = (s as any).riteTouch?.(s);
+    return rt ? { kind: 'rite', id: rt.id, label: rt.label } : null;
+  }
   let best: Touch | null = null, bd = 9;
   const offer = (t: Touch, d: number, r: number) => {
     if (d < r && d < bd) {
@@ -466,6 +470,10 @@ export function doTouch(s: Sim, t: Touch) {
       return;
     case 'bell':
       (s as any).hzRing?.(s);
+      return;
+    case 'rite':
+      (s as any).riteDo?.(s, t.id);
+      save(P);
       return;
     case 'gate':
       s.game = { kind: 'gates', from: GATES[t.id].id };
