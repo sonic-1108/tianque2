@@ -16,6 +16,9 @@ export const STREAM = {
   running: 0,
   waiting: 0,
 };
+/** downloads that stalled and were dropped (tried again by the caller) */
+export const STATS = { stalls: 0 };
+(globalThis as any).__T2_STREAMST = STATS;
 export const LO_TIER = 0, HI_TIER = 100000;
 /** a priority from a spot: how far it is from you (lower goes first) */
 export const near = (x: number, z: number, tier = LO_TIER) => tier + Math.hypot(x - STREAM.at[0], z - STREAM.at[1]);
@@ -61,15 +64,63 @@ export function queued<T>(prio: () => number, run: () => Promise<T>): Promise<T>
 }
 
 /** the bytes of a file, when its turn comes (only the download waits in line; reading it happens after) */
+/** read a response's body, giving up when no bytes come for `idle` ms (a slow line from China leaves bodies hanging
+ *  mid-download for good: the headers come, then nothing, and the queue's four slots stayed held for ever) */
+async function readBody(r: Response, ac: AbortController, idle: number) {
+  if (!r.body || !(r.body as any).getReader) return r.arrayBuffer();
+  const rd = r.body.getReader();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    let tm: any;
+    const step = await Promise.race([
+      rd.read(),
+      new Promise<null>((res) => (tm = setTimeout(() => res(null), idle))),
+    ]);
+    clearTimeout(tm);
+    if (!step) {
+      ac.abort();
+      throw new Error('stalled');
+    }
+    if (step.done) break;
+    parts.push(step.value);
+    n += step.value.length;
+  }
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) out.set(p, o), (o += p.length);
+  return out.buffer;
+}
+
+async function fetchOnce(url: string) {
+  const ac = new AbortController();
+  // (no answer at all in 20 s counts as stalled too)
+  const tm = setTimeout(() => ac.abort(), 20000);
+  try {
+    const r = await fetch(url, { signal: ac.signal });
+    clearTimeout(tm);
+    // (a server that answers a missing file with its index page counts as missing too)
+    const html = /text\/html/.test(r.headers.get('content-type') ?? '');
+    if (!r.ok || html) throw Object.assign(new Error(r.status + ' ' + url), { response: { status: html ? 404 : r.status } });
+    return await readBody(r, ac, 12000);
+  } finally {
+    clearTimeout(tm);
+  }
+}
+/** the bytes of a file, when its turn comes; a stalled or dropped download is started again (three tries) */
 export function fetchBytes(url: string, prio: () => number) {
-  return queued(prio, () =>
-    fetch(url).then((r) => {
-      // (a server that answers a missing file with its index page counts as missing too)
-      const html = /text\/html/.test(r.headers.get('content-type') ?? '');
-      if (!r.ok || html) throw Object.assign(new Error(r.status + ' ' + url), { response: { status: html ? 404 : r.status } });
-      return r.arrayBuffer();
-    }),
-  );
+  return queued(prio, async () => {
+    for (let k = 0; ; k++) {
+      try {
+        return await fetchOnce(url);
+      } catch (e: any) {
+        if (e?.response || k >= 2) throw e;
+        STATS.stalls++;
+        console.warn('[tq2] download stalled, again', url.split('/').slice(-2).join('/'));
+        await new Promise((r) => setTimeout(r, 1000 + k * 2000));
+      }
+    }
+  });
 }
 
 export const TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'] as const;
