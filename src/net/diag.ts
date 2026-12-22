@@ -77,7 +77,7 @@ export async function sendDiag(sim: any, why = 'button') {
 let bad = 0;
 export function watchDiag(sim: any) {
   if (diag.auto || document.hidden) return;
-  if (GFX.fps > 0 && (GFX.fps < 22 || GFX.hitches >= 6)) bad++;
+  if (GFX.fps < 2.5 && GFX.worst > 850) { /* held back by the browser (window not shown): not our slowness */ } else if (GFX.fps > 0 && (GFX.fps < 22 || GFX.hitches >= 6)) bad++;
   else bad = Math.max(0, bad - 2);
   if (bad >= 60) {
     diag.auto = true;

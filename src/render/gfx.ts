@@ -166,7 +166,10 @@ export function gfxFrame(dt: number, simMs: number, calls: number, tris: number,
   // 自动: four slow seconds in a row step down; twenty fast ones step back up (twice at most, so it can't see-saw)
   // (the first 40 seconds and any second spent loading are not judged: boot, a jump and a new outfit stall on purpose)
   born ||= now;
-  const busy = now - born < 40000 || (globalThis as any).__T2_HOLDST?.on || ((globalThis as any).__T2_STREAM?.waiting ?? 0) > 6;
+  // (a window behind others or a pane not shown runs its frames once a second: that's the browser holding it back, not
+  // the game being slow; the owner's laptop went to 低 like this and everything turned to mosaic)
+  const throttled = GFX.fps < 2.5 && GFX.worst > 850;
+  const busy = throttled || now - born < 40000 || (globalThis as any).__T2_HOLDST?.on || ((globalThis as any).__T2_STREAM?.waiting ?? 0) > 6;
   if (GFX.pick === 'auto' && !document.hidden && !busy) {
     if (GFX.fps < 33) {
       slow++;
