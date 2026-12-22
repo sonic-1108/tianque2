@@ -26,7 +26,7 @@ jobs:
     steps:
       - name: skip
         if: inputs.only != '' && !contains(inputs.only, matrix.name)
-        run: echo skipped && exit 0
+        run: echo skipped
       - uses: actions/checkout@v4
         if: inputs.only == '' || contains(inputs.only, matrix.name)
       - uses: actions/setup-node@v4
