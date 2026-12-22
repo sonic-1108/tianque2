@@ -823,3 +823,26 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   地下: 血傀窟 (雷彪), 鲸骨海窟 (鲸王). 山谷: 寒月谷 (啸月天狼), 黑风峡 (拓跋烈), 瘴母谷 (乌桑). 天上: 悬空铜台 (镇阙铜人),
   苍狼鹰台 (赫连铁穹). Drawn by `render/Lairs.tsx` (LairScene through Interiors, LairDoors through LandPlay); big map 地 谷 天.
   伪帝 (天阙), 苦寒 (ice cave), 天魔 (cave), 河蛟 (river), 千机 (天工阙) were already off open ground. Test: scratch /tmp/lair.mts.
+  召唤 (owner: nothing points at the bosses; each is called out its own odd way): a boss waits benched (hidden, not
+  counted) until its lair's rite (`RITES` in lairs.ts, run by lairPlay.ts `riteTouch` / `riteDo`, F through play.ts
+  Touch kind `rite`): 血傀窟 four bone candles lit with your blood within 25 s; 寒月谷 stand 8 s on the frozen pond at
+  night; 悬空铜台 three bells in the day's order (`bellOrder`, read on the plaque); 苍狼鹰台 a 马奶酒 into the obo's bowl;
+  黑风峡 pull five spears; 瘴母谷 burn three nests; 鲸骨海窟 three conches within 30 s. Beaten (6 s after) or left alone
+  60 s, it goes back to the dark. Ways in are marked on the big map only once come upon (`done['lairf:<id>']`, within
+  18 m); the first time in shows the lair's card with its hint. 联机: a guest's F goes to the host as `use` and the
+  host runs the rite by the guest's body; the moon counts any party body on the pond. Things in the arenas are solid
+  (`lairSolids`: same hash `lhash` as the drawing). Drawn: render/Lairs.tsx (`RiteThings`, rock skin texture, smooth
+  cliffs, boulders kept outside the ring). Test: scratch /tmp/rite.mts (every rite), /tmp/co (host + guest processes
+  through tools/relay-local.mjs on 8799; the guest lights the candles).
+- 画质 2026-12 (owner: everything looked like mosaic): the auto level had dropped to 低 (0.45 of the real pixels on a
+  1.65 screen) because loading stalls and a window held back by the browser (frames once a second) counted as slow.
+  Now: the first 40 s, loading and held-back seconds are not judged; a named card of its own (`strongGpu`: NVIDIA,
+  Radeon RX, Arc, Apple M Pro/Max/Ultra) never drops below 中 by itself; 高 draws up to pixel ratio 2 (1.6 without
+  such a card), 中 up to 1.4. On such a card near bodies wear their full file: shape (geometry swapped by
+  stream.ts `sharpen(..., geo)`) and 2048 textures (texcap). Safari / a base MacBook keep the light copies.
+- 兼容: `.github/workflows/compat.yml` opens the live site on GitHub's Mac (WebKit, Chrome) and Windows (Edge, Chrome)
+  machines (`tools/compat/compat.cjs`: errors, what it draws with, a new game, a picture as an artifact; inputs `only`
+  and `query`, e.g. shaderdebug=1 turns the driver's shader checks back on). The machines draw in software, so a new
+  game doesn't get far; it's for errors. Safari there lost its WebGL context (a program that wouldn't link, then
+  context lost, then a crash in a null context): App now listens for webglcontextlost / restored and reloads (after
+  two losses it starts at 低, after four it stops and says so).
