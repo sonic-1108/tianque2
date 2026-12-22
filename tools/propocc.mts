@@ -55,7 +55,15 @@ for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.glb')).sort()) {
           }
       }
     });
-    out[f] = { x0: +x0.toFixed(5), z0: +z0.toFixed(5), c: +c.toFixed(6), y0: +bb.min.y.toFixed(5), y1: +bb.max.y.toFixed(5), m: Buffer.from(m.buffer).toString('base64') };
+    const pairs: Buffer[] = [];
+    m.forEach((v, i) => {
+      if (!v) return;
+      const b6 = Buffer.alloc(6);
+      b6.writeUInt16LE(i, 0);
+      b6.writeUInt32LE(v, 2);
+      pairs.push(b6);
+    });
+    out[f] = { x0: +x0.toFixed(5), z0: +z0.toFixed(5), c: +c.toFixed(6), y0: +bb.min.y.toFixed(5), y1: +bb.max.y.toFixed(5), s: Buffer.concat(pairs).toString('base64') };
     console.log(f.padEnd(22), 'cells', m.filter((x) => x).length);
   } catch (e) {
     console.log('skip', f, String(e).slice(0, 80));

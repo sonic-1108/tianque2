@@ -795,13 +795,16 @@ function occPass(list: Building[]) {
   const occCache = new Map<string, Uint32Array>();
   const extra: Building[] = [];
   for (const b of list) {
-    const d = (OCC as Record<string, { x0: number; z0: number; c: number; y0: number; y1: number; m: string }>)[b.model];
+    const d = (OCC as Record<string, { x0: number; z0: number; c: number; y0: number; y1: number; s: string }>)[b.model];
     if (!d || OCC_SKIP.test(b.model)) continue;
     let m = occCache.get(b.model);
     if (!m) {
-      const bin = atob(d.m), u8 = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      occCache.set(b.model, (m = new Uint32Array(u8.buffer)));
+      // (kept sparse: pairs of a column's number (2 bytes) and its bands (4 bytes), only the columns with anything)
+      const bin = atob(d.s), dv = new DataView(new ArrayBuffer(bin.length));
+      for (let i = 0; i < bin.length; i++) dv.setUint8(i, bin.charCodeAt(i));
+      m = new Uint32Array(32 * 32);
+      for (let o = 0; o + 6 <= bin.length; o += 6) m[dv.getUint16(o, true)] = dv.getUint32(o + 2, true);
+      occCache.set(b.model, m);
     }
     const N = 32, c = Math.cos(b.rot), sn = Math.sin(b.rot), y0 = b.y0 ?? groundHeight(b.x, b.z), lift = b.lift ?? 0;
     const bh = (d.y1 - d.y0) / 32;
