@@ -54,7 +54,7 @@ function Beast({ sim, f }: { sim: Sim; f: Fighter }) {
     const g = group.current;
     if (!g) return;
     const p = sim.player.pos;
-    g.visible = f.hp > 0 && !(f as any).benched && sim.indoor < 0 && Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) < 140;
+    g.visible = f.hp > 0 && !(f as any).benched && sim.indoor === ((f as any).room ?? -1) && Math.hypot(f.pos[0] - p[0], f.pos[2] - p[2]) < 140;
     if (!g.visible || !body) return;
     g.position.set(f.pos[0], f.pos[1], f.pos[2]);
     g.rotation.y = f.yaw + Math.PI;

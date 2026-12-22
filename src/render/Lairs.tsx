@@ -21,22 +21,24 @@ const nz = (x: number, y: number) => Math.sin(x * 1.7 + Math.sin(y * 0.9) * 2) *
 
 /** a rough ring of rock round the arena: radius R0 at the foot, leaning in by `lean` per metre up, `top` closes it to a
  *  vault (a cave), else it stays open to the sky (a gorge). Faces inward. */
-function cliff(R0: number, h: number, lean: number, seed: number, vault: boolean) {
-  const NA = 96, NY = vault ? 20 : 16;
+function cliff(R0: number, h: number, lean: number, seed: number, vault: boolean, tint?: { rock: string; top: string }) {
+  const NA = 160, NY = vault ? 30 : 26;
   const pos: number[] = [];
   const idx: number[] = [];
   for (let j = 0; j <= NY; j++) {
     const t = j / NY, y = t * h;
     for (let i = 0; i <= NA; i++) {
       const a = (i / NA) * Math.PI * 2;
-      const n = nz(a * 6 + seed, t * 5) * 3.2 + nz(a * 17 + seed * 2, t * 11) * 1.1;
+      const n = nz(a * 6 + seed, t * 5) * 3.2 + nz(a * 17 + seed * 2, t * 11) * 1.1 + nz(a * 41 + seed, t * 23) * 0.45;
       let r = R0 + 1.5 + n - y * lean;
       let yy = y;
       if (vault) {
         // the walls bend over into a vault above two thirds of the height
         const k = Math.max(0, (t - 0.55) / 0.45);
-        r = (R0 + 1.5 + n) * Math.cos(k * Math.PI * 0.5) * (1 - 0.1 * k) + n * 0.3;
-        yy = h * 0.55 + Math.sin(k * Math.PI * 0.5) * h * 0.45 + nz(a * 9, t * 7) * 1.5 * k;
+        if (k > 0) {
+          r = (R0 + 1.5 + n) * Math.cos(k * Math.PI * 0.5) * (1 - 0.1 * k) + n * 0.3;
+          yy = h * 0.55 + Math.sin(k * Math.PI * 0.5) * h * 0.45 + nz(a * 9, t * 7) * 1.5 * k;
+        }
       }
       pos.push(Math.cos(a) * r, yy, Math.sin(a) * r);
     }
@@ -52,6 +54,20 @@ function cliff(R0: number, h: number, lean: number, seed: number, vault: boolean
   g.setIndex(idx);
   const ng = g.toNonIndexed();
   ng.computeVertexNormals();
+  if (tint) {
+    const P = ng.attributes.position, N = ng.attributes.normal, col: number[] = [];
+    const base = new THREE.Color(tint.rock), top = new THREE.Color(tint.top), dark = new THREE.Color(tint.rock).multiplyScalar(0.55), c = new THREE.Color();
+    for (let i = 0; i < P.count; i++) {
+      const y = P.getY(i), up = N.getY(i);
+      // bands of rock (strata), a darker foot, and whatever lies on the ledges (facing up: snow, sand, moss)
+      const band = 0.5 + 0.5 * Math.sin(y * 0.55 + Math.sin(Math.atan2(P.getZ(i), P.getX(i)) * 7) * 1.5);
+      c.copy(base).lerp(dark, 0.45 * band + (y < 3 ? 0.3 : 0));
+      // (faces inward: a ledge's normal points up and inward)
+      if (up > 0.25) c.lerp(top, Math.min(1, (up - 0.25) * 2.2));
+      col.push(c.r, c.g, c.b);
+    }
+    ng.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  }
   return ng;
 }
 /** the floating island under a sky terrace: a lumpy cone of rock hanging down */
@@ -62,7 +78,7 @@ function island(R: number, depth: number, seed: number) {
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + nz(a * 5 + seed, y * 0.2) * 0.18;
-    p.setXYZ(i, x * k, y + nz(a * 9, y * 0.4) * 1.2, z * k);
+    p.setXYZ(i, x * k, Math.min(-0.7, y + nz(a * 9, y * 0.4) * 1.2), z * k);
   }
   const ng = g.toNonIndexed();
   ng.computeVertexNormals();
@@ -72,40 +88,40 @@ let cloudTex: THREE.Texture | null = null;
 function clouds() {
   if (cloudTex) return cloudTex;
   const c = document.createElement('canvas');
-  c.width = c.height = 512;
+  c.width = c.height = 1024;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#c8d4e2';
-  g.fillRect(0, 0, 512, 512);
-  for (let k = 0; k < 900; k++) {
-    const x = hash(k) * 512, y = hash(k, 1) * 512, r = 10 + hash(k, 2) * 60, l = 220 + hash(k, 3) * 35;
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, `rgba(${l},${l},${l + 4},0.5)`);
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr;
-    for (const [ox, oy] of [[0, 0], [512, 0], [-512, 0], [0, 512], [0, -512]]) {
-      g.save();
-      g.translate(ox, oy);
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fill();
-      g.restore();
+  const bg = g.createLinearGradient(0, 0, 1024, 1024);
+  bg.addColorStop(0, '#8ea4bc');
+  bg.addColorStop(1, '#a3b4c6');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 1024, 1024);
+  // heaps of cloud: a shadowed body, then a sunlit top a little up and to one side
+  for (const [n, rr, shade, al] of [[260, 90, 170, 0.35], [700, 46, 232, 0.42], [900, 22, 250, 0.5]] as const)
+    for (let k = 0; k < n; k++) {
+      const x = hash(k, rr) * 1024, y = hash(k, rr + 1) * 1024, r = rr * (0.5 + hash(k, rr + 2)), l = shade + hash(k, 3) * 12;
+      for (const [ox, oy] of [[0, 0], [1024, 0], [-1024, 0], [0, 1024], [0, -1024]]) {
+        const gr = g.createRadialGradient(x + ox - r * 0.2, y + oy - r * 0.25, 0, x + ox, y + oy, r);
+        gr.addColorStop(0, `rgba(${l},${l},${Math.min(255, l + 6)},${al})`);
+        gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr;
+        g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+      }
     }
-  }
   cloudTex = new THREE.CanvasTexture(c);
   cloudTex.wrapS = cloudTex.wrapT = THREE.RepeatWrapping;
-  cloudTex.repeat.set(6, 6);
+  cloudTex.repeat.set(5, 5);
   cloudTex.colorSpace = THREE.SRGBColorSpace;
   return cloudTex;
 }
 
-const LOOK: Record<Lair['look'], { rock: string; floor: string; light: string; amb: number }> = {
-  blood: { rock: '#4a3530', floor: '#3a2520', light: '#ff5a3a', amb: 0.35 },
-  sea: { rock: '#3c4a4e', floor: '#4a5658', light: '#7ad8ff', amb: 0.45 },
-  snow: { rock: '#8f9eae', floor: '#e8eef4', light: '#cfe4ff', amb: 1 },
-  sand: { rock: '#9a5238', floor: '#c98d5a', light: '#ffc48a', amb: 1 },
-  miasma: { rock: '#3a4a30', floor: '#33402a', light: '#9cff6a', amb: 0.7 },
-  steppe: { rock: '#7a7468', floor: '#b9b2a2', light: '#fff2d8', amb: 1 },
-  bronze: { rock: '#6c645a', floor: '#7a6330', light: '#ffd38a', amb: 1 },
+const LOOK: Record<Lair['look'], { rock: string; floor: string; light: string; amb: number; top: string }> = {
+  blood: { top: '#5a2a22', rock: '#4e3e38', floor: '#3e3028', light: '#ff8a5a', amb: 0.35 },
+  sea: { top: '#3a6a6a', rock: '#3c4a4e', floor: '#4a5658', light: '#7ad8ff', amb: 0.45 },
+  snow: { top: '#f2f6fa', rock: '#8f9eae', floor: '#e8eef4', light: '#cfe4ff', amb: 1 },
+  sand: { top: '#d8a066', rock: '#9a5238', floor: '#c98d5a', light: '#ffc48a', amb: 1 },
+  miasma: { top: '#4a7a2a', rock: '#3a4a30', floor: '#33402a', light: '#9cff6a', amb: 0.7 },
+  steppe: { top: '#7a9a4a', rock: '#7a7468', floor: '#b9b2a2', light: '#fff2d8', amb: 1 },
+  bronze: { top: '#8a7a5a', rock: '#6c645a', floor: '#7a6330', light: '#ffd38a', amb: 1 },
 };
 
 function buildLair(L: Lair) {
@@ -223,7 +239,7 @@ function buildLair(L: Lair) {
       for (let k = 0; k < 5; k++) b.col('rock', 0, k * 0.9, -R + 5, 3.2 - k * 0.6, 0.9, 10);
       b.col('wood', 0, 4.5, -R + 5, 0.12, 5, 6);
       for (let k = 0; k < 10; k++) {
-        const a = (k / 10) * Math.PI * 2 + 0.3, x = Math.cos(a) * (R - 1.5), z = Math.sin(a) * (R - 1.5);
+        const a = (k / 10) * Math.PI * 2 + 0.3, x = Math.cos(a) * (R + 1.6), z = Math.sin(a) * (R + 1.6);
         b.col('wood', x, 0, z, 0.1, 5.5, 6);
       }
     }
@@ -238,7 +254,7 @@ function Flags({ R }: { R: number }) {
     const C = ['#2e62c8', '#f0f0e8', '#c8302a', '#2a8a3a', '#e8c030'].map((c) => new THREE.Color(c));
     const top = new THREE.Vector3(0, 9.5, -R + 5);
     for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * Math.PI * 2 + 0.3, end = new THREE.Vector3(Math.cos(a) * (R - 1.5), 5.4, Math.sin(a) * (R - 1.5));
+      const a = (k / 10) * Math.PI * 2 + 0.3, end = new THREE.Vector3(Math.cos(a) * (R + 1.6), 5.4, Math.sin(a) * (R + 1.6));
       const n = Math.floor(top.distanceTo(end) / 0.9);
       for (let j = 1; j < n; j++) {
         const t = j / n, p = top.clone().lerp(end, t);
@@ -272,10 +288,11 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
   const look = LOOK[L.look];
   const wall = useMemo(() => {
     if (L.kind === 'sky') return null;
-    const g = cliff(L.R + 3.6, L.kind === 'under' ? room.h - 2 : 62, L.kind === 'under' ? 0 : -0.06, L.R + L.id.length, L.kind === 'under');
+    const g = cliff(L.R + 3.6, L.kind === 'under' ? room.h - 2 : 62, L.kind === 'under' ? 0 : -0.06, L.R + L.id.length, L.kind === 'under', { rock: look.rock, top: look.top });
     return g;
-  }, [L, room.h]);
+  }, [L, room.h, look]);
   const rockMat = useMemo(() => new THREE.MeshStandardMaterial({ color: look.rock, roughness: 1, flatShading: true, side: THREE.DoubleSide }), [look.rock]);
+  const wallMat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: THREE.DoubleSide }), []);
   const isle = useMemo(() => (L.kind === 'sky' ? island(L.R + 1.5, 46, L.R) : null), [L]);
   const sea = useRef<THREE.Mesh>(null);
   const pool = useRef<THREE.Mesh>(null);
@@ -300,7 +317,7 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
           <meshStandardMaterial color={look.floor} roughness={L.look === 'snow' ? 0.6 : 1} />
         </mesh>
       )}
-      {wall && <mesh geometry={wall} material={rockMat} receiveShadow castShadow={L.kind === "under"} />}
+      {wall && <mesh geometry={wall} material={wallMat} receiveShadow castShadow={L.kind === "under"} />}
       {L.kind === 'under' &&
         // stalactites from the vault
         Array.from({ length: 60 }, (_, k) => {
@@ -362,6 +379,10 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
             <planeGeometry args={[3000, 3000]} />
             <meshBasicMaterial map={clouds()} transparent opacity={0.96} fog={false} />
           </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0.7]} position={[0, -34, 0]} scale={[0.55, 0.55, 1]}>
+            <planeGeometry args={[3000, 3000]} />
+            <meshBasicMaterial map={clouds()} transparent opacity={0.28} depthWrite={false} fog={false} />
+          </mesh>
           {/* other rocks drifting in the clouds */}
           {[[-120, -30, -90, 14], [140, -42, -40, 20], [60, -20, 150, 10], [-90, -50, 130, 18]].map(([x, y, z, s], k) => (
             <mesh key={k} position={[x, y, z]} material={rockMat} geometry={island(s, s * 2.2, k + 3)} />
@@ -384,7 +405,7 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
       {L.kind === 'under' &&
         [0, 1, 2, 3].map((k) => {
           const a = (k / 4) * Math.PI * 2 + 0.6;
-          return <pointLight key={k} position={[Math.cos(a) * R * 0.6, 6, Math.sin(a) * R * 0.6]} color={look.light} intensity={60} distance={R * 1.4} decay={1.3} />;
+          return <pointLight key={k} position={[Math.cos(a) * R * 0.6, 6, Math.sin(a) * R * 0.6]} color={look.light} intensity={35} distance={R * 1.4} decay={1.3} />;
         })}
       {L.kind === 'under' && <pointLight position={[0, room.h - 6, 0]} color="#ffe2c8" intensity={40} distance={room.h * 2} decay={1.2} />}
       {L.look === 'miasma' && <pointLight position={[0, 6, 0]} color={look.light} intensity={30} distance={R * 2} decay={1.2} />}
