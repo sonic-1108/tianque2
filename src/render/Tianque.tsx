@@ -9,12 +9,13 @@ import { Builder, Built } from './build';
 import { liftProp } from './propLook';
 import { fit } from '../game/props';
 import { TQ_POS, TQ_ROT, TQ_Y } from '../game/layout';
-import { tqWall } from '../game/world';
+import { TQ_WALL_R, tqWall } from '../game/world';
 
 function buildPalace() {
   const b = new Builder();
   // the courtyard's paving (a slab a hand above the ground, so it never z-fights the terrain)
-  b.box('step', 0, -0.4, 4, 74, 0.55, 80);
+  // (round, inside the mesa's wall: a square slab's corners stood out over the falling ground beyond it)
+  b.col('step', 0, -0.4, 0, TQ_WALL_R - 0.5, 0.55, 72);
   // the terrace the great hall stands on, its balustrade and the stairs up the front
   const T = 2.4;
   b.box('stone', 0, 0, -10, 40, T, 28);

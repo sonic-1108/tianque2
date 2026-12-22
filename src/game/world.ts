@@ -496,7 +496,7 @@ export const TQ_PARTS: { name: string; x: number; z: number; hx: number; hz: num
   (() => {
     // the stone gate (paifang-b.glb at 22 m): only its four pillars block
     const g = fit('paifang-b.glb', 22);
-    const posts = ([[0, -0.42, 0.05], [0, -0.15, 0.075], [0, 0.15, 0.075], [0, 0.42, 0.05]] as const).map(([mx, mz, r]) => [...modelPoint('paifang-b.glb', mx, mz, g.scale), r * g.scale] as [number, number, number]);
+    const posts = ([[0, -0.42, 0.05], [0, -0.15, 0.075], [0, 0.15, 0.075], [0, 0.42, 0.05]] as const).map(([mx, mz, r]) => [...modelPoint('paifang-b.glb', mx, mz, g.scale), r * g.scale * 1.15] as [number, number, number]); // (the pillars' plinths are wider than the pillars)
     return { name: 'gate', x: 0, z: 38, hx: g.hx, hz: g.hz, h: g.h, posts };
   })(),
 ];
@@ -611,7 +611,7 @@ export const BUILDINGS: Building[] = (() => {
     void PF;
     const g = fit('paifang-b.glb', 15);
     // its four pillars (with the lions at the middle two), measured off the model
-    const posts = ([[0, -0.42, 0.05], [0, -0.15, 0.075], [0, 0.15, 0.075], [0, 0.42, 0.05]] as const).map(([mx, mz, r]) => [...modelPoint('paifang-b.glb', mx, mz, g.scale), r * g.scale] as [number, number, number]);
+    const posts = ([[0, -0.42, 0.05], [0, -0.15, 0.075], [0, 0.15, 0.075], [0, 0.42, 0.05]] as const).map(([mx, mz, r]) => [...modelPoint('paifang-b.glb', mx, mz, g.scale), r * g.scale * 1.15] as [number, number, number]); // (the pillars' plinths are wider than the pillars)
     out.push({ x: x0, z: z0, rot, hx: g.hx, hz: g.hz, h: g.h, model: 'paifang-b.glb', scale: g.scale, turn: g.turn, lift: g.lift, posts });
   }
   // a pavilion beside each road, 230 m out: a landmark to steer by
@@ -887,9 +887,10 @@ export function pushOutOfBuildings(p: [number, number, number]) {
     if (p[1] >= baseOf(b) + (b.posts ? b.h * 0.85 : b.h) - (b.posts ? 0 : STEP_UP)) continue;
     if (b.posts) {
       for (const [px, pz, pr] of b.posts) {
-        const ex = lx - px, ez = lz - pz;
+        let ex = lx - px, ez = lz - pz;
+        if (Math.abs(ex) + Math.abs(ez) < 1e-4) ex = 1e-3; // dead on a post's centre (a spawn, a teleport): out along +x
         const d = Math.hypot(ex, ez);
-        if (d < pr + R && d > 1e-4) {
+        if (d < pr + R) {
           lx = px + (ex / d) * (pr + R);
           lz = pz + (ez / d) * (pr + R);
           p[0] = b.x + lx * c + lz * s;

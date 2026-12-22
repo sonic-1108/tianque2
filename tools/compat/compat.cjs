@@ -48,7 +48,7 @@ const pw = require('playwright');
     await p.keyboard.up('KeyW');
   } catch {}
   const moved = await p.evaluate(() => globalThis.__T2?.player?.pos?.map((v) => +v.toFixed(1))).catch(() => null);
-  await p.screenshot({ path: `shot-${process.env.NAME || kind}.png` });
   console.log(JSON.stringify({ name: process.env.NAME, kind, gl, started, secs: Math.round((Date.now() - t0) / 1000), st, moved, http: [...new Set(bad)].slice(0, 20), errors: [...new Set(errs)].slice(0, 30) }, null, 1));
+  await p.screenshot({ path: `shot-${process.env.NAME || kind}.png`, timeout: 120000 }).catch((e) => console.log('no picture: ' + e.message.slice(0, 80)));
   await b.close();
 })();

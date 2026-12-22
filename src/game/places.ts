@@ -33,6 +33,11 @@ export interface PlacePart {
   ry?: number;
   posts?: [number, number, number][];
 }
+/** render/Places.tsx's rnd */
+const jzRnd = (a: number, b = 0) => {
+  const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
 const posts = (x: number, z: number, h: number, pts: [number, number, number][]): PlacePart => ({ x, z, hx: 12, hz: 12, h, posts: pts });
 export const PLACE_PARTS: Record<PlaceKind, PlacePart[]> = {
   // an open shed: the back wall, a half wall, the hearth, the anvil, the trough, six posts
@@ -84,6 +89,12 @@ export const PLACE_PARTS: Record<PlaceKind, PlacePart[]> = {
     { x: -1.75, z: -15.6, hx: 1.2, hz: 0.85, h: 6.5 },
     { x: 1.75, z: -15.6, hx: 1.2, hz: 0.85, h: 6.5 },
     { x: 0, z: -16.1, hx: 0.75, hz: 0.15, h: 5.2 },
+    // the swords standing in the ground (render/Places.tsx jianzhong: same sums): thin, but you don't walk through steel
+    { x: 0, z: 0, hx: 17, hz: 17, h: 1.6, posts: Array.from({ length: 170 }, (_, k) => {
+      const a = jzRnd(k, 1) * Math.PI * 2, r = 3 + Math.sqrt(jzRnd(k, 2)) * 13;
+      return [Math.cos(a) * r, Math.sin(a) * r, 0.16] as [number, number, number];
+    }) },
+    { x: 1.9, z: 1.1, hx: 1.1, hz: 0.6, h: 0.9 }, // the fallen top of the stele
     posts(0, 0, 3, [
       [-6, -7, 0.4],
       ...Array.from({ length: 6 }, (_, c) => {
