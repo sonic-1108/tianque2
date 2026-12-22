@@ -1,5 +1,6 @@
 // The little games and panels of 玩法 (game/play.ts): the notice board, the bag, fishing, lantern riddles, the
 // imperial exam, the cases at the drum, the morning court, dice and pot throwing. Space or F plays; Esc leaves.
+import { duelNext, lampsLit, startDuel, startMirror, startRun } from '../game/hansi';
 import { BRANCHES, MAX_NODES, NEED, nodesIn, tierOf, type BossMemo } from '../game/bossmind';
 import { rep, REP_LANDS, REP_OFF, REP_TIERS, repNext, repTier } from '../game/rep';
 import { REGION_NAME } from '../game/outer';
@@ -105,6 +106,8 @@ export function Games({ sim, onClose }: { sim: Sim; onClose: () => void }) {
     onClose();
   };
   switch (g.kind) {
+    case 'hansi':
+      return <HansiPanel sim={sim} onClose={close} />;
     case 'lunhui':
       return <LunhuiPick sim={sim} onClose={close} />;
     case 'board':
@@ -931,5 +934,40 @@ function GearLine({ sim }: { sim: Sim }) {
       {bits.length > 0 && <div className="bag-desc">{bits.join('，')}</div>}
       <div className="bag-desc">按 C 打开衣装，随时换装备、换衣裳；按 G 看兵器图谱</div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- 寒寺 (game/hansi.ts): 苦寒 in his right mind
+function HansiPanel({ sim, onClose }: { sim: Sim; onClose: () => void }) {
+  const d = (sim.progress.done ?? {}) as Record<string, number>, n = lampsLit(sim), top = duelNext(sim), won = d['hs:w'] ?? 0;
+  const go = (fn: () => void) => () => {
+    onClose();
+    fn();
+  };
+  return (
+    <Frame title="寒寺 · 苦寒" onClose={onClose}>
+      <p className="game-note">{n < 5 ? `「灯还差 ${5 - n} 盏。铜鼎里的火没灭过，你捧过去就是。风来的时候别动。」` : '「灯亮着，就不冷。你还想练点什么？」'}</p>
+      <div className="hansi-row">
+        <b>续灯</b>
+        <span>{n < 5 ? `已点亮 ${n} / 5` : `五盏都亮了，可以计时再续一轮，每天头一回有灯油钱${d['hs:best'] ? ` · 最快 ${d['hs:best']} 秒` : ''}`}</span>
+        {n >= 5 && <button onClick={go(() => startRun(sim))}>再续一轮</button>}
+      </div>
+      <div className="hansi-row">
+        <b>照影</b>
+        <span>{n < 5 ? '点亮五盏灯以后' : `冰里走出来的你自己：用你的招，还会学你的习惯。${d['hs:heart'] ? '已得「冰心」' : '头一回打赢得心法「冰心」'}`}</span>
+        {n >= 5 && <button onClick={go(() => startMirror(sim))}>到大佛前</button>}
+      </div>
+      <div className="hansi-row">
+        <b>论武</b>
+        <span>{won >= 9 ? '九重都过了' : `九重，一重比一重狠。已过 ${won} 重${top >= 4 ? '；第四重起有风，风里别乱动' : ''}`}</span>
+      </div>
+      <div className="hansi-tiers">
+        {Array.from({ length: 9 }, (_, k) => (
+          <button key={k} disabled={k + 1 > top} className={k < won ? 'won' : ''} onClick={go(() => startDuel(sim, k + 1))}>
+            {'一二三四五六七八九'[k]}
+          </button>
+        ))}
+      </div>
+    </Frame>
   );
 }

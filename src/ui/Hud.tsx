@@ -1,5 +1,7 @@
 // On-screen: health and inner strength, level and experience, the six-slot bar with cooldowns, the target, messages,
 // a minimap. Reads the sim ten times a second.
+import { hansiLine } from '../game/hansi';
+import { GOLD, juggleOf } from '../game/juggle';
 import { isRed, MAX_NODES, nodesOf } from '../game/bossmind';
 import { lpLine } from '../game/landplay';
 import { dgLine } from '../game/dungeon';
@@ -546,6 +548,8 @@ const NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九
 
 function CaveMonkGuide({ sim }: { sim: Sim }) {
   if (ROOMS[sim.indoor]?.realm !== 'icecave') return null;
+  const hs = hansiLine(sim);
+  if (hs) return <div className={'cave-monk-guide' + (hs.hot ? ' ' + hs.hot : '')}>{hs.text}</div>;
   const monk = sim.fighters[sim.snow.monk];
   if (!monk || sim.giantFight === monk.id && monk.hp > 0) return null;
   if (monk.hp <= 0 || (monk as any).benched) {
@@ -605,6 +609,39 @@ function GiantBar({ sim }: { sim: Sim }) {
   );
 }
 
+/** 挑枪 · 浮空连击 (game/juggle.ts): the window running out, its gold stretch, what to press; drawn every frame */
+function JuggleBar({ sim }: { sim: Sim }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let id = 0;
+    const draw = () => {
+      id = requestAnimationFrame(draw);
+      const el = box.current, j = juggleOf(sim);
+      if (!el) return;
+      el.style.display = j ? 'block' : 'none';
+      if (!j) return;
+      const u = Math.min(1, j.t / j.win), air = j.phase === 'air';
+      (el.children[0] as HTMLElement).textContent = j.n ? `${j.n} 连` : '挑起！';
+      (el.children[1].children[1] as HTMLElement).style.left = `${u * 100}%`;
+      (el.children[1].children[0] as HTMLElement).style.opacity = air && j.n ? '1' : '0';
+      el.dataset.s = j.lock > 0 ? 'lock' : air && j.n && u >= GOLD[0] && u <= GOLD[1] ? 'gold' : u > GOLD[1] ? 'late' : '';
+      (el.children[2] as HTMLElement).textContent = j.phase === 'up' ? '空格 · 跃起追上' : j.phase === 'slam' ? '砸落！' : j.n >= 3 ? '左键 · 接上　　再按挑枪 · 砸落' : '左键 · 接上（金色时最狠）';
+    };
+    draw();
+    return () => cancelAnimationFrame(id);
+  }, [sim]);
+  return (
+    <div ref={box} className="jug-bar" style={{ display: 'none' }}>
+      <b />
+      <div className="jug-t">
+        <i style={{ left: `${GOLD[0] * 100}%`, width: `${(GOLD[1] - GOLD[0]) * 100}%` }} />
+        <u />
+      </div>
+      <span />
+    </div>
+  );
+}
+
 /** 冰封: the prompt and how close the ice is to breaking */
 function IceBar({ sim }: { sim: Sim }) {
   const fr = (sim.player as any).frozen;
@@ -643,6 +680,7 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
       <GiantBar sim={sim} />
       <EndBar sim={sim} />
       <IceBar sim={sim} />
+      <JuggleBar sim={sim} />
       <div className="me">
         <div className="me-name">
           {p.name} <span className="lvl">Lv {P.level}</span> <span className="cls">{h ? `${h.title}` : '散人'}</span>

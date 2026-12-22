@@ -194,7 +194,7 @@ M({ id: 'sweep_army', name: '横扫千军', house: 'qiangwang', icon: '🌪️',
   desc: '长枪抡圆一扫，身前大半圈 4.2 米 110 伤害，扫倒在地 0.8 秒。',
   steps: [{ at: 0.3, a: { k: 'hit', shape: 'cone', r: 4.2, cos: -0.5, dmg: 110, o: { down: 0.8, knock: 4 }, fx: 'wind' } }] });
 M({ id: 'lift_spear', name: '挑枪', house: 'qiangwang', icon: '⤴️', mp: 14, cd: 5, ai: 3.5, anim: 'skill_slash', dur: 0.5,
-  desc: '枪尖一挑，把前方 3.2 米的人挑上半空（120），可以趁他落地前再打。',
+  desc: '枪尖一挑（120），把前方 3.2 米的人挑上半空，他悬着动弹不得。按空格跃起追上，左键一刀一刀接浮空连击：每一下要在时限内接上（从 0.9 秒越收越紧到 0.36 秒），按早了抢拍、连抢两次就乱，按晚了断连，按在金色那一段伤害加五成、时限也收得慢。空中再按一次挑枪，砸落终结，连得越长砸得越狠。',
   steps: [{ at: 0.22, a: { k: 'hit', shape: 'cone', r: 3.2, cos: 0.5, dmg: 120, o: { launch: 11 }, fx: 'slash' } }] });
 M({ id: 'hundred_birds', name: '百鸟朝凤', house: 'qiangwang', icon: '🕊️', mp: 26, cd: 10, ai: 4.5, anim: 'skill_dash', dur: 1.3, armor: true,
   desc: '枪出如百鸟：1.2 秒里朝前方 4.5 米连刺十二枪，每枪 26，可以慢慢走。',

@@ -21,6 +21,7 @@ import { stepSnowRoute } from './snowRoute';
 import { atRepairedShelter } from './snowActivities';
 import { stepKuhanLava } from './kuhanLava';
 import { stepHanzhong } from './hanzhong';
+import { stepHansi } from './hansi';
 export { SNOW_CAMP };
 /** fires that warm you: the camp's, and two rock shelters up on the snow */
 export const SNOW_FIRES: [number, number][] = [
@@ -125,6 +126,7 @@ export function stepSnow(s: Sim, dt: number) {
     if (s.worldT < W.warmUntil) rise *= 0.35;
     // furs (猎户皮袄, 白狐裘): half as fast
     if (hasPerk(s.progress, 'warm')) rise *= 0.5;
+    if (D['hs:heart']) rise *= 0.6; // 冰心 (hansi.ts)
     W.cold = Math.min(100, W.cold + rise * dt);
     if (!W.told) {
       W.told = true;
@@ -172,6 +174,7 @@ export function stepSnow(s: Sim, dt: number) {
   stepSnowRoute(s, monkBeatenHere);
   stepHanzhong(s, dt, monkDown); // 寒钟记 (hanzhong.ts)
   stepKuhanLava(s, dt);
+  stepHansi(s, dt);
   // the wolves feel your blows: a basic swing in its striking moment, or a move just let go, in front within reach
   const swinging = (p.act === 'attack' && p.actT > 0.08 && p.actT < 0.4) || (!!p.run && (p.run.t ?? 0) < 0.7);
   if (swinging) {

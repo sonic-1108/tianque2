@@ -61,6 +61,8 @@ import { BAR_KEYS, BAR_R, Progress, STORY_V, gainXp, load, playerMaxHp, pointsAt
 import { WANDERER, heroOf } from './heroes';
 import { SKILLS } from './skills';
 import './moves2';
+import { makeHansi } from './hansi';
+import { JUG, juggleInput, juggleStart, stepJuggle } from './juggle';
 import { houseCol, kitAfter, kitGuard, kitHidden, kitSpeed, kitStep, kitSwing } from './kit';
 import { LOOKS, LookCtx } from './looks';
 import { NPCS, QUESTS, fromStory, type NpcRole } from './quests';
@@ -504,6 +506,7 @@ export class Sim {
     makeSagas(this);
     // 首领巢穴 (lairPlay.ts): the great bosses go down into their caves, along their gorges, up into the clouds
     toLairs(this);
+    makeHansi(this); // 寒寺 (hansi.ts), last of all
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -738,7 +741,7 @@ export class Sim {
    * forth (each change of side a knock at the ice), anyone else (and the player, if they wait) thaws when it melts */
   freeze(f: Fighter, secs: number) {
     if (f.hp <= 0 || f.st.invuln > 0 || (f as any).frozen || bodyR(f) > 0) return;
-    (f as any).frozen = { t: f.id === PLAYER ? secs : Math.min(secs, 3), got: 0, need: f.id === PLAYER ? 12 : 1, last: 0, at: this.time };
+    (f as any).frozen = { t: f.id === PLAYER ? secs : Math.min(secs, 3), got: 0, need: f.id === PLAYER ? ((this.progress.done as any)?.['hs:heart'] ? 7 : 12) : 1, last: 0, at: this.time };
     f.run = null;
     f.vel[0] = f.vel[2] = 0;
     this.vfx('sparkBurst', [f.pos[0], f.pos[1] + 1, f.pos[2]], 26, '#dff6ff', 5, 0.12, 'up', 1.1);
@@ -908,6 +911,7 @@ export class Sim {
       if (o.launch) {
         def.vel[1] = o.launch;
         def.grounded = false;
+        if (att.id === PLAYER && att.run?.id === JUG) (this as any).lifted = [...((this as any).lifted ?? []), def.id];
       }
       def.vel[0] = (dx / d) * (o.knock ?? (o.launch ? 3 : 0));
       def.vel[2] = (dz / d) * (o.knock ?? (o.launch ? 3 : 0));
@@ -1348,6 +1352,7 @@ export class Sim {
     if (input) this.control(this.player, input);
     this.allyList = this.fighters.filter((f) => f.team === 'ally' && f.hp > 0 && !(f as any).away);
     kitStep(this, dt);
+    stepJuggle(this, dt);
     if (!this.netGuest) wpnStep(this, dt);
     for (const f of this.fighters) if (f.team !== 'player' && !(f as any).benched) this.think(f, dt);
     for (const f of this.fighters) if (!(f as any).benched && !(f as any).dormant) this.physics(f, dt);
@@ -1609,6 +1614,7 @@ export class Sim {
       return;
     }
     if (this.riding >= 0 || sailing(this)) inp = { ...inp, attack: false, dodge: false, jump: false, ultHeld: false, skills: inp.skills.map(() => false) };
+    if (juggleInput(this, f, inp)) return; // 挑枪: someone hangs in the air (juggle.ts)
     if (TW(this).run) inp = twFilter(this, f, inp); // 天工阙: the core in your arms, the mirror, the winch
     const cy = inp.camYaw;
     const fx = -Math.sin(cy);
@@ -2100,7 +2106,8 @@ export class Sim {
       }
     }
     // gravity
-    const floating = sk?.float && sk.float(this, f);
+    const floating = (sk?.float && sk.float(this, f)) || (f as any).held;
+    (f as any).held = false;
     if (!floating) f.vel[1] -= GRAVITY * dt;
     if (sk?.fallCap !== undefined) f.vel[1] = Math.max(f.vel[1], -sk.fallCap);
     const ox = f.pos[0], oz = f.pos[2];
@@ -2222,6 +2229,12 @@ export class Sim {
       const sk = SKILLS[f.run.id];
       f.run.t += dt;
       if (sk?.tick && f.hp > 0) sk.tick(this, f, dt);
+    }
+    // 挑枪 threw someone up: the nearest of them is the one to follow
+    if (f.id === PLAYER && (this as any).lifted) {
+      const up = ((this as any).lifted as number[]).map((i) => this.fighters[i]).filter((o) => o.hp > 0).sort((a, b) => this.dist(f, a) - this.dist(f, b));
+      (this as any).lifted = null;
+      if (up[0]) juggleStart(this, f, up[0]);
     }
     if (f.actDur > 0 && f.actT >= f.actDur && f.act !== 'dead') {
       if (f.run && f.run.id !== '_throw' && SKILLS[f.run.id]?.tick && !SKILLS[f.run.id].parallel && f.act !== 'hit' && f.act !== 'down') return; // the skill ends itself

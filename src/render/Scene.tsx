@@ -1,3 +1,4 @@
+import { Hansi } from './Hansi';
 import { KuhanLava } from './KuhanLava';
 // The 3D view: steps the sim every frame, puts the camera over the player's shoulder, draws the world and everyone in it.
 import { coop, guestStep, hostAfterStep } from '../net/coop';
@@ -387,6 +388,7 @@ export function Scene({ sim, version }: { sim: Sim; version: number }) {
       <Loop sim={sim} />
       <World sim={sim} />
       <KuhanLava sim={sim} />
+      <Hansi sim={sim} />
       {sim.fighters.filter((f) => giantOf(f)?.look !== 'beast' && giantOf(f)?.look !== 'serpent').map((f) => (
         <Rig key={`${f.id}:${f.model}`} sim={sim} id={f.id} />
       ))}

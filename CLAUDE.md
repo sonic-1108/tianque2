@@ -867,3 +867,14 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   change), the rest of his clips join later (`put` early / full in Rig). index.html preloads what you wore last (`tq2_boot`).
   `sw.js` (tools/sw.js + vite.config.ts keepOnDisk, started by net/keep.ts once the queue is quiet) keeps every file on disk by
   its hash: a second visit downloads nothing. Test: scratch /tmp/slow.cjs (50 KB/s, first and second visit): 127 → 84 s, 11 s.
+- 挑枪 · 浮空连击 (owner 2026-12-22: throw him up, leap after him, cut him in the air; must ask for skill; no cut later than X s
+  after the last; `src/game/juggle.ts`, HUD `JuggleBar`): 挑枪 hits → `sim.jug` (phase up / leap / air / slam), Space leaps, left button
+  one cut at a time, window 0.9 → 0.36 s, early press 抢拍 (two in a row or four in all: 乱了), gold stretch 68 to 88 % of the window
+  x1.5, 挑枪 again slams. Foe held by st.stun and act 'down', `held` cancels gravity. Bosses 9 cuts at most, giants not at all; host
+  and solo only (a guest's lift throws as before). Best in done['jug:best'], title 一枪挑天 at 12. Test: scratch /tmp/jug.mts
+  (mashing 1 cut, steady hands 15 to 20, shaky 5 to 10).
+- 寒寺 (owner: beating 苦寒 was the end of that lovely cave; `src/game/hansi.ts`, `render/Hansi.tsx`, panel `hansi` in ui/Games.tsx):
+  after he falls he sits in his right mind till the day turns. 续灯 (fire from the ding to five lamps, stand still when the wind blows,
+  冰傀 after the 2nd and 4th, a page of the temple's last night each; then timed rounds), 照影 (your own body and moves as a boss
+  that learns; first win 冰心: cold x0.6, ice breaks at 7 presses), 论武 nine 重 (`rearmGiant`; wind from the 4th). Progress done.hs*.
+  Host and solo only. Test: scratch /tmp/hs.mts (every lamp, the timer, the shadow, nine bouts, leaving, the next day).
