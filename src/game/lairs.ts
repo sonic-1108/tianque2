@@ -132,5 +132,50 @@ export function lairSolids(L: Lair) {
   if (r.kind === 'candles') r.pts.forEach(([x, z]) => box(x, z, 0.3, 0.3, 1.6));
   if (r.kind === 'offer') box(0, -L.R + 5, 3.2, 3.2, 4.5); // the obo (render/Lairs.tsx)
   if (r.kind === 'conch') r.pts.forEach(([x, z]) => box(x, z, 0.7, 0.7, 0.9));
+  // what render/Lairs.tsx scatters inside the arena (same sums, same hash): solid as drawn
+  const R = L.R, way = (a: number) => Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.7;
+  if (L.look === 'blood')
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + 0.2;
+      if (!way(a)) box(Math.cos(a) * (R - 3), Math.sin(a) * (R - 3), 0.3, 0.3, 3.4);
+    }
+  if (L.look === 'sea') {
+    box(0, -R + 4, 3.3, 3.3, 6.8);
+    for (const sd of [-1, 1]) box(sd * 3, -R + 9, 0.4, 4.6, 0.8, sd * 0.2);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + 0.5;
+      if (!way(a)) box(Math.cos(a) * (R - 3), Math.sin(a) * (R - 3), 0.3, 0.3, 3.2);
+    }
+    box(-R * 0.6 + 3.6, R * 0.45, 4.4, 1.8, 2.1);
+  }
+  if (L.look === 'snow') {
+    for (let k = 0; k < 18; k++) {
+      const a = lhash(k, 21) * 6.28, rr = R * 0.5 + lhash(k, 22) * R * 0.42, sz = 0.5 + lhash(k, 23) * 0.8;
+      out.push({ x: Math.cos(a) * rr, z: Math.sin(a) * rr, hx: sz * 0.95, hz: sz * 0.95, h: sz * 1.1, rot: 0 });
+    }
+    box(0, -R + 5, 2, 1.2, 3.8);
+  }
+  if (L.look === 'sand')
+    for (let k = 0; k < 9; k++) {
+      const a = lhash(k, 31) * 6.28, rr = R * 0.45 + lhash(k, 32) * R * 0.45;
+      box(Math.cos(a) * rr, Math.sin(a) * rr, 0.42, 0.42, 6);
+    }
+  if (L.look === 'miasma') {
+    for (let k = 0; k < 8; k++) {
+      const a = lhash(k, 61) * 6.28, rr = R * 0.35 + lhash(k, 62) * R * 0.5;
+      box(Math.cos(a) * rr, Math.sin(a) * rr, 0.3, (4 + lhash(k, 63) * 3) / 2, 0.6, lhash(k, 64) * 3);
+    }
+    box(0, -R + 4, 2.5, 1.5, 1.6);
+  }
+  if (L.look === 'bronze')
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      box(Math.cos(a) * (R - 3), Math.sin(a) * (R - 3), 1.1, 1.1, 7);
+    }
   return out;
+}
+/** the hash the lair's drawing scatters things with (render/Lairs.tsx uses the same) */
+export function lhash(a: number, b = 0) {
+  const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return v - Math.floor(v);
 }

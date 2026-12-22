@@ -190,9 +190,10 @@ function buildLair(L: Lair) {
   };
   // boulders heaped along the foot of the walls (outside the arena's ring, so nobody walks into them)
   if (L.kind !== 'sky') for (let k = 0; k < 70; k++) {
-    const a = (k / 70) * Math.PI * 2 + hash(k) * 0.08, r = R + 1.6 + hash(k, 1) * 2.5;
+    // (their inner side stays outside the ring of walls: nobody walks into a boulder)
+    const sz = 1.2 + hash(k, 3) * 1.8, a = (k / 70) * Math.PI * 2 + hash(k) * 0.08, r = R + 0.9 + sz * 1.25 + hash(k, 1) * 1.5;
     if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.12) continue; // the way in (+z)
-    rock(Math.cos(a) * r, hash(k, 2) * 0.8, Math.sin(a) * r, 1.2 + hash(k, 3) * 1.8, k + L.R);
+    rock(Math.cos(a) * r, hash(k, 2) * 0.8, Math.sin(a) * r, sz, k + L.R);
   }
   if (L.look === 'blood') {
     // bones in heaps, broken weapons, iron cages hung from the vault, torches on posts
@@ -202,6 +203,7 @@ function buildLair(L: Lair) {
     }
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2 + 0.2, r = R - 3;
+      if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.7) continue; // not in the camera's way in
       b.box('wood', Math.cos(a) * r, 0, Math.sin(a) * r, 0.25, 3, 0.25);
       b.add('flame', new THREE.SphereGeometry(0.28, 8, 6), Math.cos(a) * r, 3.25, Math.sin(a) * r);
     }
@@ -226,6 +228,7 @@ function buildLair(L: Lair) {
     // torches on driftwood, nets, a wrecked boat's ribs
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * Math.PI * 2 + 0.5, r = R - 3;
+      if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.7) continue; // not in the camera's way in
       b.box('wood', Math.cos(a) * r, 0, Math.sin(a) * r, 0.25, 2.8, 0.25);
       b.add('flame', new THREE.SphereGeometry(0.26, 8, 6), Math.cos(a) * r, 3, Math.sin(a) * r);
     }
@@ -247,11 +250,6 @@ function buildLair(L: Lair) {
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       b.col('log', x, 0, z, 0.3, 4 + hash(k, 33) * 3, 7);
       b.box('log', x + 0.6, 3 + hash(k, 34) * 2, z, 2.4, 0.18, 0.18, hash(k, 35) * 3);
-    }
-    for (let k = 0; k < 26; k++) {
-      const a = hash(k, 41) * 6.28, r = 5 + hash(k, 42) * (R - 8);
-      b.box('wood', Math.cos(a) * r, 0, Math.sin(a) * r, 0.07, 2.2, 0.07, hash(k, 43));
-      b.box('bronze', Math.cos(a) * r, 2.2, Math.sin(a) * r, 0.14, 0.35, 0.05, hash(k, 43));
     }
     b.box('silk', 6, 0.05, -8, 3, 0.04, 2, 0.6);
   }
@@ -524,7 +522,7 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
   const look = LOOK[L.look];
   const wall = useMemo(() => {
     if (L.kind === 'sky') return null;
-    const g = cliff(L.R + 3.6, L.kind === 'under' ? room.h - 2 : 62, L.kind === 'under' ? 0 : -0.06, L.R + L.id.length, L.kind === 'under', { rock: look.rock, top: look.top });
+    const g = cliff(L.R + 4.8, L.kind === 'under' ? room.h - 2 : 62, L.kind === 'under' ? 0 : -0.06, L.R + L.id.length, L.kind === 'under', { rock: look.rock, top: look.top });
     return g;
   }, [L, room.h, look]);
   const rockMat = useMemo(() => new THREE.MeshStandardMaterial({ color: look.rock, roughness: 1, flatShading: true, side: THREE.DoubleSide }), [look.rock]);
