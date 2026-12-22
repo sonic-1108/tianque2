@@ -374,6 +374,9 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .ag-aff { color: var(--forge-accent); font-size: 11px; margin-top: 4px; display: block; }
 .wglyph { display: block; overflow: visible; }
 .wpic { display: block; object-fit: contain; }
+.wpic3d { display: block; position: relative; }
+.wpic3d img { display: block; width: 100%; height: 100%; object-fit: contain; position: relative; }
+.wpic3d.lit::before { content: ''; position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--el) 35%, transparent), transparent 70%); }
 .atlas-tip { font-size: 12px; line-height: 1.6; color: var(--forge-muted); margin: 14px 0 0; }
 .atlas-detail { box-sizing: border-box; min-width: 0; border: 1px solid var(--forge-border); background: var(--forge-surface); border-radius: 12px; padding: 12px; }
 .ad-pic { display: grid; place-items: center; height: 143px; border-radius: 8px; overflow: hidden; }
@@ -433,7 +436,7 @@ button:not(:disabled):hover { border-color: var(--gold); }
   .atlas-materials, .atlas-gear { grid-template-columns: 1fr; }
   .atlas-elements, .atlas-stages { gap: 4px; }
   .atlas-box .atlas-element { gap: 5px; padding-inline: 5px; }
-  .atlas-stage :is(.wglyph, .wpic) { max-width: 42px; height: auto; }
+  .atlas-stage :is(.wglyph, .wpic, .wpic3d) { max-width: 42px; height: auto; }
 }
 .mseal { display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid; border-radius: 5px; font-weight: 700; font-family: serif; flex: none; line-height: 1; }
 .mseal.g1 { border-style: double; border-width: 3px; }

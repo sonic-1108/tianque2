@@ -6,6 +6,7 @@
 import type { Sim } from './sim';
 import type { Fighter } from './types';
 import { ROOMS, roomAt, type Room } from './interiors';
+import { DENS } from './foes';
 import { LAIRS, LAIR_KIND_NAME, RITES, lairById, lairDen, lairDoor, type Lair } from './lairs';
 import { bag } from './play';
 
@@ -267,6 +268,13 @@ export function lairFinds(s: Sim) {
     s.pushNote({ title: `${LAIR_KIND_NAME[inL.kind]} · ${inL.name}`, text: `${inL.intro}\n\n${RITES[inL.id].hint}` });
   }
   if (s.indoor >= 0) return;
+  // a boss's camp shows on the maps only once you've come upon it yourself (owner: no pointing at bosses):
+  // within 90 m of it, or its lair's way in found
+  DENS.forEach((d, i) => {
+    if (!(d.boss || d.peak) || D['bossf:' + i]) return;
+    if (Math.hypot(p.pos[0] - d.x, p.pos[2] - d.z) < 90) D['bossf:' + i] = 1;
+  });
+  for (const L of LAIRS) if (D['lairf:' + L.id]) D['bossf:' + lairDen(L)] = 1;
   for (const L of LAIRS) {
     if (D['lairf:' + L.id]) continue;
     const d = lairDoor(L);

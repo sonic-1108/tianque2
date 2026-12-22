@@ -127,6 +127,9 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       DENS.forEach((d, i) => {
         const x = X(d.x), y = Z(d.z);
         const empty = !alive.get(i);
+        // a boss's camp: only once come upon (lairPlay.ts lairFinds)
+        const found = !!(sim.progress.done as any)?.['bossf:' + i];
+        if ((d.boss || d.peak) && !found && !d.peak) return;
         if (d.peak) {
           g.fillStyle = '#e8b54a';
           g.strokeStyle = '#3a2a10';
@@ -134,7 +137,7 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
           g.fillRect(x - 11 * u, y - 9 * u, 22 * u, 18 * u);
           g.strokeRect(x - 11 * u, y - 9 * u, 22 * u, 18 * u);
           label('阙', x, y + 6 * u, 15, '#3a2a10');
-          label(`天阙 · ${bossNameOf(d)} Lv${d.level}`, x, y - 15 * u, 15, '#ffd36a');
+          label(found ? `天阙 · ${bossNameOf(d)} Lv${d.level}` : '天阙', x, y - 15 * u, 15, '#ffd36a');
           return;
         }
         g.fillStyle = empty ? '#777' : d.boss ? '#111' : FOE_KINDS[d.kind].color;

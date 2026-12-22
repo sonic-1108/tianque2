@@ -132,9 +132,26 @@ export function WeaponGlyph({ form, el, n, size = 56 }: { form: Form; el: El; n:
 /** a forged weapon's picture: rendered from its Tripo model when there is one, else drawn */
 /** whose weapons the pictures show (every house its one kind: set by the atlas as it draws) */
 let picHouse: string | null = null;
+/** each house's weapon as a picture of its real 3D model (the Tripo previews, keyed out: public/codex/wpn-*.webp) */
+const WPN_PIC: Record<string, string> = {
+  kuangren: 'cleaver', anqi: 'knife', yingren: 'dagger', tianzi: 'imperial', jiaoyi: 'case', dixian: 'crane', jianke: 'jian',
+  qiangwang: 'spear', fushi: 'taomu', qinshi: 'guqin', yushou: 'bonestaff', duzong: 'gudagger', gongshou: 'bow',
+  shuangdao: 'saber', jiguan: 'crossbow',
+};
+/** the metal of each tier over the picture: rough iron, bronze, bright silver, gold */
+const TIER_FILTER = ['', 'grayscale(0.55) brightness(0.72) contrast(1.15)', 'sepia(0.85) saturate(1.5) hue-rotate(-12deg) brightness(0.9) contrast(1.1)', 'grayscale(0.6) brightness(1.3) contrast(1.2)', 'sepia(1) saturate(3.2) hue-rotate(2deg) brightness(1.12) contrast(1.1)', 'sepia(1) saturate(3.2) hue-rotate(2deg) brightness(1.12) contrast(1.1)'];
 export function WeaponPic({ el, n, size = 56 }: { el: El; n: number; size?: number }) {
   if (fwArt(el, n) && holdsLine(picHouse, el))
     return <img className={'wpic' + (n >= 4 ? ' pulse' : '')} src={`${import.meta.env.BASE_URL}portraits/fw-${el}-${n}.png`} width={size} height={size} alt="" style={{ filter: `drop-shadow(0 0 ${[2, 3, 5, 8, 12][n - 1]}px ${EL[el].color})` }} />;
+  const pic = picHouse ? WPN_PIC[picHouse] : 'jian';
+  if (pic) {
+    const glow = [0, 2, 4, 7, 12, 12][n] ?? 4;
+    return (
+      <span className={'wpic3d' + (n >= 3 ? ' lit' : '') + (n >= 4 ? ' pulse' : '')} style={{ width: size, height: size, ['--el' as any]: EL[el].color }}>
+        <img src={`${import.meta.env.BASE_URL}codex/wpn-${pic}.webp`} width={size} height={size} alt="" draggable={false} style={{ filter: `${TIER_FILTER[n] ?? ''} drop-shadow(0 0 ${glow}px ${EL[el].color})` }} />
+      </span>
+    );
+  }
   return <WeaponGlyph form={picHouse ? FORM_OF[picHouse] ?? 'jian' : 'jian'} el={el} n={n} size={size} />;
 }
 

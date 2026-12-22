@@ -95,7 +95,8 @@ function Minimap({ sim }: { sim: Sim }) {
         g.fillStyle = '#fff3d6';
         g.fillText(t.name, X(t.x) - 15, Z(t.z) - 8);
       }
-      for (const d of DENS) {
+      for (const [i, d] of DENS.entries()) {
+        if (d.boss && !d.peak && !(sim.progress.done as any)?.['bossf:' + i]) continue; // bosses: only once come upon
         if (d.peak) {
           // 天阙: a gold palace mark
           g.fillStyle = '#e8b54a';
