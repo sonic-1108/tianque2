@@ -4,6 +4,7 @@
 // the glowing sea, the glory round your shadow on 雪岭's summit).
 import { useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { lumpGeo } from './rockShape';
 import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import { ex, placed, wonderNow, type Chest, type Wonder } from '../game/explore';
@@ -16,7 +17,7 @@ const hash = (a: number, b = 0) => {
   return v - Math.floor(v);
 };
 const rock = (b: Builder, x: number, y: number, z: number, sx: number, sy: number, sz: number, seed: number) => {
-  const g = new THREE.DodecahedronGeometry(1, 0);
+  const g = lumpGeo(seed, 2);
   g.scale(sx, sy, sz);
   g.rotateX(seed * 2.1);
   g.rotateZ(seed * 1.3);

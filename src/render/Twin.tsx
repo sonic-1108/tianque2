@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { capTextures, texCap } from './texcap';
 import * as THREE from 'three';
+import { lumpGeo } from './rockShape';
 import { useFrame } from '@react-three/fiber';
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib';
 import type { Sim } from '../game/sim';
@@ -106,7 +107,7 @@ function buildHall(r: Room) {
   for (let k = 0; k < 7; k++) b.box('flame', -15 + k * 5, PIT.floor + 0.02, (PIT.z0 + PIT.z1) / 2 + Math.sin(k) * 3, 0.5, 0.06, PIT.z0 - PIT.z1 - 2, 0.25 * Math.sin(k * 1.7));
   b.box('rock', 0, CHASM.floor - 0.5, (CHASM.z0 + CHASM.z1) / 2, W, 0.5, CHASM.z0 - CHASM.z1);
   for (let k = 0; k < 30; k++) {
-    const g = new THREE.DodecahedronGeometry(1, 0);
+    const g = lumpGeo(k % 9, 2);
     g.scale(1.5 + hash(k) * 2, 1 + hash(k, 1) * 2.5, 1.5 + hash(k, 2) * 2);
     b.add('rock', g, -16 + hash(k, 3) * 32, CHASM.floor + 0.5, CHASM.z1 + 1 + hash(k, 4) * (CHASM.z0 - CHASM.z1 - 2), hash(k, 5) * 6);
   }
@@ -168,7 +169,7 @@ function buildHall(r: Room) {
     const sx = k % 2 ? 1 : -1, sz = (k >> 1) % 2 ? 1 : -1;
     const x = sx * (13 + hash(k, 7) * 4.5), z = ARENA.z + sz * (13 + hash(k, 8) * 13);
     if (Math.hypot(x - ARENA.x, z - ARENA.z) < ARENA.r + 1) continue;
-    const g = new THREE.DodecahedronGeometry(1, 0);
+    const g = lumpGeo(k % 9, 2);
     g.scale(1 + hash(k, 9) * 1.4, 0.8 + hash(k, 10) * 1.8, 1 + hash(k, 11) * 1.4);
     b.add('rock', g, x, 0.4, z, hash(k, 12) * 6);
   }

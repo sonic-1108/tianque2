@@ -13,6 +13,7 @@ import { LAIRS, RITES, lairById, lairDoor, lairDoorAt, lairDoorParts, type Lair 
 import { BELL_GLYPH, bellOrder, riteOf } from '../game/lairPlay';
 import { groundHeight } from '../game/world';
 import { Builder, Built } from './build';
+import { lumpGeo } from './rockShape';
 import { Sky } from 'three-stdlib';
 import { SKY } from './Terrain';
 
@@ -76,6 +77,7 @@ function cliff(R0: number, h: number, lean: number, seed: number, vault: boolean
   }
   return ng;
 }
+const lump = (seed: number) => lumpGeo(seed, 3);
 /** the floating island under a sky terrace: a lumpy cone of rock hanging down */
 function island(R: number, depth: number, seed: number) {
   const g = new THREE.ConeGeometry(R, depth, 40, 10, true);
@@ -176,15 +178,7 @@ function buildLair(L: Lair) {
   const b = new Builder();
   const { R } = L;
   const rock = (x: number, y: number, z: number, s: number, seed: number) => {
-    // a boulder: a rounded lump with dents and ledges, not a twelve-sided die
-    const g = new THREE.IcosahedronGeometry(1, 3);
-    const P = g.attributes.position;
-    for (let i = 0; i < P.count; i++) {
-      const vx = P.getX(i), vy = P.getY(i), vz = P.getZ(i);
-      const k = 1 + nz(vx * 2.1 + seed, vz * 2.3 + vy) * 0.16 + nz(vx * 5.3 - vy * 4.1 + seed, vz * 4.7) * 0.06;
-      P.setXYZ(i, vx * k, Math.max(-0.35, vy) * k, vz * k);
-    }
-    g.computeVertexNormals();
+    const g = lumpGeo(seed % 23, 3);
     g.scale(s * (0.8 + hash(seed) * 0.5), s * (0.6 + hash(seed, 1) * 0.5), s * (0.8 + hash(seed, 2) * 0.5));
     b.add('rock', g, x, y, z, hash(seed, 3) * 6.28);
   };
@@ -665,7 +659,8 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
 
 /** each lair's way in on the land: a cave mouth in a heap of rock, a cleft between two crags, a lift and a pillar */
 export function LairDoors() {
-  const rockMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#6f6a62', roughness: 1, flatShading: true }), []);
+  const rockMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#8a847a', map: rockSkin(), bumpMap: rockSkin(), bumpScale: 1.5, roughness: 0.95 }), []);
+  const lumps = useMemo(() => [0, 1, 2, 3, 4].map((k) => lump(k * 3.7 + 1)), []);
   const list = useMemo(
     () =>
       LAIRS.map((L) => {
@@ -690,8 +685,8 @@ export function LairDoors() {
                 <meshStandardMaterial color={L.look === 'bronze' ? '#7a6330' : '#5e4430'} roughness={0.6} metalness={L.look === 'bronze' ? 0.6 : 0} />
               </mesh>
             ) : (
-              <mesh key={k} position={[p.x, p.y + p.h * 0.45, p.z]} material={rockMat} scale={[p.r * 1.15, p.h * 0.55, p.r * 1.15]} rotation={[0, k * 1.3, 0]}>
-                {L.kind === 'sky' ? <cylinderGeometry args={[0.9, 1, 1.8, 8]} /> : <dodecahedronGeometry args={[1, 0]} />}
+              <mesh key={k} position={[p.x, p.y + p.h * 0.45, p.z]} material={rockMat} scale={[p.r * 1.15, p.h * 0.55, p.r * 1.15]} rotation={[0, k * 1.3, 0]} geometry={L.kind === 'sky' ? undefined : lumps[k % 5]} castShadow receiveShadow>
+                {L.kind === 'sky' ? <cylinderGeometry args={[0.9, 1, 1.8, 24]} /> : null}
               </mesh>
             ),
           )}

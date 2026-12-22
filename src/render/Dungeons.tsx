@@ -5,6 +5,7 @@
 // braziers, the pool, the chest and the rope out. Torches light it; nothing outside is drawn while you're in here.
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { lumpGeo } from './rockShape';
 import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import type { Room } from '../game/interiors';
@@ -17,7 +18,7 @@ const hash = (a: number, b = 0) => {
   return v - Math.floor(v);
 };
 function rock(b: Builder, x: number, y: number, z: number, s: number, seed: number) {
-  const g = new THREE.DodecahedronGeometry(1, 0);
+  const g = lumpGeo(seed % 17, 2);
   g.scale(s * (0.8 + hash(seed) * 0.5), s * (0.7 + hash(seed, 1) * 0.5), s * (0.8 + hash(seed, 2) * 0.5));
   b.add('rock', g, x, y, z, hash(seed, 3) * 6.28);
 }
