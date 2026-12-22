@@ -27,6 +27,7 @@ const nz = (x: number, y: number) => Math.sin(x * 1.7 + Math.sin(y * 0.9) * 2) *
 function cliff(R0: number, h: number, lean: number, seed: number, vault: boolean, tint?: { rock: string; top: string }) {
   const NA = 160, NY = vault ? 30 : 26;
   const pos: number[] = [];
+  const uv: number[] = [];
   const idx: number[] = [];
   for (let j = 0; j <= NY; j++) {
     const t = j / NY, y = t * h;
@@ -44,6 +45,7 @@ function cliff(R0: number, h: number, lean: number, seed: number, vault: boolean
         }
       }
       pos.push(Math.cos(a) * r, yy, Math.sin(a) * r);
+      uv.push((a * R0) / 9, yy / 9);
     }
   }
   const row = NA + 1;
@@ -54,9 +56,10 @@ function cliff(R0: number, h: number, lean: number, seed: number, vault: boolean
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
+  g.computeVertexNormals(); // smooth across the faces (the rock's grain comes from its skin)
   const ng = g.toNonIndexed();
-  ng.computeVertexNormals();
   if (tint) {
     const P = ng.attributes.position, N = ng.attributes.normal, col: number[] = [];
     const base = new THREE.Color(tint.rock), top = new THREE.Color(tint.top), dark = new THREE.Color(tint.rock).multiplyScalar(0.55), c = new THREE.Color();
@@ -117,6 +120,48 @@ function clouds() {
   return cloudTex;
 }
 
+let rockTex: THREE.Texture | null = null;
+/** a grey rock face: grain, cracks, pale and dark flecks (multiplied into the vertex colours; also its bump) */
+function rockSkin() {
+  if (rockTex) return rockTex;
+  const N = 512, c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(N, N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const u = (x / N) * Math.PI * 2, v = (y / N) * Math.PI * 2;
+      // tileable: every term is periodic over the square
+      const n = Math.sin(u * 3 + Math.sin(v * 2) * 1.5) * 0.22 + Math.sin(v * 5 + Math.sin(u * 4) * 1.2) * 0.16 + Math.sin(u * 13 + v * 7) * 0.07 + Math.sin(u * 29 - v * 23) * 0.05 + (hash(x, y) - 0.5) * 0.16;
+      const l = Math.max(0, Math.min(255, 186 + n * 160));
+      const i = (y * N + x) * 4;
+      img.data[i] = l;
+      img.data[i + 1] = l * 0.98;
+      img.data[i + 2] = l * 0.95;
+      img.data[i + 3] = 255;
+    }
+  g.putImageData(img, 0, 0);
+  // cracks
+  g.strokeStyle = 'rgba(40,34,30,0.55)';
+  for (let k = 0; k < 70; k++) {
+    let x = hash(k, 5) * N, y = hash(k, 6) * N;
+    g.lineWidth = 0.6 + hash(k, 7) * 1.6;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let j = 0; j < 7; j++) {
+      x += (hash(k, j + 10) - 0.5) * 50;
+      y += 8 + hash(k, j + 20) * 30;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  rockTex = new THREE.CanvasTexture(c);
+  rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping;
+  rockTex.colorSpace = THREE.SRGBColorSpace;
+  rockTex.anisotropy = 8;
+  return rockTex;
+}
+
 const LOOK: Record<Lair['look'], { rock: string; floor: string; light: string; amb: number; top: string }> = {
   blood: { top: '#5a2a22', rock: '#4e3e38', floor: '#3e3028', light: '#ff8a5a', amb: 0.35 },
   sea: { top: '#3a6a6a', rock: '#3c4a4e', floor: '#4a5658', light: '#7ad8ff', amb: 0.45 },
@@ -131,7 +176,15 @@ function buildLair(L: Lair) {
   const b = new Builder();
   const { R } = L;
   const rock = (x: number, y: number, z: number, s: number, seed: number) => {
-    const g = new THREE.DodecahedronGeometry(1, 0);
+    // a boulder: a rounded lump with dents and ledges, not a twelve-sided die
+    const g = new THREE.IcosahedronGeometry(1, 3);
+    const P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) {
+      const vx = P.getX(i), vy = P.getY(i), vz = P.getZ(i);
+      const k = 1 + nz(vx * 2.1 + seed, vz * 2.3 + vy) * 0.16 + nz(vx * 5.3 - vy * 4.1 + seed, vz * 4.7) * 0.06;
+      P.setXYZ(i, vx * k, Math.max(-0.35, vy) * k, vz * k);
+    }
+    g.computeVertexNormals();
     g.scale(s * (0.8 + hash(seed) * 0.5), s * (0.6 + hash(seed, 1) * 0.5), s * (0.8 + hash(seed, 2) * 0.5));
     b.add('rock', g, x, y, z, hash(seed, 3) * 6.28);
   };
@@ -475,7 +528,13 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
     return g;
   }, [L, room.h, look]);
   const rockMat = useMemo(() => new THREE.MeshStandardMaterial({ color: look.rock, roughness: 1, flatShading: true, side: THREE.DoubleSide }), [look.rock]);
-  const wallMat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: THREE.DoubleSide }), []);
+  const wallMat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, map: rockSkin(), bumpMap: rockSkin(), bumpScale: 2.5, roughness: 0.92, side: THREE.DoubleSide }), []);
+  const floorTex = useMemo(() => {
+    const t = rockSkin().clone();
+    t.needsUpdate = true;
+    t.repeat.set(L.R / 5, L.R / 5);
+    return t;
+  }, [L]);
   const isle = useMemo(() => (L.kind === 'sky' ? island(L.R + 1.5, 46, L.R) : null), [L]);
   const sea = useRef<THREE.Mesh>(null);
   const pool = useRef<THREE.Mesh>(null);
@@ -507,7 +566,7 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
       {L.kind !== 'sky' && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
           <circleGeometry args={[R + 8, 64]} />
-          <meshStandardMaterial color={look.floor} roughness={L.look === 'snow' ? 0.6 : 1} />
+          <meshStandardMaterial color={look.floor} map={floorTex} bumpMap={floorTex} bumpScale={1.2} roughness={L.look === 'snow' ? 0.6 : 1} />
         </mesh>
       )}
       {wall && <mesh geometry={wall} material={wallMat} receiveShadow castShadow={L.kind === "under"} />}

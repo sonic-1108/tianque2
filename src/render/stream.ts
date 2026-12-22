@@ -80,7 +80,7 @@ const meshes = (o: THREE.Object3D) => {
 };
 /** put the full file's textures on a light copy's materials (mesh by mesh, in the same order); the light ones are kept
  *  so they can go back. Returns false when the two don't match */
-export function sharpen(obj: THREE.Object3D, full: THREE.Object3D) {
+export function sharpen(obj: THREE.Object3D, full: THREE.Object3D, geo = false) {
   const a = meshes(obj), b = meshes(full);
   if (!a.length || a.length !== b.length) return false;
   a.forEach((m, i) => {
@@ -93,25 +93,38 @@ export function sharpen(obj: THREE.Object3D, full: THREE.Object3D) {
       for (const s of TEX_SLOTS) if (src[s]) mat[s] = src[s];
       mat.needsUpdate = true;
     });
+    // (owner 2026-12: close up the light copy's quarter of the faces read as mosaic) the full file's own shape too:
+    // the light copy was simplified from it with its skin kept, so the same bones drive it
+    const sk = (m as any).isSkinnedMesh, bs = (b[i] as any).isSkinnedMesh;
+    if (geo && sk === bs && (!sk || (m as any).skeleton.bones.length === (b[i] as any).skeleton.bones.length) && b[i].geometry.attributes.position) {
+      m.userData.loGeo ??= m.geometry;
+      m.geometry = b[i].geometry;
+    }
   });
   obj.userData.sharp = true;
   return true;
 }
-/** back to the light textures */
+/** back to the light textures (and shape) */
 export function blur(obj: THREE.Object3D) {
-  for (const m of meshes(obj))
+  for (const m of meshes(obj)) {
+    if (m.userData.loGeo) {
+      m.geometry = m.userData.loGeo;
+      m.userData.loGeo = undefined;
+    }
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as any[]) {
       const lo = mat.userData.lo;
       if (!lo) continue;
       for (const s of TEX_SLOTS) mat[s] = lo[s];
       mat.needsUpdate = true;
     }
+  }
   obj.userData.sharp = false;
 }
 /** free a full file's textures from the graphics card */
 export function freeTextures(root: THREE.Object3D) {
   root.traverse((o: any) => {
     if (!o.isMesh) return;
+    o.geometry?.dispose?.();
     for (const mat of (Array.isArray(o.material) ? o.material : [o.material]) as any[]) for (const s of TEX_SLOTS) mat?.[s]?.dispose?.();
   });
 }

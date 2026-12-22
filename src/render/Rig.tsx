@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { photo } from './photo';
 import { capTextures, texCap } from './texcap';
+import { strongGpu } from './gfx';
 import { GLTFLoader, SkeletonUtils, MeshoptDecoder } from 'three-stdlib';
 import type { Fighter } from '../game/types';
 import { giantOf, giantOpen, giantPhase } from '../game/giants';
@@ -256,7 +257,8 @@ function loadModel(file: string, tier: Tier = 'hi', prio: () => number = () => 0
   let p = cache.get(key);
   if (!p) {
     // 'hi' is the light body with its textures at 1024 (mid/), a fifth of the full file; the full one if there's none
-    const url = BASE + (tier === 'hi' ? 'mid/' : tier + '/') + file;
+    // (on a graphics card of its own 'hi' is the full file itself: its shape and its textures)
+    const url = BASE + (tier === 'hi' ? (strongGpu() ? '' : 'mid/') : tier + '/') + file;
     p = (async () => {
       const waits = [2000, 5000, 10000, 20000];
       for (let k = 0; ; k++) {
@@ -492,7 +494,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
           .then((hi) => {
             if (!alive || sharp) return;
             upload(hi.scene); // up to the graphics card first, not inside the frame that shows it
-            if (sharpen(model.obj, hi.scene)) {
+            if (sharpen(model.obj, hi.scene, strongGpu())) {
               sharp = true;
               useSharp(file, 1);
             }

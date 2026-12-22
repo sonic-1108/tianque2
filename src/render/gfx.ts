@@ -112,6 +112,8 @@ export function usePerfPanel() {
 export const DPR: Record<GfxLevel, number | [number, number]> = { high: [1, 2], mid: [1, 1.4], low: 0.75 };
 /** a graphics card of its own (not the laptop's built-in one, not the CPU): never stepped below 中 by itself */
 const strong = () => !GFX.soft && !GFX.igpu && !!GFX.gpu;
+/** a graphics card of its own: near bodies wear their full files (geometry and textures), not the light copies */
+export const strongGpu = () => strong() && gfxLevel() !== 'low';
 let born = 0;
 
 /** read what the browser really draws with (once, when the canvas is made) */
