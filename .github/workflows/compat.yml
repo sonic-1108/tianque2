@@ -1,0 +1,38 @@
+name: compat
+# 兼容: the live site on GitHub's Mac (Safari's WebKit, Chrome) and Windows (Edge, Chrome) machines: errors and a picture
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: page to open
+        default: https://sonic-1108.github.io/tianque2/
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, browser: webkit, name: mac-safari }
+          - { os: macos-latest, browser: chromium, name: mac-chrome }
+          - { os: windows-latest, browser: msedge, name: win-edge }
+          - { os: windows-latest, browser: chromium, name: win-chrome }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save playwright@latest
+        working-directory: tools/compat
+      - run: npx playwright install ${{ matrix.browser == 'msedge' && 'msedge' || matrix.browser }}
+        working-directory: tools/compat
+      - run: node compat.cjs
+        working-directory: tools/compat
+        env:
+          BROWSER: ${{ matrix.browser }}
+          NAME: ${{ matrix.name }}
+          URL: ${{ inputs.url }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shot-${{ matrix.name }}
+          path: tools/compat/shot-*.png
