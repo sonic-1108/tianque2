@@ -27,7 +27,8 @@ export function openRelay(room: string, side: 'h' | 'g', onMsg: (m: any) => void
       // the network blinked: try again, and keep trying (it used to give up after five tries and the room went quiet
       // for good while both sides still thought they were in it)
       tries++;
-      onState(tries > 6 ? `连不上联机服务器，还在重试（${tries}）……` : `连接断了，重连中（${tries}）……`);
+      // (in mainland China the server, on Cloudflare's workers.dev, is often unreachable without a VPN: say so plainly)
+      onState(tries > 6 ? `连不上联机服务器，还在重试（${tries}）……在国内多半要开 VPN，两边都要开` : `连接断了，重连中（${tries}）……`);
       setTimeout(open, Math.min(5000, 800 * tries));
     };
     try {
