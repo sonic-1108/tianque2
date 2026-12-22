@@ -147,6 +147,11 @@ export function lairSolids(L: Lair) {
       if (!way(a)) box(Math.cos(a) * (R - 3), Math.sin(a) * (R - 3), 0.3, 0.3, 3.2);
     }
     box(-R * 0.6 + 3.6, R * 0.45, 4.4, 1.8, 2.1);
+    // the whale's ribs come down to the floor on both sides
+    for (let k = 0; k < 13; k++) {
+      const z = -R * 0.8 + k * ((R * 1.6) / 12), rr = R * 0.72 - Math.abs(z) * 0.18;
+      for (const sd of [-1, 1]) box(sd * rr, z, 0.55, 0.55, 3);
+    }
   }
   if (L.look === 'snow') {
     for (let k = 0; k < 18; k++) {

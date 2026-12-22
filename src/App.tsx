@@ -59,7 +59,8 @@ export function App() {
   (globalThis as any).__T2_EX = { placed }; // tests: where the chests, views, caves and wonders are
   (globalThis as any).__T2_LP = LPT; // tests: the four lands' play
   (globalThis as any).__T2_SKILLS = SKILLS;
-  (globalThis as any).__T2_GROUND = groundHeight;
+  // (the audit's ground: a room's floor is 0)
+  (globalThis as any).__T2_GROUND = (x: number, z: number) => (x > 3000 && z > 3000 ? 0 : groundHeight(x, z));
   (globalThis as any).__T2_ROOMS = ROOMS;
   (globalThis as any).__T2_FOLK = FOLK_T; // tests: 乡亲, 人情事, 家什
   (globalThis as any).__T2_ROOM_EXIT = roomExit;

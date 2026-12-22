@@ -598,7 +598,7 @@ export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
             <meshStandardMaterial color="#a9d4ee" roughness={0.05} metalness={0.4} />
           </mesh>
           {Array.from({ length: 44 }, (_, k) => {
-            const a = hash(k, 81) * 6.28, r = R - 1 - hash(k, 82) * 4, h = 2 + hash(k, 83) * 7;
+            const a = hash(k, 81) * 6.28, r = R + 1.4 + hash(k, 82) * 2.5, h = 2 + hash(k, 83) * 7; // outside the ring
             return (
               <mesh key={k} position={[Math.cos(a) * r, h / 2, Math.sin(a) * r]} rotation={[(hash(k, 84) - 0.5) * 0.5, 0, (hash(k, 85) - 0.5) * 0.5]}>
                 <coneGeometry args={[0.4 + hash(k, 86) * 0.8, h, 5]} />
