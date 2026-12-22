@@ -1,5 +1,6 @@
 // The whole game world, stepped once per frame: the player, the bandits in their dens, projectiles, zones on
 // the ground and the little effects the renderer draws. Pure logic: no React, no three.js.
+import { denDetour } from './props';
 import { addRep } from './rep';
 import { stepExplore } from './explore';
 import { makeLandPlay, stepLandPlay } from './landplay';
@@ -2019,9 +2020,34 @@ export class Sim {
     // (a move the host is running on a guest's own body: the host carries it; here it only shows, net/coop.ts)
     const sk = f.run && !SKILLS[f.run.id]?.parallel && !(f.run as any).net ? SKILLS[f.run.id] : null;
     if ((f as any).lunge > 0) (f as any).lunge -= dt;
+    // (dens are walled now) a body inside a den's palisade heading out, or outside heading in, goes round by a gate
+    // (kept as a short route: it walks the route through, whatever its wishes on the way, for 10 s at most)
+    if (f.id !== PLAYER && !(f as any).remote && !(globalThis as any).__NODEN && Math.hypot(wish[0], wish[1]) > 0.1) {
+      const a = f as any;
+      if (!a.denWay) {
+        const pts = denDetour(f.pos[0], f.pos[2], wish[0], wish[1]);
+        if (pts) a.denWay = { pts, k: 0, t: 10 };
+      }
+      const W = a.denWay;
+      if (W) {
+        W.t -= dt;
+        let [tx, tz] = W.pts[W.k];
+        if (Math.hypot(tx - f.pos[0], tz - f.pos[2]) < 1.3 && ++W.k < W.pts.length) [tx, tz] = W.pts[W.k];
+        if (W.k >= W.pts.length || W.t <= 0) a.denWay = null;
+        else {
+          const sp = Math.max(0.6, Math.hypot(wish[0], wish[1])), l = Math.hypot(tx - f.pos[0], tz - f.pos[2]) || 1;
+          wish[0] = ((tx - f.pos[0]) / l) * sp;
+          wish[1] = ((tz - f.pos[2]) / l) * sp;
+        }
+      }
+    }
     // a bandit walking into a tree trunk (or another bandit) steps round it instead of pushing on for ever
     if (f.team === 'sect' && Math.hypot(wish[0], wish[1]) > 0.3 && f.grounded && (f.act === 'run' || f.act === 'idle')) {
-      const sp = Math.hypot(f.vel[0], f.vel[2]);
+      // (how far it really went since the last frame: pushed back out of a tent or a wall, the velocity still reads fast)
+      const lp = ((f as any).lastP ??= [f.pos[0], f.pos[2]]);
+      const sp = dt > 0 ? Math.hypot(f.pos[0] - lp[0], f.pos[2] - lp[1]) / dt : 0;
+      lp[0] = f.pos[0];
+      lp[1] = f.pos[2];
       (f as any).blockT = sp < 1 ? ((f as any).blockT ?? 0) + dt : 0;
       if ((f as any).blockT > 0.4) (f as any).sideT = 0.8;
     }

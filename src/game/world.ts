@@ -8,7 +8,7 @@ import { SUM_CLIMB, SUM_Y, canyonCrystals, climbStep, sumAt, BASIN, CAVE, PADS, 
 import { mapBig, mapRough, mapSnow, mapWater } from './mapsample';
 import { FISH_SPOT, IN_TOWN, PLACES, PLACE_PARTS, innHouses, nearPlace, placeAt } from './places';
 import { ROOM_Y, roomSolids } from './interiors';
-import { MILL_FILE, PROP_DIMS, STALLS, TEAHOUSE, fit, modelPoint } from './props';
+import { DEN_SOLIDS, MILL_FILE, PROP_DIMS, STALLS, TEAHOUSE, fit, modelPoint } from './props';
 import { GATE_TOWERS, HOME, HOME_D, HOME_W, VILLAGE_PROPS, WALL_RUNS } from './village';
 import { BOARDS, COURT_PIECES, CT_PAD, CT_POS, CT_ROT, CT_Y, ctWorld, nearCourt } from './court';
 import { DRESS_SOLIDS } from './dress';
@@ -642,6 +642,8 @@ export const BUILDINGS: Building[] = (() => {
     const a = (deg * Math.PI) / 180, x = Math.cos(a) * r, z = Math.sin(a) * r;
     out.push(propBuilding(file, x, z, Math.atan2(-x, -z), size));
   }
+  // the dens (props.ts DEN_SOLIDS): palisade runs, gate posts, tents, watchtowers, crates, barrels, the rack, the fire
+  if (!(globalThis as any).__NODEN) for (const d of DEN_SOLIDS) out.push({ x: d.x, z: d.z, rot: d.rot, hx: d.hx, hz: d.hz, h: d.h, model: '', scale: 1, posts: d.posts });
   // the village dressing (dress.ts): yard walls, wood piles, vats, racks, trees, bamboo, the square's furniture
   for (const d of DRESS_SOLIDS) out.push({ x: d.x, z: d.z, rot: d.rot, hx: d.hx, hz: d.hz, h: d.h, model: '', scale: 1, posts: d.posts });
   // the house for sale (jianghu.ts, drawn by render/Home.tsx)

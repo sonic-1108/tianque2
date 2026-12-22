@@ -64,6 +64,99 @@ export const DECOR: Decor[] = (() => {
   return out;
 })();
 
+/** (owner 2026-12: less 穿模) what a den is built of, as solids: World.tsx buildDens draws the palisade, the gate posts,
+ *  crates, barrels, the weapon rack and the campfire; DECOR the tents and the watchtower. Each was walked through. The
+ *  palisade is a ring of short straight runs with its two gates open (`denGates`: bodies inside head for a gate to get
+ *  out, sim physics `denDetour`) */
+export interface DenSolid { x: number; z: number; rot: number; hx: number; hz: number; h: number; posts?: [number, number, number][] }
+export const DEN_GATE_W = 0.2;
+export const denGates = (i: number) => {
+  const g0 = rnd(i, 3) * 6.28;
+  return [g0, g0 + Math.PI];
+};
+export const DEN_SOLIDS: DenSolid[] = (() => {
+  const out: DenSolid[] = [];
+  DENS.forEach((d, i) => {
+    if (d.peak) return;
+    const R = DEN_R + 0.5, [g0] = denGates(i);
+    const off = (a: number) => Math.min(Math.abs(Math.atan2(Math.sin(a - g0), Math.cos(a - g0))), Math.abs(Math.atan2(Math.sin(a - g0 - Math.PI), Math.cos(a - g0 - Math.PI))));
+    // the palisade: runs of about two and a half metres, none across a gate
+    const n = Math.round((Math.PI * 2 * R) / 2.5);
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2, am = (a0 + a1) / 2;
+      if (off(a0) < DEN_GATE_W || off(a1) < DEN_GATE_W || off(am) < DEN_GATE_W) continue;
+      const x0 = d.x + Math.cos(a0) * R, z0 = d.z + Math.sin(a0) * R, x1 = d.x + Math.cos(a1) * R, z1 = d.z + Math.sin(a1) * R;
+      out.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, rot: Math.atan2(x1 - x0, z1 - z0), hx: 0.25, hz: Math.hypot(x1 - x0, z1 - z0) / 2 + 0.05, h: 2.6 });
+    }
+    // the gate posts
+    for (const ga of denGates(i))
+      for (const sg of [-1, 1]) {
+        const a = ga + sg * 0.22;
+        out.push({ x: d.x + Math.cos(a) * R, z: d.z + Math.sin(a) * R, rot: 0, hx: 0.3, hz: 0.3, h: 4, posts: [[0, 0, 0.3]] });
+      }
+    // crates and barrels, the weapon rack, the campfire
+    for (let k = 0; k < 4; k++) {
+      const a = i * 1.3 + k * 0.5 + 2.6;
+      out.push({ x: d.x + Math.cos(a) * 6, z: d.z + Math.sin(a) * 6, rot: a, hx: 0.5, hz: 0.5, h: 0.95, posts: [[0, 0, 0.48]] });
+    }
+    {
+      const a = i * 1.3 + 4.4;
+      out.push({ x: d.x + Math.cos(a) * 6.5, z: d.z + Math.sin(a) * 6.5, rot: Math.atan2(Math.sin(a), -Math.cos(a)), hx: 1.05, hz: 0.15, h: 1.6 });
+    }
+    out.push({ x: d.x + 2.5, z: d.z, rot: 0, hx: 0.85, hz: 0.85, h: 0.6, posts: [[0, 0, 0.8]] });
+  });
+  // the tents (round: a post as wide as most of the tent) and the watchtower (its four legs)
+  for (const dc of DECOR) {
+    const g = fit(dc.file, dc.size);
+    if (/tower/.test(dc.file)) out.push({ x: dc.x, z: dc.z, rot: dc.rot, hx: g.hx, hz: g.hz, h: g.h, posts: [[-g.hx * 0.7, -g.hz * 0.7, 0.3], [g.hx * 0.7, -g.hz * 0.7, 0.3], [-g.hx * 0.7, g.hz * 0.7, 0.3], [g.hx * 0.7, g.hz * 0.7, 0.3]] });
+    else out.push({ x: dc.x, z: dc.z, rot: dc.rot, hx: g.hx, hz: g.hz, h: g.h, posts: [[0, 0, Math.min(g.hx, g.hz) * 0.85]] });
+  }
+  return out;
+})();
+/** a body near a den's palisade heading across it: the way round by the nearest gate (two points: the gate's mouth on
+ *  its own side, then the far side), or null to carry on. The way it heads (wx, wz) is followed out to the wall; through
+ *  a gate it simply goes on */
+export function denDetour(x: number, z: number, wx: number, wz: number): [number, number][] | null {
+  const sp = Math.hypot(wx, wz);
+  if (sp < 0.01) return null;
+  const ux = wx / sp, uz = wz / sp;
+  for (let i = 0; i < DENS.length; i++) {
+    const d = DENS[i];
+    if (d.peak) continue;
+    const dx = x - d.x, dz = z - d.z, r = Math.hypot(dx, dz), R = DEN_R + 0.5;
+    if (r > R + 3 || r < 0.01) continue;
+    const inside = r < R;
+    // where the way it heads meets the wall (within 8 m), if it does
+    const bq = dx * ux + dz * uz, cq = r * r - R * R, disc = bq * bq - cq;
+    if (disc < 0) return null;
+    const t = inside ? -bq + Math.sqrt(disc) : -bq - Math.sqrt(disc);
+    if (t < 0 || t > (inside ? 8 : 3)) return null;
+    const ex = dx + ux * t, ez = dz + uz * t, ea = Math.atan2(ez, ex);
+    const offOf = (aa: number) => Math.min(...denGates(i).map((g) => Math.abs(Math.atan2(Math.sin(g - aa), Math.cos(g - aa)))));
+    if (offOf(ea) < DEN_GATE_W * 0.7) return null; // it goes through a gate anyway
+    const a = Math.atan2(dz, dx);
+    // outside: round the wall the short way toward where it was heading (if it wants in, it comes to a gate on the way
+    // and walks straight through there)
+    if (!inside) {
+      const side = Math.sign(Math.atan2(Math.sin(ea - a), Math.cos(ea - a))) || 1, rr = Math.max(r, R + 2.5);
+      return [[d.x + Math.cos(a + side * 0.45) * rr, d.z + Math.sin(a + side * 0.45) * rr]];
+    }
+    // inside: the gate nearest where it stands
+    let g = 0, best = 9;
+    for (const gg of denGates(i)) {
+      const da = Math.abs(Math.atan2(Math.sin(gg - a), Math.cos(gg - a)));
+      if (da < best) (best = da), (g = gg);
+    }
+    // the gate's mouth on its own side, then out the far side
+    const m0 = inside ? R - 2 : R + 2, m1 = inside ? R + 2.5 : R - 2.5;
+    return [
+      [d.x + Math.cos(g) * m0, d.z + Math.sin(g) * m0],
+      [d.x + Math.cos(g) * m1, d.z + Math.sin(g) * m1],
+    ];
+  }
+  return null;
+}
+
 /** 青石集: the market street on the east road out of the village, stalls on both sides, the teahouse at its end */
 export interface Stall {
   file: string;
