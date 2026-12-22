@@ -485,6 +485,9 @@ export const TQ_PARTS: { name: string; x: number; z: number; hx: number; hz: num
   // the terrace you climb by its front stairs, and the hall standing on it
   { name: 'terrace', x: 0, z: -10, hx: 20, hz: 14, h: 2.4 },
   ...Array.from({ length: 8 }, (_, k) => ({ name: 'stair', x: 0, z: 8 - k * 0.45, hx: 4.8, hz: 0.235, h: 0.3 * (k + 1) })),
+  // the stone cheeks either side of the stairs, the cauldron in the court (render/Tianque.tsx)
+  ...[-1, 1].map((sd) => ({ name: 'cheek', x: sd * 5.1, z: 6.4, hx: 0.3, hz: 1.9, h: 2.8 })),
+  { name: 'cauldron', x: 0, z: 16, hx: 1.6, hz: 1.6, h: 2.2, posts: [[0, 0, 1.55]] },
   { name: 'hall', x: 0, z: -12, hx: 15.2, hz: 8.7, h: 24 },
   { name: 'west', x: -24, z: 4, hx: 6, hz: 8, h: 10 },
   { name: 'east', x: 24, z: 4, hx: 6, hz: 8, h: 10 },
