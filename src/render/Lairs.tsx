@@ -1,0 +1,456 @@
+// 首领巢穴 drawn (game/lairs.ts): the lair you're in, and each lair's way in out on the land.
+// 地下: a cavern (lumpy rock walls closing to a vault, stalactites, torches; 血傀窟's blood pool and bones, 鲸骨海窟's
+// sea water round the floor and a whale's ribs arching over). 山谷: a gorge open to the sky (cliffs sixty metres high:
+// 寒月谷 icy with ice spikes and a frozen pond, 黑风峡 red rock with dead poplars and spears in the sand, 瘴母谷 green
+// with vines, poison pools and a low mist). 天上: a stone terrace on a floating rock above a sea of cloud (苍狼鹰台
+// prayer flags and an obo; 悬空铜台 bronze, turning gears, chains up into the sky).
+import { useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+import type { Sim } from '../game/sim';
+import type { Room } from '../game/interiors';
+import { LAIRS, lairById, lairDoor, lairDoorAt, lairDoorParts, type Lair } from '../game/lairs';
+import { groundHeight } from '../game/world';
+import { Builder, Built } from './build';
+
+const hash = (a: number, b = 0) => {
+  const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+const nz = (x: number, y: number) => Math.sin(x * 1.7 + Math.sin(y * 0.9) * 2) * 0.5 + Math.sin(x * 0.6 - y * 1.3) * 0.35 + Math.sin(x * 3.1 + y * 2.2) * 0.15;
+
+/** a rough ring of rock round the arena: radius R0 at the foot, leaning in by `lean` per metre up, `top` closes it to a
+ *  vault (a cave), else it stays open to the sky (a gorge). Faces inward. */
+function cliff(R0: number, h: number, lean: number, seed: number, vault: boolean) {
+  const NA = 96, NY = vault ? 20 : 16;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let j = 0; j <= NY; j++) {
+    const t = j / NY, y = t * h;
+    for (let i = 0; i <= NA; i++) {
+      const a = (i / NA) * Math.PI * 2;
+      const n = nz(a * 6 + seed, t * 5) * 3.2 + nz(a * 17 + seed * 2, t * 11) * 1.1;
+      let r = R0 + 1.5 + n - y * lean;
+      let yy = y;
+      if (vault) {
+        // the walls bend over into a vault above two thirds of the height
+        const k = Math.max(0, (t - 0.55) / 0.45);
+        r = (R0 + 1.5 + n) * Math.cos(k * Math.PI * 0.5) * (1 - 0.1 * k) + n * 0.3;
+        yy = h * 0.55 + Math.sin(k * Math.PI * 0.5) * h * 0.45 + nz(a * 9, t * 7) * 1.5 * k;
+      }
+      pos.push(Math.cos(a) * r, yy, Math.sin(a) * r);
+    }
+  }
+  const row = NA + 1;
+  for (let j = 0; j < NY; j++)
+    for (let i = 0; i < NA; i++) {
+      const a = j * row + i, b = a + 1, c = a + row, e = c + 1;
+      idx.push(a, b, c, b, e, c);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  const ng = g.toNonIndexed();
+  ng.computeVertexNormals();
+  return ng;
+}
+/** the floating island under a sky terrace: a lumpy cone of rock hanging down */
+function island(R: number, depth: number, seed: number) {
+  const g = new THREE.ConeGeometry(R, depth, 40, 10, true);
+  g.rotateX(Math.PI);
+  g.translate(0, -depth / 2 - 0.6, 0);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + nz(a * 5 + seed, y * 0.2) * 0.18;
+    p.setXYZ(i, x * k, y + nz(a * 9, y * 0.4) * 1.2, z * k);
+  }
+  const ng = g.toNonIndexed();
+  ng.computeVertexNormals();
+  return ng;
+}
+let cloudTex: THREE.Texture | null = null;
+function clouds() {
+  if (cloudTex) return cloudTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#c8d4e2';
+  g.fillRect(0, 0, 512, 512);
+  for (let k = 0; k < 900; k++) {
+    const x = hash(k) * 512, y = hash(k, 1) * 512, r = 10 + hash(k, 2) * 60, l = 220 + hash(k, 3) * 35;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(${l},${l},${l + 4},0.5)`);
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    for (const [ox, oy] of [[0, 0], [512, 0], [-512, 0], [0, 512], [0, -512]]) {
+      g.save();
+      g.translate(ox, oy);
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+  }
+  cloudTex = new THREE.CanvasTexture(c);
+  cloudTex.wrapS = cloudTex.wrapT = THREE.RepeatWrapping;
+  cloudTex.repeat.set(6, 6);
+  cloudTex.colorSpace = THREE.SRGBColorSpace;
+  return cloudTex;
+}
+
+const LOOK: Record<Lair['look'], { rock: string; floor: string; light: string; amb: number }> = {
+  blood: { rock: '#4a3530', floor: '#3a2520', light: '#ff5a3a', amb: 0.35 },
+  sea: { rock: '#3c4a4e', floor: '#4a5658', light: '#7ad8ff', amb: 0.45 },
+  snow: { rock: '#8f9eae', floor: '#e8eef4', light: '#cfe4ff', amb: 1 },
+  sand: { rock: '#9a5238', floor: '#c98d5a', light: '#ffc48a', amb: 1 },
+  miasma: { rock: '#3a4a30', floor: '#33402a', light: '#9cff6a', amb: 0.7 },
+  steppe: { rock: '#7a7468', floor: '#b9b2a2', light: '#fff2d8', amb: 1 },
+  bronze: { rock: '#6c645a', floor: '#7a6330', light: '#ffd38a', amb: 1 },
+};
+
+function buildLair(L: Lair) {
+  const b = new Builder();
+  const { R } = L;
+  const rock = (x: number, y: number, z: number, s: number, seed: number) => {
+    const g = new THREE.DodecahedronGeometry(1, 0);
+    g.scale(s * (0.8 + hash(seed) * 0.5), s * (0.6 + hash(seed, 1) * 0.5), s * (0.8 + hash(seed, 2) * 0.5));
+    b.add('rock', g, x, y, z, hash(seed, 3) * 6.28);
+  };
+  // boulders heaped along the foot of the walls (outside the arena's ring, so nobody walks into them)
+  if (L.kind !== 'sky') for (let k = 0; k < 70; k++) {
+    const a = (k / 70) * Math.PI * 2 + hash(k) * 0.08, r = R + 1.6 + hash(k, 1) * 2.5;
+    if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.12) continue; // the way in (+z)
+    rock(Math.cos(a) * r, hash(k, 2) * 0.8, Math.sin(a) * r, 1.2 + hash(k, 3) * 1.8, k + L.R);
+  }
+  if (L.look === 'blood') {
+    // bones in heaps, broken weapons, iron cages hung from the vault, torches on posts
+    for (let k = 0; k < 40; k++) {
+      const a = hash(k, 7) * 6.28, r = 8 + hash(k, 8) * (R - 12);
+      b.box('white', Math.cos(a) * r, 0, Math.sin(a) * r, 0.12, 0.12, 0.5 + hash(k, 9) * 0.6, hash(k, 10) * 3);
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + 0.2, r = R - 3;
+      b.box('wood', Math.cos(a) * r, 0, Math.sin(a) * r, 0.25, 3, 0.25);
+      b.add('flame', new THREE.SphereGeometry(0.28, 8, 6), Math.cos(a) * r, 3.25, Math.sin(a) * r);
+    }
+    for (let k = 0; k < 5; k++) {
+      const x = -14 + k * 7, z = -16 + hash(k, 3) * 6, y = 12 + hash(k, 4) * 4;
+      b.box('dark', x, y, z, 1.4, 1.8, 1.4);
+      b.box('log', x, y + 1.8, z, 0.06, 14, 0.06);
+    }
+  }
+  if (L.look === 'sea') {
+    // the whale: a spine across the vault and its ribs arching down to either side
+    for (let k = 0; k < 13; k++) {
+      const z = -R * 0.8 + k * ((R * 1.6) / 12);
+      const sp = new THREE.BoxGeometry(1.4, 1.2, 1.4);
+      b.add('white', sp, 0, 17.5 - Math.abs(z) * 0.08, z);
+      const rib = new THREE.TorusGeometry(R * 0.72 - Math.abs(z) * 0.18, 0.45, 6, 24, Math.PI);
+      b.add('white', rib, 0, 0, z, 0);
+    }
+    // its skull at the far end, and the jaw bones
+    b.add('white', new THREE.SphereGeometry(3.4, 10, 8), 0, 3, -R + 4);
+    for (const s of [-1, 1]) b.box('white', s * 3, 0, -R + 9, 0.7, 0.7, 9, s * 0.2);
+    // torches on driftwood, nets, a wrecked boat's ribs
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + 0.5, r = R - 3;
+      b.box('wood', Math.cos(a) * r, 0, Math.sin(a) * r, 0.25, 2.8, 0.25);
+      b.add('flame', new THREE.SphereGeometry(0.26, 8, 6), Math.cos(a) * r, 3, Math.sin(a) * r);
+    }
+    for (let k = 0; k < 7; k++) b.box('plank', -R * 0.6 + k * 1.2, 0, R * 0.45, 0.25, 1.4 + Math.sin(k) * 0.6, 3.2, 0.3);
+  }
+  if (L.look === 'snow') {
+    // the frozen pond is a separate mesh; here, ice-crusted boulders and a broken shrine to the moon
+    for (let k = 0; k < 18; k++) {
+      const a = hash(k, 21) * 6.28, r = R * 0.5 + hash(k, 22) * R * 0.42;
+      rock(Math.cos(a) * r, 0, Math.sin(a) * r, 0.5 + hash(k, 23) * 0.8, k * 3);
+    }
+    b.box('stone', 0, 0, -R + 5, 4, 0.6, 2.4);
+    b.box('stone', 0, 0.6, -R + 5, 1.4, 3.2, 0.8);
+  }
+  if (L.look === 'sand') {
+    // dead poplars, spears driven into the sand, a fallen banner
+    for (let k = 0; k < 9; k++) {
+      const a = hash(k, 31) * 6.28, r = R * 0.45 + hash(k, 32) * R * 0.45;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      b.col('log', x, 0, z, 0.3, 4 + hash(k, 33) * 3, 7);
+      b.box('log', x + 0.6, 3 + hash(k, 34) * 2, z, 2.4, 0.18, 0.18, hash(k, 35) * 3);
+    }
+    for (let k = 0; k < 26; k++) {
+      const a = hash(k, 41) * 6.28, r = 5 + hash(k, 42) * (R - 8);
+      b.box('wood', Math.cos(a) * r, 0, Math.sin(a) * r, 0.07, 2.2, 0.07, hash(k, 43));
+      b.box('bronze', Math.cos(a) * r, 2.2, Math.sin(a) * r, 0.14, 0.35, 0.05, hash(k, 43));
+    }
+    b.box('silk', 6, 0.05, -8, 3, 0.04, 2, 0.6);
+  }
+  if (L.look === 'miasma') {
+    // vines down the walls (thin and many), rotten logs, the gu-mother's altar of skulls at the far side
+    for (let k = 0; k < 90; k++) {
+      const a = (k / 90) * Math.PI * 2, r = R + 1.2 + hash(k, 51) * 1.5, hh = 8 + hash(k, 52) * 22;
+      b.box('leaf', Math.cos(a) * r, 40 - hh, Math.sin(a) * r, 0.12, hh, 0.12);
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = hash(k, 61) * 6.28, r = R * 0.35 + hash(k, 62) * R * 0.5;
+      b.box('log', Math.cos(a) * r, 0, Math.sin(a) * r, 0.6, 0.6, 4 + hash(k, 63) * 3, hash(k, 64) * 3);
+    }
+    b.box('stone', 0, 0, -R + 4, 5, 1, 3);
+    for (let k = 0; k < 7; k++) b.add('white', new THREE.SphereGeometry(0.3, 6, 5), -1.8 + k * 0.6, 1.2, -R + 4);
+  }
+  if (L.kind === 'sky') {
+    // the terrace: a round slab, its rim, a balustrade of posts and rails with the way in at +z
+    const bronze = L.look === 'bronze';
+    b.col(bronze ? 'bronze' : 'stone', 0, -1.2, 0, R + 1.5, 1.2, 48);
+    b.col(bronze ? 'gold' : 'step', 0, -0.02, 0, R - 1, 0.04, 48);
+    const n = 40;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.09) continue; // the way in
+      const x = Math.cos(a) * (R + 0.8), z = Math.sin(a) * (R + 0.8);
+      b.box(bronze ? 'bronze' : 'stone', x, 0, z, 0.32, 1.1, 0.32);
+      const a2 = ((k + 0.5) / n) * Math.PI * 2, L2 = (2 * Math.PI * (R + 0.8)) / n;
+      b.box(bronze ? 'bronze' : 'stone', Math.cos(a2) * (R + 0.8), 0.85, Math.sin(a2) * (R + 0.8), 0.16, 0.12, L2, -a2);
+    }
+    if (bronze) {
+      // gears let into the floor, chains up into the sky from four great posts
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4, r = R - 3;
+        b.col('bronze', Math.cos(a) * r, 0, Math.sin(a) * r, 1.1, 6, 12);
+        b.box('gold', Math.cos(a) * r, 6, Math.sin(a) * r, 2.6, 0.5, 2.6);
+        for (let j = 0; j < 60; j++) b.box('dark', Math.cos(a) * r, 6.5 + j * 0.9, Math.sin(a) * r, j % 2 ? 0.12 : 0.5, 0.7, j % 2 ? 0.5 : 0.12);
+      }
+    } else {
+      // the obo of stones at the back, prayer flags strung from it to poles round the rim
+      for (let k = 0; k < 5; k++) b.col('rock', 0, k * 0.9, -R + 5, 3.2 - k * 0.6, 0.9, 10);
+      b.col('wood', 0, 4.5, -R + 5, 0.12, 5, 6);
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2 + 0.3, x = Math.cos(a) * (R - 1.5), z = Math.sin(a) * (R - 1.5);
+        b.col('wood', x, 0, z, 0.1, 5.5, 6);
+      }
+    }
+  }
+  return b.build();
+}
+
+/** the prayer flags of 苍狼鹰台: strings from the obo's pole to the rim's, little squares of five colours */
+function Flags({ R }: { R: number }) {
+  const g = useMemo(() => {
+    const pos: number[] = [], col: number[] = [];
+    const C = ['#2e62c8', '#f0f0e8', '#c8302a', '#2a8a3a', '#e8c030'].map((c) => new THREE.Color(c));
+    const top = new THREE.Vector3(0, 9.5, -R + 5);
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2 + 0.3, end = new THREE.Vector3(Math.cos(a) * (R - 1.5), 5.4, Math.sin(a) * (R - 1.5));
+      const n = Math.floor(top.distanceTo(end) / 0.9);
+      for (let j = 1; j < n; j++) {
+        const t = j / n, p = top.clone().lerp(end, t);
+        p.y -= Math.sin(t * Math.PI) * 1.2;
+        const c = C[j % 5];
+        const q = [[-0.3, 0], [0.3, 0], [0.3, -0.5], [-0.3, 0], [0.3, -0.5], [-0.3, -0.5]];
+        const dx = end.x - top.x, dz = end.z - top.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l;
+        for (const [s, h] of q) {
+          pos.push(p.x + ux * s, p.y + h, p.z + uz * s);
+          col.push(c.r, c.g, c.b);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }, [R]);
+  return (
+    <mesh geometry={g}>
+      <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.9} />
+    </mesh>
+  );
+}
+
+/** the lair you're in */
+export function LairScene({ room, sim }: { room: Room; sim: Sim }) {
+  const L = lairById(room.lair)!;
+  const parts = useMemo(() => buildLair(L), [L]);
+  const look = LOOK[L.look];
+  const wall = useMemo(() => {
+    if (L.kind === 'sky') return null;
+    const g = cliff(L.R + 3.6, L.kind === 'under' ? room.h - 2 : 62, L.kind === 'under' ? 0 : -0.06, L.R + L.id.length, L.kind === 'under');
+    return g;
+  }, [L, room.h]);
+  const rockMat = useMemo(() => new THREE.MeshStandardMaterial({ color: look.rock, roughness: 1, flatShading: true, side: THREE.DoubleSide }), [look.rock]);
+  const isle = useMemo(() => (L.kind === 'sky' ? island(L.R + 1.5, 46, L.R) : null), [L]);
+  const sea = useRef<THREE.Mesh>(null);
+  const pool = useRef<THREE.Mesh>(null);
+  const gears = useRef<THREE.Group>(null);
+  const mist = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (sea.current) ((sea.current.material as THREE.MeshBasicMaterial).map as THREE.Texture).offset.set(t * 0.004, t * 0.0025);
+    if (pool.current) (pool.current.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.55 + Math.sin(t * 1.3) * 0.15;
+    if (gears.current) gears.current.children.forEach((g, k) => (g.rotation.y = t * (k % 2 ? -0.25 : 0.18) * (1 + k * 0.1)));
+    if (mist.current) mist.current.rotation.z = t * 0.01;
+  });
+  void sim;
+  const R = L.R;
+  return (
+    <group position={[room.ox, 0, room.oz]}>
+      <Built parts={parts} />
+      {/* the floor */}
+      {L.kind !== 'sky' && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
+          <circleGeometry args={[R + 8, 64]} />
+          <meshStandardMaterial color={look.floor} roughness={L.look === 'snow' ? 0.6 : 1} />
+        </mesh>
+      )}
+      {wall && <mesh geometry={wall} material={rockMat} receiveShadow castShadow={L.kind === "under"} />}
+      {L.kind === 'under' &&
+        // stalactites from the vault
+        Array.from({ length: 60 }, (_, k) => {
+          const a = hash(k, 71) * 6.28, r = hash(k, 72) * R * 0.85, len = 1.5 + hash(k, 73) * 5;
+          const y = (room.h - 2) * (0.62 + 0.36 * Math.cos(((r / R) * Math.PI) / 2)) - len / 2;
+          return (
+            <mesh key={k} position={[Math.cos(a) * r, y, Math.sin(a) * r]} rotation={[Math.PI, 0, 0]} material={rockMat}>
+              <coneGeometry args={[0.3 + hash(k, 74) * 0.6, len, 6]} />
+            </mesh>
+          );
+        })}
+      {L.look === 'blood' && (
+        <mesh ref={pool} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, -R * 0.55]}>
+          <circleGeometry args={[9, 40]} />
+          <meshStandardMaterial color="#5a0a08" emissive="#8a1008" emissiveIntensity={0.6} roughness={0.15} metalness={0.2} />
+        </mesh>
+      )}
+      {L.look === 'sea' && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+          <ringGeometry args={[R - 2.5, R + 8, 64]} />
+          <meshStandardMaterial color="#1c5a66" emissive="#0c3a48" emissiveIntensity={0.5} roughness={0.08} metalness={0.3} transparent opacity={0.9} />
+        </mesh>
+      )}
+      {L.look === 'snow' && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[R * 0.3, 0.03, -R * 0.35]}>
+            <circleGeometry args={[8, 40]} />
+            <meshStandardMaterial color="#a9d4ee" roughness={0.05} metalness={0.4} />
+          </mesh>
+          {Array.from({ length: 44 }, (_, k) => {
+            const a = hash(k, 81) * 6.28, r = R - 1 - hash(k, 82) * 4, h = 2 + hash(k, 83) * 7;
+            return (
+              <mesh key={k} position={[Math.cos(a) * r, h / 2, Math.sin(a) * r]} rotation={[(hash(k, 84) - 0.5) * 0.5, 0, (hash(k, 85) - 0.5) * 0.5]}>
+                <coneGeometry args={[0.4 + hash(k, 86) * 0.8, h, 5]} />
+                <meshStandardMaterial color="#cfeaff" emissive="#4a7aa8" emissiveIntensity={0.25} roughness={0.1} transparent opacity={0.85} />
+              </mesh>
+            );
+          })}
+        </>
+      )}
+      {L.look === 'miasma' && (
+        <>
+          {[[-12, 8], [14, -6], [-6, -14], [9, 12]].map(([x, z], k) => (
+            <mesh key={k} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.03, z]}>
+              <circleGeometry args={[2.5 + k * 0.6, 28]} />
+              <meshStandardMaterial color="#3a6a12" emissive="#5aa020" emissiveIntensity={0.7} roughness={0.2} />
+            </mesh>
+          ))}
+          <mesh ref={mist} rotation={[-Math.PI / 2, 0, 0]} position={[0, 1.2, 0]}>
+            <circleGeometry args={[R + 6, 48]} />
+            <meshBasicMaterial color="#8fcf6a" transparent opacity={0.13} depthWrite={false} />
+          </mesh>
+        </>
+      )}
+      {L.kind === 'sky' && (
+        <>
+          {isle && <mesh geometry={isle} material={rockMat} />}
+          <mesh ref={sea} rotation={[-Math.PI / 2, 0, 0]} position={[0, -70, 0]}>
+            <planeGeometry args={[3000, 3000]} />
+            <meshBasicMaterial map={clouds()} transparent opacity={0.96} fog={false} />
+          </mesh>
+          {/* other rocks drifting in the clouds */}
+          {[[-120, -30, -90, 14], [140, -42, -40, 20], [60, -20, 150, 10], [-90, -50, 130, 18]].map(([x, y, z, s], k) => (
+            <mesh key={k} position={[x, y, z]} material={rockMat} geometry={island(s, s * 2.2, k + 3)} />
+          ))}
+          {L.look === 'steppe' && <Flags R={R} />}
+          {L.look === 'bronze' && (
+            <group ref={gears}>
+              {[[0, 0, 7], [-13, 10, 4], [12, -11, 5], [15, 12, 3.5]].map(([x, z, r], k) => (
+                <mesh key={k} position={[x, 0.08, z]}>
+                  <cylinderGeometry args={[r, r, 0.16, 24]} />
+                  <meshStandardMaterial color="#9a7a3a" roughness={0.45} metalness={0.7} />
+                </mesh>
+              ))}
+            </group>
+          )}
+        </>
+      )}
+      {/* light: torches and the lair's own glow (caves), the day outside does the rest in gorges and the sky */}
+      <ambientLight intensity={look.amb * 0.4} color={look.light} />
+      {L.kind === 'under' &&
+        [0, 1, 2, 3].map((k) => {
+          const a = (k / 4) * Math.PI * 2 + 0.6;
+          return <pointLight key={k} position={[Math.cos(a) * R * 0.6, 6, Math.sin(a) * R * 0.6]} color={look.light} intensity={60} distance={R * 1.4} decay={1.3} />;
+        })}
+      {L.kind === 'under' && <pointLight position={[0, room.h - 6, 0]} color="#ffe2c8" intensity={40} distance={room.h * 2} decay={1.2} />}
+      {L.look === 'miasma' && <pointLight position={[0, 6, 0]} color={look.light} intensity={30} distance={R * 2} decay={1.2} />}
+    </group>
+  );
+}
+
+/** each lair's way in on the land: a cave mouth in a heap of rock, a cleft between two crags, a lift and a pillar */
+export function LairDoors() {
+  const rockMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#6f6a62', roughness: 1, flatShading: true }), []);
+  const list = useMemo(
+    () =>
+      LAIRS.map((L) => {
+        const d = lairDoor(L);
+        const y = groundHeight(d.x, d.z);
+        const pieces = lairDoorParts(L).map((p) => {
+          const [x, z] = lairDoorAt(L, p.x, p.z);
+          return { x, z, y: groundHeight(x, z), r: p.r, h: p.h };
+        });
+        return { L, d, y, pieces };
+      }),
+    [],
+  );
+  return (
+    <>
+      {list.map(({ L, d, y, pieces }) => (
+        <group key={L.id}>
+          {pieces.map((p, k) =>
+            L.kind === 'sky' && k > 0 ? (
+              <mesh key={k} position={[p.x, p.y + p.h / 2, p.z]}>
+                <cylinderGeometry args={[p.r, p.r, p.h, 8]} />
+                <meshStandardMaterial color={L.look === 'bronze' ? '#7a6330' : '#5e4430'} roughness={0.6} metalness={L.look === 'bronze' ? 0.6 : 0} />
+              </mesh>
+            ) : (
+              <mesh key={k} position={[p.x, p.y + p.h * 0.45, p.z]} material={rockMat} scale={[p.r * 1.15, p.h * 0.55, p.r * 1.15]} rotation={[0, k * 1.3, 0]}>
+                {L.kind === 'sky' ? <cylinderGeometry args={[0.9, 1, 1.8, 8]} /> : <dodecahedronGeometry args={[1, 0]} />}
+              </mesh>
+            ),
+          )}
+          {/* the dark of the way in, set back between the pieces, facing out */}
+          {L.kind === 'under' && (
+            <mesh position={[d.x - Math.sin(d.yaw) * 2.6, y + 1.4, d.z - Math.cos(d.yaw) * 2.6]} rotation={[0, d.yaw, 0]}>
+              <circleGeometry args={[1.8, 16]} />
+              <meshBasicMaterial color="#050404" />
+            </mesh>
+          )}
+          {L.kind === 'sky' && (
+            <>
+              {/* the lift's cage roof and the chain from the pillar's top up into a cloud */}
+              <mesh position={[d.x, y + 4.1, d.z]}>
+                <boxGeometry args={[5, 0.3, 3]} />
+                <meshStandardMaterial color={L.look === 'bronze' ? '#7a6330' : '#5e4430'} roughness={0.6} metalness={L.look === 'bronze' ? 0.6 : 0} />
+              </mesh>
+              <mesh position={[d.x, y + 60, d.z]}>
+                <cylinderGeometry args={[0.12, 0.12, 70, 6]} />
+                <meshStandardMaterial color="#2a241c" />
+              </mesh>
+              <mesh position={[d.x, y + 96, d.z]}>
+                <sphereGeometry args={[14, 16, 10]} />
+                <meshStandardMaterial color="#f2f4f8" transparent opacity={0.85} roughness={1} />
+              </mesh>
+            </>
+          )}
+          <pointLight position={[d.x, y + 2.2, d.z]} color={L.look === 'blood' ? '#ff4a2a' : L.look === 'miasma' ? '#8cff5a' : L.look === 'sea' ? '#6ad0ff' : '#ffd38a'} intensity={8} distance={12} decay={1.6} />
+        </group>
+      ))}
+    </>
+  );
+}

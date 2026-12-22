@@ -14,6 +14,7 @@ import { CT_ROT, HALL_DOOR, ctWorld } from './court';
 import { PLACES, placeAt, type Place } from './places';
 import { FOLK, type Folk } from './places';
 import { REALMS, openSpots, realmById, roomSplat } from './realms';
+import { LAIRS, LAIR_AT, lairById, lairDoor, lairExit, lairRoomH, lairRoomW, lairSpawn, lairWalls } from './lairs';
 
 /** furniture, by what it is: its footprint (half sizes) and height. render/Interiors.tsx draws each kind */
 export const FURN = {
@@ -58,7 +59,7 @@ export interface Furn {
   z: number;
   ry?: number;
 }
-export type RoomTheme = 'elder' | 'hunter' | 'weaver' | 'herbalist' | 'carpenter' | 'scholar' | 'elders' | 'tavern' | 'inn' | 'shrine' | 'teahouse' | 'throne' | 'home' | 'realm' | 'trial' | 'abyss' | 'lunhui' | DgId | 'twin';
+export type RoomTheme = 'elder' | 'hunter' | 'weaver' | 'herbalist' | 'carpenter' | 'scholar' | 'elders' | 'tavern' | 'inn' | 'shrine' | 'teahouse' | 'throne' | 'home' | 'realm' | 'trial' | 'abyss' | 'lunhui' | DgId | 'twin' | 'lair';
 export interface Room {
   id: number;
   name: string;
@@ -79,7 +80,9 @@ export interface Room {
   /** a 秘境 (realms.ts): no walls or furniture, a splat to see and a grid to stand on */
   realm?: string;
   /** 副本 (dungeonLayout.ts): walls inside the room (room-local centre, half sizes, height) */
-  walls?: { x: number; z: number; hx: number; hz: number; h: number }[];
+  walls?: { x: number; z: number; hx: number; hz: number; h: number; rot?: number }[];
+  /** 首领巢穴 (lairs.ts): which lair this room is */
+  lair?: string;
 }
 
 export const ROOM_Y = 0;
@@ -91,6 +94,8 @@ const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'p
   realm: { w: 1, d: 1, furn: [] },
   // 天工阙 (twinLayout.ts): its own hall, drawn by render/Twin.tsx
   twin: { w: TW_W, d: TW_D, furn: [] },
+  // 首领巢穴 (lairs.ts): sized per lair, drawn by render/Lairs.tsx
+  lair: { w: 1, d: 1, furn: [] },
   // 天阙试炼塔: one floor of the trial tower, a stone hall ringed by columns, fire in the corners (endgame.ts fills it)
   trial: {
     w: 40, d: 40, floor: 'stone',
@@ -249,7 +254,7 @@ const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'p
 const HOUSE_THEMES: RoomTheme[] = ['hunter', 'weaver', 'herbalist', 'carpenter', 'scholar', 'elders'];
 const HOUSE_NAMES: Record<RoomTheme, string> = {
   elder: '石伯家', hunter: '猎户韩家', weaver: '织娘柳家', herbalist: '药农孙家', carpenter: '木匠鲁家', scholar: '书生顾家', elders: '王家老两口',
-  tavern: '杏花酒肆', inn: '驿站', shrine: '土地庙', teahouse: '清风茶楼', throne: '金銮殿', home: '你的家', realm: '秘境', trial: '天阙试炼塔', abyss: '天魔窟', lunhui: '轮回秘境', tomb: '流沙故城地宫', wreck: '海底沉船', gucave: '万蛊窟', twin: '天工阙',
+  tavern: '杏花酒肆', inn: '驿站', shrine: '土地庙', teahouse: '清风茶楼', throne: '金銮殿', home: '你的家', realm: '秘境', trial: '天阙试炼塔', abyss: '天魔窟', lunhui: '轮回秘境', tomb: '流沙故城地宫', wreck: '海底沉船', gucave: '万蛊窟', twin: '天工阙', lair: '首领巢穴',
 };
 function villageHouses() {
   const out: { x: number; z: number; rot: number }[] = [];
@@ -347,6 +352,11 @@ export const ROOMS: Room[] = (() => {
     for (const gz of GATE_Z) for (const sx of [-1, 1]) walls.push({ x: sx * (TW_W / 2 + GATE_HALF) / 2, z: gz, hx: (TW_W / 2 - GATE_HALF) / 2, hz: 0.6, h: TW_H });
     out.push({ id: out.length, name: '天工阙', theme: 'twin', ox: TW_AT[0], oz: TW_AT[1], w: TW_W, d: TW_D, h: TW_H, door: [...TW_DOOR] as [number, number], doorYaw: TW_DOOR_YAW, furn: [], floor: 'stone', wall: 'wall', walls });
   }
+  // 首领巢穴 (lairs.ts): last of all
+  LAIRS.forEach((L, k) => {
+    const [ox, oz] = LAIR_AT(k), w = lairRoomW(L), dr = lairDoor(L);
+    out.push({ id: out.length, name: L.name, theme: 'lair', ox, oz, w, d: w, h: lairRoomH(L), door: [dr.x, dr.z], doorYaw: dr.yaw, furn: [], floor: 'stone', wall: 'wall', walls: lairWalls(L), lair: L.id });
+  });
   return out;
 })();
 
@@ -360,10 +370,14 @@ export function roomAt(x: number, z: number): Room | null {
 export const inRoom = (r: Room, lx: number, lz: number): [number, number] => [r.ox + lx, r.oz + lz];
 /** where you stand when you come in (just inside the door) and where the way out is */
 export const roomSpawn = (r: Room): [number, number] => {
+  const L = lairById(r.lair);
+  if (L) return inRoom(r, ...lairSpawn(L));
   const R = realmById(r.realm);
   return R ? [R.ox + R.spawn[0], R.oz + R.spawn[1]] : inRoom(r, 0, r.d / 2 - 1.4);
 };
 export const roomExit = (r: Room): [number, number] => {
+  const L = lairById(r.lair);
+  if (L) return inRoom(r, ...lairExit(L));
   const R = realmById(r.realm);
   return R ? [R.ox + R.exit[0], R.oz + R.exit[1]] : inRoom(r, 0, r.d / 2 - 0.6);
 };
@@ -376,11 +390,16 @@ export function roomSolids() {
   for (const r of ROOMS) {
     if (r.realm) continue; // a 秘境's walls are its grid's (realms.ts pushOutOfRealm)
     const H = r.h + 0.4;
+    if (r.lair) {
+      // a lair: only its arena's ring (the room's rect is wider, for the camera)
+      for (const w of r.walls ?? []) out.push({ x: r.ox + w.x, z: r.oz + w.z, rot: w.rot ?? 0, hx: w.hx, hz: w.hz, h: w.h });
+      continue;
+    }
     out.push({ x: r.ox, z: r.oz - r.d / 2 - 1, rot: 0, hx: r.w / 2 + 2, hz: 1, h: H });
     out.push({ x: r.ox, z: r.oz + r.d / 2 + 1, rot: 0, hx: r.w / 2 + 2, hz: 1, h: H });
     out.push({ x: r.ox - r.w / 2 - 1, z: r.oz, rot: 0, hx: 1, hz: r.d / 2 + 2, h: H });
     out.push({ x: r.ox + r.w / 2 + 1, z: r.oz, rot: 0, hx: 1, hz: r.d / 2 + 2, h: H });
-    for (const w of r.walls ?? []) out.push({ x: r.ox + w.x, z: r.oz + w.z, rot: 0, hx: w.hx, hz: w.hz, h: w.h + 0.4 });
+    for (const w of r.walls ?? []) out.push({ x: r.ox + w.x, z: r.oz + w.z, rot: w.rot ?? 0, hx: w.hx, hz: w.hz, h: w.h + 0.4 });
     for (const f of r.furn) {
       if (f.k === 'map' || f.k === 'carpet') continue; // on the wall, on the floor
       const [hx, hz, h] = FURN[f.k];

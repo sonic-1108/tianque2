@@ -3,6 +3,7 @@
 // own warm lamps. Every piece of furniture here has the footprint FURN gives it (that's what blocks).
 import { dgById } from '../game/dungeonLayout';
 import { DungeonScene } from './Dungeons';
+import { LairScene } from './Lairs';
 import { TwinScene } from './Twin';
 import { useMemo } from 'react';
 import * as THREE from 'three';
@@ -454,7 +455,8 @@ export function Interiors({ sim }: { sim: Sim }) {
   });
   const r = room >= 0 ? ROOMS[room] : null;
   const dungeon = !!r && (!!dgById(r.theme) || r.theme === 'twin');
-  const parts = useMemo(() => (r && !r.realm && !dungeon ? buildRoom(r) : null), [r, dungeon]);
+  const parts = useMemo(() => (r && !r.realm && !r.lair && !dungeon ? buildRoom(r) : null), [r, dungeon]);
+  if (r?.lair) return <LairScene room={r} sim={sim} />;
   if (r?.realm) return <RealmScene room={r} sim={sim} />;
   if (r && r.theme === 'twin') return <TwinScene room={r} sim={sim} />;
   if (r && dungeon) return <DungeonScene room={r} sim={sim} />;

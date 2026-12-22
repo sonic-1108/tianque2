@@ -2,6 +2,7 @@
 // the ground and the little effects the renderer draws. Pure logic: no React, no three.js.
 import './auditAreas';
 import { denDetour } from './props';
+import { stepLairs, toLairs } from './lairPlay';
 import { addRep } from './rep';
 import { stepExplore } from './explore';
 import { makeLandPlay, stepLandPlay } from './landplay';
@@ -501,6 +502,8 @@ export class Sim {
     makeHanzhong(this);
     // 江湖传 (sagas.ts): each story's men, one set per fight, benched
     makeSagas(this);
+    // 首领巢穴 (lairPlay.ts): the great bosses go down into their caves, along their gorges, up into the clouds
+    toLairs(this);
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -1470,6 +1473,7 @@ export class Sim {
     }
     stepSnow(this, dt);
     stepSagas(this, dt); // 江湖传
+    stepLairs(this, dt); // 首领巢穴
     if ((this.gateT -= dt) <= 0) {
       this.gateT = 0.4;
       stepGates(this);

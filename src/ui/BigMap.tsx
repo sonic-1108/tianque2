@@ -24,6 +24,7 @@ import { cam } from '../render/Scene';
 import { ex, explored, FOG_N, fogBits, placed } from '../game/explore';
 import { lpPlaces } from '../game/landplay';
 import { DUNGEONS } from '../game/dungeonLayout';
+import { LAIRS, lairDoor } from '../game/lairs';
 import { errandWays } from '../game/errands';
 import { sagaWays } from '../game/sagas';
 import { freshRumors, wayOf } from '../game/folk';
@@ -296,6 +297,11 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
           label('赛', X(rx), Z(rz) + 4 * u, 12, '#f0c870');
           label('射', X(LPP.lane.a[0]), Z(LPP.lane.a[1]) + 4 * u, 12, '#f0c870');
           for (const b of LPP.beds) label('珠', X(b.x), Z(b.z) + 4 * u, 11, '#cfe8ff');
+          // 首领巢穴 (lairs.ts): 地 谷 天 by the camps whose great boss waits there
+          for (const L of LAIRS) {
+            const dr = lairDoor(L);
+            label(L.kind === 'under' ? '地' : L.kind === 'sky' ? '天' : '谷', X(dr.x), Z(dr.z) + 4 * u, 13, '#ff7a5a');
+          }
           for (const d of DUNGEONS) if (ex(sim.progress).seen['p:dg-' + d.id]) label(d.id === 'tomb' ? '墓' : d.id === 'wreck' ? '船' : '窟', X(d.door[0]), Z(d.door[1]) + 4 * u, 13, '#ff9b7a');
         }
         // the fog: a soft cut-out of the cells not yet seen

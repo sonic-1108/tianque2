@@ -7,6 +7,7 @@ import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
 import { lp, lpPlaces, type Spot } from '../game/landplay';
 import { groundHeight, WATER_Y } from '../game/world';
+import { LairDoors } from './Lairs';
 import { done } from '../game/play';
 import { DUNGEONS } from '../game/dungeonLayout';
 import { TwinDoor } from './Twin';
@@ -293,6 +294,7 @@ export function LandPlayThings({ sim }: { sim: Sim }) {
       <Herbs sim={sim} list={P.nests} kind="nest" />
       <Beds sim={sim} />
       <DungeonDoors />
+      <LairDoors />
       <TwinDoor sim={sim} />
     </>
   );

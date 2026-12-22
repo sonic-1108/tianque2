@@ -814,3 +814,12 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   the bridge, the wheel, the stage, carts, pavilions (raised floors), 飞狐关's gate (its doors stand in the road).
   Rerun propocc after adding a prop. Village went from 115 clip spots to 4, towns' houses to 0. Left: low steps and
   floors under 0.6 m (feet sink a little), 天阙's front stairs, the ruin's low rubble.
+- 首领巢穴 (owner 2026-12: the bosses mustn't stand about on open ground; underground, in valleys, in the sky):
+  `src/game/lairs.ts` (a leaf: `LAIRS`, door behind each camp `lairDoor`, the arena's ring of walls `lairWalls`, door
+  pieces `lairDoorParts` solid in world.ts BUILDINGS), each a room of interiors.ts (theme `lair`, appended last, rect
+  wider than the arena for the camera, only the ring is solid). `src/game/lairPlay.ts`: `toLairs` (last in the Sim
+  constructor) moves the den's boss, its adds and helpers into the lair (giants by `room`, plain bosses `mode: 'tower'`);
+  `stepLairs` says where the boss is once the camp's men are down, and shows the lair's card the first time in.
+  地下: 血傀窟 (雷彪), 鲸骨海窟 (鲸王). 山谷: 寒月谷 (啸月天狼), 黑风峡 (拓跋烈), 瘴母谷 (乌桑). 天上: 悬空铜台 (镇阙铜人),
+  苍狼鹰台 (赫连铁穹). Drawn by `render/Lairs.tsx` (LairScene through Interiors, LairDoors through LandPlay); big map 地 谷 天.
+  伪帝 (天阙), 苦寒 (ice cave), 天魔 (cave), 河蛟 (river), 千机 (天工阙) were already off open ground. Test: scratch /tmp/lair.mts.

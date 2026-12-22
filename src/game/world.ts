@@ -8,6 +8,7 @@ import { SUM_CLIMB, SUM_Y, canyonCrystals, climbStep, sumAt, BASIN, CAVE, PADS, 
 import { mapBig, mapRough, mapSnow, mapWater } from './mapsample';
 import { FISH_SPOT, IN_TOWN, PLACES, PLACE_PARTS, innHouses, nearPlace, placeAt } from './places';
 import { ROOM_Y, roomSolids } from './interiors';
+import { LAIRS, lairDoorAt, lairDoorParts } from './lairs';
 import { DEN_SOLIDS, MILL_FILE, PROP_DIMS, STALLS, TEAHOUSE, fit, modelPoint } from './props';
 import { GATE_A, GATE_HALF, WALL_R, GATE_TOWERS, HOME, HOME_D, HOME_W, VILLAGE_PROPS, WALL_RUNS } from './village';
 import { BOARDS, COURT_PIECES, CT_PAD, CT_POS, CT_ROT, CT_Y, ctWorld, nearCourt } from './court';
@@ -776,6 +777,11 @@ export const BUILDINGS: Building[] = (() => {
     for (const lz of [64, 80, 96, 112]) for (const sd of [-1, 1]) lamp(...ctWorld(sd * 8.5, lz));
     for (const [x, z] of OUTER_LAMPS) lamp(x, z);
     for (const lz of [26, 18, 10]) for (const sd of [-1, 1]) lamp(...tqWorld(sd * 7, lz));
+  }
+  // 首领巢穴: the rocks, cliffs and pillars at each lair's way in (render/Lairs.tsx LairDoors)
+  for (const L of LAIRS) for (const pc of lairDoorParts(L)) {
+    const [x, z] = lairDoorAt(L, pc.x, pc.z);
+    out.push({ x, z, rot: 0, hx: pc.r, hz: pc.r, h: pc.h, model: '', scale: 1, posts: [[0, 0, pc.r]] });
   }
   if (!(globalThis as any).__NOOCC) occPass(out);
   return out;
