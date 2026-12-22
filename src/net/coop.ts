@@ -18,6 +18,7 @@ import { kitCarries, kitOf, kitWorld } from '../game/kit';
 import { GATES, gateAt, lit, stepGates } from '../game/gates';
 import { ROOMS, roomAt } from '../game/interiors';
 import { DG, dgDo, dgTouch, pushGates } from '../game/dungeon';
+import { riteDo, riteTouch } from '../game/lairPlay';
 import { twApply, twBusy, twDo, twGuestStep, twSnap, twSpd, twSwap, twTouch } from '../game/twin';
 import { stepExplore } from '../game/explore';
 import { doFurn, furnNear, furnTouch } from '../game/furnish';
@@ -484,6 +485,13 @@ function onHostMsg(s: Sim, m: any) {
     const tt = twTouch(s, s.fighters[p.slot]);
     if (tt && tt.kind !== 'twexit') {
       twDo(s, tt, s.fighters[p.slot]);
+      return;
+    }
+    // 首领巢穴: the candles, bells, spears, nests, conches and the bowl, by the guest's body
+    const rt = riteTouch(s, s.fighters[p.slot]);
+    if (rt) {
+      riteDo(s, rt.id, s.fighters[p.slot]);
+      s.toast(`${p.name}：${rt.label}`);
       return;
     }
     // F in a dungeon: the host works the lever, crank or brazier by the guest's body
@@ -1141,6 +1149,11 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
   // F in a dungeon: the lever, crank or brazier by me (done on the host)
   const dt0 = dgTouch(s), tw0 = twTouch(s);
   s.touch = tw0 && tw0.kind !== 'twexit' ? ({ kind: tw0.kind, id: tw0.id, label: tw0.label } as any) : dt0 && (dt0.kind === 'dglever' || dt0.kind === 'dgcrank' || dt0.kind === 'dgfire') ? ({ kind: dt0.kind, id: dt0.id, label: dt0.label } as any) : null;
+  // 首领巢穴's things (the host does them by my body)
+  if (!s.touch) {
+    const rt = riteTouch(s);
+    if (rt) s.touch = { kind: 'rite', id: rt.id, label: rt.label } as any;
+  }
   // 传送阵: lit on my own save as I pass; standing on one, F opens the list and I travel on my own (my body is mine;
   // the land round me wakes for me on the host: sim watcher)
   stepGates(s);

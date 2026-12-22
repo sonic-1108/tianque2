@@ -5,7 +5,7 @@
 // burned, three conches blown together. Beaten, or left alone a minute, the boss goes back to the dark until called again.
 import type { Sim } from './sim';
 import type { Fighter } from './types';
-import { ROOMS, type Room } from './interiors';
+import { ROOMS, roomAt, type Room } from './interiors';
 import { LAIRS, LAIR_KIND_NAME, RITES, lairById, lairDen, lairDoor, type Lair } from './lairs';
 import { bag } from './play';
 
@@ -118,11 +118,11 @@ function summon(s: Sim, L: Lair, R: Room) {
 }
 
 /** what's within reach in a lair (play.ts touchable asks through `s.riteTouch`) */
-export function riteTouch(s: Sim): { label: string; d: number; id: number } | null {
-  const R = s.indoor >= 0 ? ROOMS[s.indoor] : null;
+export function riteTouch(s: Sim, by: Fighter = s.player): { label: string; d: number; id: number } | null {
+  const R = by === s.player ? (s.indoor >= 0 ? ROOMS[s.indoor] : null) : roomAt(by.pos[0], by.pos[2]);
   const L = lairById(R?.lair);
   if (!R || !L) return null;
-  const rite = RITES[L.id], st = riteOf(s, L.id), p = s.player.pos;
+  const rite = RITES[L.id], st = riteOf(s, L.id), p = by.pos;
   if (st.summoned || rite.kind === 'moon') return null;
   let best: { label: string; d: number; id: number } | null = null;
   rite.pts.forEach(([x, z], k) => {
@@ -140,11 +140,11 @@ export function riteTouch(s: Sim): { label: string; d: number; id: number } | nu
   return best;
 }
 /** F on one of them */
-export function riteDo(s: Sim, k: number) {
-  const R = s.indoor >= 0 ? ROOMS[s.indoor] : null;
+export function riteDo(s: Sim, k: number, by: Fighter = s.player) {
+  const R = by === s.player ? (s.indoor >= 0 ? ROOMS[s.indoor] : null) : roomAt(by.pos[0], by.pos[2]);
   const L = lairById(R?.lair);
   if (!R || !L) return;
-  const rite = RITES[L.id], st = riteOf(s, L.id), p = s.player;
+  const rite = RITES[L.id], st = riteOf(s, L.id), p = by;
   if (st.summoned) return;
   const [x, z] = rite.pts[k];
   const at: [number, number, number] = [R.ox + x, 1.2, R.oz + z];
@@ -211,10 +211,11 @@ export function stepLairs(s: Sim, dt: number) {
   const S = ST(s), p = s.player;
   // standing on the frozen pond at night (寒月谷)
   const inR = s.indoor >= 0 ? ROOMS[s.indoor] : null, inL = lairById(inR?.lair);
-  if (inR && inL && RITES[inL.id].kind === 'moon') {
-    const st = riteOf(s, inL.id), [px, pz] = RITES[inL.id].pts[0];
-    const on = Math.hypot(inR.ox + px - p.pos[0], inR.oz + pz - p.pos[2]) < 5;
-    if (!st.summoned && on && p.hp > 0) {
+  {
+    // (you, or a 联机 guest standing on it: the host runs it)
+    const mR = ROOMS.find((r) => r.lair === 'hanyue')!, mL = lairById('hanyue')!, st = riteOf(s, 'hanyue'), [px, pz] = RITES.hanyue.pts[0];
+    const on = [p, ...s.guestBodies.filter((g) => !(g as any).benched)].some((b) => b.hp > 0 && Math.hypot(mR.ox + px - b.pos[0], mR.oz + pz - b.pos[2]) < 5);
+    if (!st.summoned && on) {
       if (!night(s)) {
         if (st.moon === 0) s.toast('冰面上只有你的影子。爪印绕着湖心，可白天什么都不会来。');
         st.moon = -1; // said once per visit to the pond
@@ -223,7 +224,7 @@ export function stepLairs(s: Sim, dt: number) {
         const before = Math.floor(st.moon);
         st.moon += dt;
         if (Math.floor(st.moon) !== before && st.moon < 8) s.toast(`月光落在冰上……（${Math.floor(st.moon)} / 8）`);
-        if (st.moon >= 8) summon(s, inL, inR);
+        if (st.moon >= 8) summon(s, mL, mR);
       }
     } else if (!on && st.moon !== 0) st.moon = 0;
   }
