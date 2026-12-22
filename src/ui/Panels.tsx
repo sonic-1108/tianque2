@@ -57,17 +57,18 @@ function StartAccount() {
   );
 }
 
-export function StartScreen({ onPick }: { onPick: (hero: HeroId | null) => void }) {
+export function StartScreen({ onPick, retired, level }: { onPick: (hero: HeroId | null) => void; retired?: string; level?: number }) {
   return (
     <div className="start">
       <StartAccount />
       <h1>天阙 · 散人行</h1>
+      {retired && <p className="sub retired">你原来的职业「{retired}」已经取消。请重新选一个：{level} 级、装备、铜钱和剧情都还在，技能点全部退回。</p>}
       <p className="sub">一开始就选好职业，或者做个散人一路闯到 30 级再转职。30 级之前没有大招。</p>
       <div className="picks">
         <button className="pick wanderer" onClick={() => onPick(null)}>
           <img src={IMG + WANDERER.portrait} alt="" />
           <b>散人</b>
-          <small>十八家的基础招都能学（每招最高 10 级），没有大招。30 级可以转职。</small>
+          <small>各家的基础招都能学（每招最高 10 级），没有大招。30 级可以转职。</small>
         </button>
         {HEROES.map((h) => (
           <button key={h.id} className="pick" style={{ borderColor: h.color }} onClick={() => onPick(h.id)}>
@@ -235,7 +236,7 @@ export function SkillTree({ sim, onClose, onHero }: { sim: Sim; onClose: () => v
           </div>
         ) : (
           <div className="houses">
-            {HOUSES.map((ho) => (
+            {HOUSES.filter((ho) => ho.skills.some((id) => LOW_SKILLS.includes(id))).map((ho) => (
               <div key={ho.id} className="house">
                 <div className="house-name" style={{ color: ho.color }}>
                   <img src={IMG + ho.portrait} alt="" />

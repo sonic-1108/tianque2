@@ -135,8 +135,7 @@ let picHouse: string | null = null;
 /** each house's weapon as a picture of its real 3D model (the Tripo previews, keyed out: public/codex/wpn-*.webp) */
 const WPN_PIC: Record<string, string> = {
   kuangren: 'cleaver', anqi: 'knife', yingren: 'dagger', tianzi: 'imperial', jiaoyi: 'case', dixian: 'crane', jianke: 'jian',
-  qiangwang: 'spear', fushi: 'taomu', qinshi: 'guqin', yushou: 'bonestaff', duzong: 'gudagger', gongshou: 'bow',
-  shuangdao: 'saber', jiguan: 'crossbow',
+  qiangwang: 'spear', qinshi: 'guqin', yushou: 'bonestaff',
 };
 /** the metal of each tier over the picture: rough iron, bronze, bright silver, gold */
 const TIER_FILTER = ['', 'grayscale(0.55) brightness(0.72) contrast(1.15)', 'sepia(0.85) saturate(1.5) hue-rotate(-12deg) brightness(0.9) contrast(1.1)', 'grayscale(0.6) brightness(1.3) contrast(1.2)', 'sepia(1) saturate(3.2) hue-rotate(2deg) brightness(1.12) contrast(1.1)', 'sepia(1) saturate(3.2) hue-rotate(2deg) brightness(1.12) contrast(1.1)'];

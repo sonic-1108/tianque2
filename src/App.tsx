@@ -16,7 +16,7 @@ import * as LPT from './game/landplay';
 import { finish as finishEvent, startEvent } from './game/events';
 import { pickBless, startLunhui } from './game/lunhui';
 import { BREAKABLES } from './game/breakables';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Sim } from './game/sim';
@@ -93,10 +93,13 @@ export function App() {
     const id = setInterval(() => setTick((n) => n + 1), 100);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => {
+  // is a panel holding the keys and the mouse: worked out again on every render (ten a second), never kept from an effect
+  // with dependencies: sim.game changes outside React, so an effect could read "open" after its render had seen "closed",
+  // and nothing ran it again (owner 2026-12: after changing clothes no key and no click did anything, at random)
+  useLayoutEffect(() => {
     ui.open = tree || !started || sim.dialog >= 0 || card || note || bigMap || !!sim.game || chatOpen || !!account.choose || photoOn;
     if (ui.open && document.pointerLockElement) document.exitPointerLock();
-  }, [tree, started, tick >= 0 && sim.dialog >= 0, card, note, bigMap, !!sim.game, chatOpen, !!account.choose, photoOn]);
+  });
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (!started) return;
@@ -222,6 +225,8 @@ export function App() {
       )}
       {!started && (
         <StartScreen
+          retired={sim.progress.retired}
+          level={sim.progress.level}
           onPick={(hero) => {
             chooseHero(sim.progress, hero);
             sim.refreshPlayer();

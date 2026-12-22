@@ -852,3 +852,11 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   them. (A hung download used to hold one of the queue's four slots for good; with 12 s limits files were cut off
   again and again, so keep them generous.) index.html preloads the 散人's light body and its two clip files beside
   the scripts. The game script is 1.8 MB gzipped (about 40 s there): a mirror in China (Aliyun OSS / CDN) is the real fix.
+- 职业精简 (owner 2026-12: too many houses, too rough): eleven to pick, 天阙 1's seven plus 剑客 枪王 琴师 御兽师. Dropped as too
+  like one of the seven: 双刀客 (狂刃), 弓手 机关师 (暗器), 拳师 气宗 (梵音), 毒宗 (影刃), 符师 (天子 / 地仙): out of `HEROES`
+  (so out of the start screen, 散人's book, 转职), bodies and portraits deleted (git history has them), named in `RETIRED`.
+  Their moves stay in moves2.ts: 四方's outlaws, 天工阙's automatons and 公输灵 use them. An old save of one picks again
+  at the start screen (`dropRetired`: level, things, story kept, points back). Don't add houses unless asked.
+- 换衣服后动不了 (owner 2026-12, found at last): `ui.open` stayed true with nothing open (an effect with dependencies read
+  sim.game after its render), so keys and clicks were dropped. It's now set on every render. Test: scratch /tmp/wardall2.cjs
+  (pretends to be an RTX card so the full model path runs, changes every outfit, closes, walks; `__T2_UI`).

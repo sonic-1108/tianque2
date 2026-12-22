@@ -24,7 +24,8 @@ export function attachInput(canvas: HTMLElement) {
   const md = (e: MouseEvent) => {
     if (ui.open) return;
     if (document.pointerLockElement !== canvas) {
-      canvas.requestPointerLock?.();
+      // (the browser refuses for about a second after Esc let go of the mouse: the next click takes it)
+      Promise.resolve(canvas.requestPointerLock?.() as unknown).catch(() => {});
       return;
     }
     if (e.button === 0) pressed.add('Mouse0');
@@ -97,3 +98,4 @@ export function readInput(camYaw: number): InputState {
 /** test hook: press keys from scripts */
 (globalThis as any).__T2_PRESS = (code: string) => pressed.add(code);
 (globalThis as any).__T2_HOLD = (code: string, on: boolean) => (on ? held.add(code) : held.delete(code));
+(globalThis as any).__T2_UI = ui; // tests: is a panel holding the keys

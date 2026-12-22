@@ -4,7 +4,7 @@
 //   a hero: its own five moves, levels 1-10 (6-10 cost 2 points each); the 4th from level 10, the ultimate from 30
 //   a 散人: every house's three basic moves, levels 1-5, never an ultimate; may 转职 at level 30
 import { addXw } from './xiuwei';
-import { MORE_LEVELS, HEROES, HIGH_LEVEL, HeroId, LOW_SKILLS, TRANSFER_LEVEL, ULT_LEVEL, heroOf } from './heroes';
+import { MORE_LEVELS, HEROES, HIGH_LEVEL, HeroId, LOW_SKILLS, RETIRED, TRANSFER_LEVEL, ULT_LEVEL, heroOf } from './heroes';
 
 /** the skill bar: keys 1 to 9 and 0, then R for the ultimate */
 export const BAR_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'R'];
@@ -51,6 +51,8 @@ export interface Progress {
   partyStance?: 'charge' | 'guard';
   /** you bought the empty house in the village */
   home?: boolean;
+  /** the house this save was of, when it was dropped: the start screen asks for a new one (heroes.ts RETIRED) */
+  retired?: string;
   /** 修为 past level 30 (xiuwei.ts) */
   xw?: import('./xiuwei').XwState;
 }
@@ -83,6 +85,7 @@ export function load(): Progress {
     if (p && typeof p.level === 'number') {
       const out: Progress = { ...fresh(), ...p, quest: p.quest ?? fresh().quest, bar: widenBar(p.bar || []) };
       out.skillPointBonus ??= Math.max(0, spUsed(out) - pointsAtLevel(out.level));
+      dropRetired(out);
       // story 2 saves keep their place (story 3 only added quests); anything older starts the story over
       if (out.storyV === 2) out.storyV = -2; // the sim maps the quest number (it knows the quest list)
       else if (out.storyV === 3) out.storyV = -3;
@@ -98,6 +101,18 @@ export function load(): Progress {
     /* private window */
   }
   return fresh();
+}
+/** a save of a dropped house picks again (level, things and story stay); moves nobody can learn any more leave the
+ *  book and the bar, their points free again */
+function dropRetired(p: Progress) {
+  if (p.hero && RETIRED[p.hero]) {
+    p.retired = RETIRED[p.hero];
+    p.hero = null;
+    p.chosen = false;
+  }
+  const h = heroOf(p.hero), ok = (id: string) => (h ? h.tree.includes(id) || h.more.includes(id) : LOW_SKILLS.includes(id));
+  p.skills = p.retired ? {} : Object.fromEntries(Object.entries(p.skills ?? {}).filter(([id]) => ok(id)));
+  p.bar = p.bar.map((id) => (p.skills[id] ? id : ''));
 }
 export function save(p: Progress) {
   try {
@@ -153,6 +168,7 @@ export function chooseHero(p: Progress, hero: HeroId | null): string | null {
     if (p.level < TRANSFER_LEVEL) return `${TRANSFER_LEVEL} 级才能转职`;
   }
   p.chosen = true;
+  delete p.retired;
   p.hero = hero;
   const h = heroOf(hero);
   if (h) {
