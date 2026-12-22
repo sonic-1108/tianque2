@@ -166,7 +166,36 @@ export function App() {
               gl.toneMapping = THREE.NoToneMapping; // the post pass does ACES
               // (hitches) don't ask the driver whether each shader compiled: the question makes the browser wait for the
               // compile right there, on the main thread (slow on Windows); dev builds still check
-              if (!import.meta.env.DEV) gl.debug.checkShaderErrors = false;
+              if (!import.meta.env.DEV && !/shaderdebug=1/.test(location.search)) gl.debug.checkShaderErrors = false;
+              // 显卡上下文丢失 (Safari on a Mac out of graphics memory, a driver reset on Windows): ask the browser to give it
+              // back, and if it doesn't come back in a few seconds start the page over (it used to sit on a dead canvas)
+              {
+                const cv = gl.domElement;
+                let lostAt = 0;
+                cv.addEventListener('webglcontextlost', (e) => {
+                  e.preventDefault();
+                  lostAt = Date.now();
+                  sim.toast('显卡上下文丢失了，正在恢复……');
+                  console.warn('[tq2] webgl context lost');
+                  setTimeout(() => {
+                    if (!lostAt || !gl.getContext().isContextLost()) return;
+                    // (lost again and again: start the next time at 低, which asks the card for far less; after three, stop)
+                    let n = 0;
+                    try {
+                      n = +(sessionStorage.getItem('tq2_lost') ?? 0) + 1;
+                      sessionStorage.setItem('tq2_lost', String(n));
+                      if (n >= 2) localStorage.setItem('tq2_gfx', 'low');
+                    } catch {}
+                    if (n < 4) location.reload();
+                    else sim.toast('显卡一直掉线：请关掉其他占显卡的网页，或者按 F9 把画质调到低再刷新');
+                  }, 4000);
+                });
+                cv.addEventListener('webglcontextrestored', () => {
+                  lostAt = 0;
+                  console.warn('[tq2] webgl context restored');
+                  location.reload(); // every shader, texture and buffer must be made again: simplest is to start over
+                });
+              }
               gl.shadowMap.type = THREE.PCFShadowMap;
               // which GPU the browser really draws with (none at all: drawn on the CPU, say so and drop to 低)
               readGpu(gl.getContext());

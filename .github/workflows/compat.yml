@@ -6,6 +6,12 @@ on:
       url:
         description: page to open
         default: https://sonic-1108.github.io/tianque2/
+      only:
+        description: names to run (mac-safari mac-chrome win-edge win-chrome), empty for all
+        default: ''
+      query:
+        description: more of the address (shaderdebug=1 ...)
+        default: ''
 jobs:
   run:
     strategy:
@@ -18,21 +24,30 @@ jobs:
           - { os: windows-latest, browser: chromium, name: win-chrome }
     runs-on: ${{ matrix.os }}
     steps:
+      - name: skip
+        if: inputs.only != '' && !contains(inputs.only, matrix.name)
+        run: echo skipped && exit 0
       - uses: actions/checkout@v4
+        if: inputs.only == '' || contains(inputs.only, matrix.name)
       - uses: actions/setup-node@v4
+        if: inputs.only == '' || contains(inputs.only, matrix.name)
         with: { node-version: 22 }
       - run: npm i --no-save playwright@latest
+        if: inputs.only == '' || contains(inputs.only, matrix.name)
         working-directory: tools/compat
       - run: npx playwright install ${{ matrix.browser == 'msedge' && 'msedge' || matrix.browser }}
+        if: inputs.only == '' || contains(inputs.only, matrix.name)
         working-directory: tools/compat
       - run: node compat.cjs
+        if: inputs.only == '' || contains(inputs.only, matrix.name)
         working-directory: tools/compat
         env:
           BROWSER: ${{ matrix.browser }}
           NAME: ${{ matrix.name }}
           URL: ${{ inputs.url }}
+          QUERY: ${{ inputs.query }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (inputs.only == '' || contains(inputs.only, matrix.name))
         with:
           name: shot-${{ matrix.name }}
           path: tools/compat/shot-*.png

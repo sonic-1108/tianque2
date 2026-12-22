@@ -9,10 +9,10 @@ const pw = require('playwright');
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = [], bad = [];
   p.on('pageerror', (e) => errs.push('pageerror ' + e.message.slice(0, 300)));
-  p.on('console', (m) => (m.type() === 'error') && errs.push('console ' + m.text().slice(0, 300)));
+  p.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && errs.push(m.type() + ' ' + m.text().slice(0, 1500)));
   p.on('response', (r) => r.status() >= 400 && bad.push(r.status() + ' ' + r.url()));
   const t0 = Date.now();
-  await p.goto(url + '?silent=1&v=' + Date.now(), { timeout: 120000 });
+  await p.goto(url + '?silent=1&v=' + Date.now() + (process.env.QUERY ? '&' + process.env.QUERY : ''), { timeout: 120000 });
   const gl = await p.evaluate(() => {
     try {
       const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl');
@@ -48,7 +48,7 @@ const pw = require('playwright');
     await p.keyboard.up('KeyW');
   } catch {}
   const moved = await p.evaluate(() => globalThis.__T2?.player?.pos?.map((v) => +v.toFixed(1))).catch(() => null);
-  console.log(JSON.stringify({ name: process.env.NAME, kind, gl, started, secs: Math.round((Date.now() - t0) / 1000), st, moved, http: [...new Set(bad)].slice(0, 20), errors: [...new Set(errs)].slice(0, 30) }, null, 1));
+  console.log(JSON.stringify({ name: process.env.NAME, kind, gl, started, secs: Math.round((Date.now() - t0) / 1000), st, moved, http: [...new Set(bad)].slice(0, 20), errors: [...new Set(errs)].slice(0, 60) }, null, 1));
   await p.screenshot({ path: `shot-${process.env.NAME || kind}.png`, timeout: 120000 }).catch((e) => console.log('no picture: ' + e.message.slice(0, 80)));
   await b.close();
 })();
