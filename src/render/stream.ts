@@ -66,16 +66,17 @@ export function queued<T>(prio: () => number, run: () => Promise<T>): Promise<T>
 /** the bytes of a file, when its turn comes (only the download waits in line; reading it happens after) */
 /** read a response's body, giving up when no bytes come for `idle` ms (a slow line from China leaves bodies hanging
  *  mid-download for good: the headers come, then nothing, and the queue's four slots stayed held for ever) */
-async function readBody(r: Response, ac: AbortController, idle: number) {
+async function readBody(r: Response, ac: AbortController, idle: number, first: number) {
   if (!r.body || !(r.body as any).getReader) return r.arrayBuffer();
   const rd = r.body.getReader();
   const parts: Uint8Array[] = [];
   let n = 0;
   for (;;) {
     let tm: any;
+    const wait = n ? idle : first; // (on a line from China the first bytes of a body take 10 s or more to come)
     const step = await Promise.race([
       rd.read(),
-      new Promise<null>((res) => (tm = setTimeout(() => res(null), idle))),
+      new Promise<null>((res) => (tm = setTimeout(() => res(null), wait))),
     ]);
     clearTimeout(tm);
     if (!step) {
@@ -94,15 +95,15 @@ async function readBody(r: Response, ac: AbortController, idle: number) {
 
 async function fetchOnce(url: string) {
   const ac = new AbortController();
-  // (no answer at all in 20 s counts as stalled too)
-  const tm = setTimeout(() => ac.abort(), 20000);
+  // (no answer at all in 40 s counts as stalled too)
+  const tm = setTimeout(() => ac.abort(), 40000);
   try {
     const r = await fetch(url, { signal: ac.signal });
     clearTimeout(tm);
     // (a server that answers a missing file with its index page counts as missing too)
     const html = /text\/html/.test(r.headers.get('content-type') ?? '');
     if (!r.ok || html) throw Object.assign(new Error(r.status + ' ' + url), { response: { status: html ? 404 : r.status } });
-    return await readBody(r, ac, 12000);
+    return await readBody(r, ac, 25000, 45000);
   } finally {
     clearTimeout(tm);
   }
