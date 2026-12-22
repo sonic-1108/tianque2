@@ -846,3 +846,9 @@ Chinese, short, no dashes in prose, deploy quickly when asked, say plainly what 
   game doesn't get far; it's for errors. Safari there lost its WebGL context (a program that wouldn't link, then
   context lost, then a crash in a null context): App now listens for webglcontextlost / restored and reloads (after
   two losses it starts at 低, after four it stops and says so).
+- 慢线路下载 (2026-12, seen in the owner's pane from China: about 50 KB/s, the first bytes of a body 10 s after the
+  headers, some downloads never finishing): stream.ts `fetchBytes` reads the body itself and gives up on a download
+  with no first bytes in 45 s or no new bytes in 25 s (no headers in 40 s), three tries; `__T2_STREAMST.stalls` counts
+  them. (A hung download used to hold one of the queue's four slots for good; with 12 s limits files were cut off
+  again and again, so keep them generous.) index.html preloads the 散人's light body and its two clip files beside
+  the scripts. The game script is 1.8 MB gzipped (about 40 s there): a mirror in China (Aliyun OSS / CDN) is the real fix.
