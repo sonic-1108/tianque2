@@ -3,7 +3,7 @@ import { keepFiles } from './net/keep';
 import * as FOLK_T from './game/furnish';
 import { whistle } from './game/mounts';
 import { twSwapKey } from './net/coop';
-import { DPR, GFX, readGpu, strongGpu, toggleGfxPanel, useGfx } from './render/gfx';
+import { drawingRatio, GFX, readGpu, toggleGfxPanel, useGfx } from './render/gfx';
 import { Perf } from './ui/Perf';
 import { PhotoMode } from './ui/PhotoMode';
 import { loadBrush } from './render/brush';
@@ -24,7 +24,7 @@ import { Sim } from './game/sim';
 import { SKILLS } from './game/skills';
 import { groundHeight } from './game/world';
 import { chooseHero } from './game/progress';
-import { Scene } from './render/Scene';
+import { look, Scene } from './render/Scene';
 import { Hud } from './ui/Hud';
 import { SkillTree, StartScreen } from './ui/Panels';
 import { TQ_POS, TQ_ROAD, roadPoint, tqWorld } from './game/layout';
@@ -99,7 +99,7 @@ export function App() {
   // with dependencies: sim.game changes outside React, so an effect could read "open" after its render had seen "closed",
   // and nothing ran it again (owner 2026-12: after changing clothes no key and no click did anything, at random)
   useLayoutEffect(() => {
-    ui.open = tree || !started || sim.dialog >= 0 || card || note || bigMap || !!sim.game || chatOpen || !!account.choose || photoOn;
+    ui.open = tree || chron || !started || sim.dialog >= 0 || card || note || bigMap || !!sim.game || chatOpen || !!account.choose || photoOn;
     if (ui.open && document.pointerLockElement) document.exitPointerLock();
   });
   useEffect(() => {
@@ -119,7 +119,12 @@ export function App() {
       }
       if (e.code === 'KeyK' || e.code === 'Tab') setTree((v) => !v);
       if (e.code === 'KeyM') setBigMap((v) => !v);
-      if (e.code === 'KeyJ') setChron((v) => !v);
+      if (e.code === 'KeyJ' && !e.repeat && sim.dialog < 0 && !sim.game && !sim.note && !chatOpen && !card) {
+        setTree(false);
+        setBigMap(false);
+        setChron((v) => !v);
+      }
+      if (chron && e.code !== 'Escape' && e.code !== 'F9') return;
       if (e.code === 'KeyO' && !sim.game) sim.game = { kind: 'online' };
       else if (e.code === 'KeyO' && sim.game?.kind === 'online') sim.game = null;
       if (e.code === 'KeyG' && (!sim.game || sim.game.kind === 'bag')) sim.game = { kind: 'atlas' };
@@ -133,12 +138,13 @@ export function App() {
       if (e.code === 'KeyH' && !sim.game && sim.dialog < 0) use(sim, 'plaster') || sim.toast('包袱里没有金疮药（云游道人那里有卖）');
       if (e.code === 'KeyX' && !sim.game && sim.dialog < 0) whistle(sim);
       if (e.code === 'KeyT' && !sim.game && sim.dialog < 0) twSwapKey(sim); // 天工阙: trade seals with the one beside you
-      if (e.code === 'F9') {
+      if (e.code === 'F9' && !e.repeat) {
         e.preventDefault();
         toggleGfxPanel(); // 性能 and 画质 (render/gfx.ts)
       }
       if (e.code === 'KeyN' && sim.dialog < 0) sim.game = sim.game?.kind === 'codex' ? null : !sim.game || sim.game.kind === 'bag' ? { kind: 'codex' } : sim.game;
       if (e.code === 'Escape') {
+        if (GFX.show) toggleGfxPanel();
         setTree(false);
         setBigMap(false);
         setChron(false);
@@ -149,7 +155,7 @@ export function App() {
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [started]);
+  }, [started, sim, chron, chatOpen, card]);
 
   return (
     <div ref={wrap} className="app">
@@ -157,7 +163,7 @@ export function App() {
         <>
           <Canvas
             shadows
-            dpr={gfx === 'high' && !strongGpu() ? [1, 1.6] : DPR[gfx]}
+            dpr={drawingRatio(gfx, window.innerWidth, window.innerHeight)}
             camera={{ fov: 62, near: 0.15, far: 2000 }}
             gl={GL_OPTS}
             onCreated={({ gl, scene }) => {
@@ -210,7 +216,7 @@ export function App() {
           >
             <Scene sim={sim} version={version} />
           </Canvas>
-          {!photoOn && <Hud sim={sim} tick={tick} />}
+          {!photoOn && <Hud sim={sim} tick={tick} onJournal={() => setChron(v => !v)} />}
           {photoOn && <PhotoMode sim={sim} onClose={() => setPhotoOn(false)} />}
           <Perf sim={sim} />
           {sim.dialog >= 0 && !tree && <Dialog sim={sim} onClose={() => (sim.dialog = -1)} onChange={() => setTick((n) => n + 1)} />}
@@ -221,8 +227,8 @@ export function App() {
           {sim.game && <Games sim={sim} onClose={() => setTick((n) => n + 1)} />}
           {!tree && !photoOn && <Chat sim={sim} open={chatOpen} setOpen={setChatOpen} />}
           {tree && <SkillTree sim={sim} onClose={() => setTree(false)} onHero={() => setVersion((v) => v + 1)} />}
-          {!document.pointerLockElement && !tree && !photoOn && <div className="lockhint">点击画面开始（锁定鼠标转视角）</div>}
-          {!photoOn && <div className="build">tianque2 · {new Date(__BUILD_TIME__).toLocaleString()}</div>}
+          {!document.pointerLockElement && !look.on && !GFX.show && !tree && !photoOn && !bigMap && !chron && !sim.game && sim.dialog < 0 && sim.near < 0 && sim.door === -1 && !sim.touch && !note && !card && <div className="lockhint">点击画面开始（锁定鼠标转视角）</div>}
+          {!photoOn && GFX.show && <div className="build">tianque2 · {new Date(__BUILD_TIME__).toLocaleString()}</div>}
         </>
       )}
       {!started && (

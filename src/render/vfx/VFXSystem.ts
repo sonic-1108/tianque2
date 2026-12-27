@@ -1,3 +1,6 @@
+import type { GfxLevel } from '../gfx';
+import { RibbonTrail } from './RibbonTrail';
+export { RibbonTrail } from './RibbonTrail';
 import { MonkFX } from './MonkFX';
 import { KitFX, lookOf } from './KitFX';
 import { Bolts } from './bolts';
@@ -20,6 +23,18 @@ import type { MoteKind, MoteMode, MoteOpts, StrokeOpts, StrokePath, StrokeStyle 
  * sparks + dust + decal + light) and sized relative to a 1.8m character.
  */
 
+const crystalLight: THREE.MeshStandardMaterial['onBeforeCompile'] = shader => {
+  shader.vertexShader = 'varying float vFrostHeight;\n' + shader.vertexShader.replace(
+    '#include <begin_vertex>', '#include <begin_vertex>\nvFrostHeight = position.y / 1.9;');
+  shader.fragmentShader = 'varying float vFrostHeight;\n' + shader.fragmentShader.replace(
+    '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    if (emissive.b > emissive.r) {
+      float rim = 1. - abs(dot(normalize(vViewPosition), normal));
+      float flash = smoothstep(.58, 1., vFrostHeight) + rim * rim;
+      totalEmissiveRadiance *= .46 + .72 * vFrostHeight;
+      totalEmissiveRadiance += vec3(.4, .8, 1.) * flash;
+    }`);
+};
 const UP = new THREE.Vector3(0, 1, 0);
 const ZAXIS = new THREE.Vector3(0, 0, 1);
 const tmpV = new THREE.Vector3();
@@ -96,6 +111,7 @@ class StreakPool {
   private drag: Float32Array;
   private grav: Float32Array;
   private cursor = 0;
+  private fresh = false;
   active = 0;
   private uni = { uScale: { value: 600 } };
   constructor(max: number) {
@@ -127,6 +143,7 @@ class StreakPool {
         varying vec3 vC; varying float vA; varying vec2 vQ; varying float vHeat;
         void main(){
           vC = aC; vA = aD.y; vHeat = aD.z; vQ = position.xy;
+          if (vA <= 0.0) { gl_Position = vec4(2., 2., 2., 1.); return; }
           vec4 head = viewMatrix * vec4(aP, 1.0);
           // the tail: where it was a moment ago (longer the faster), at least a dot's length
           vec3 back = aP - aV * 0.035;
@@ -153,22 +170,24 @@ class StreakPool {
     });
     this.points = new THREE.InstancedMesh(geo as unknown as THREE.BufferGeometry, mat, max);
     this.points.frustumCulled = false;
+    this.points.visible = false;
     this.points.renderOrder = 20;
   }
   emit(p: THREE.Vector3, v: THREE.Vector3, color: THREE.ColorRepresentation, size: number, life: number, opts: { drag?: number; gravity?: number; grow?: number } = {}) {
+    this.fresh = true;
     const i = this.cursor;
     this.cursor = (this.cursor + 1) % this.max;
-    this.p.set([p.x, p.y, p.z], i * 3);
-    this.v.set([v.x, v.y, v.z], i * 3);
-    tmpC.set(color);
-    this.c.set([tmpC.r, tmpC.g, tmpC.b], i * 3);
+    p.toArray(this.p, i * 3);
+    v.toArray(this.v, i * 3);
+    tmpC.set(color).toArray(this.c, i * 3);
     this.life[i] = this.maxLife[i] = life;
     this.baseSize[i] = size;
     this.drag[i] = opts.drag ?? 3.0;
     this.grav[i] = opts.gravity ?? 9.0;
   }
   update(dt: number) {
-    let active = 0;
+    if (!this.fresh && (!this.active || !dt)) return;
+    let active = 0, last = 0;
     for (let i = 0; i < this.max; i++) {
       if (this.life[i] <= 0) {
         this.d[i * 3 + 1] = 0;
@@ -194,11 +213,15 @@ class StreakPool {
       this.d[i * 3 + 1] = Math.min(1, t * 1.8);
       this.d[i * 3 + 2] = t * t;
       active++;
+      last = i + 1;
     }
     this.active = active;
+    this.points.visible = !!active;
     const geo = this.points.geometry;
     for (const n of ['aP', 'aV', 'aD']) (geo.getAttribute(n) as THREE.BufferAttribute).needsUpdate = true;
-    (geo.getAttribute('aC') as THREE.BufferAttribute).needsUpdate = true;
+    this.points.count = last;
+    if (this.fresh) (geo.getAttribute('aC') as THREE.BufferAttribute).needsUpdate = true;
+    this.fresh = false;
   }
   setScale(px: number) {
     this.uni.uScale.value = px;
@@ -219,6 +242,7 @@ class PointPool {
   private grav: Float32Array;
   private grow: Float32Array;
   private cursor = 0;
+  private fresh = false;
   active = 0;
 
   constructor(max: number, additive: boolean) {
@@ -274,13 +298,14 @@ class PointPool {
           vec2 q = gl_PointCoord - 0.5;
           float c = cos(vRot), s = sin(vRot);
           vec4 t = texture2D(uMap, vec2(q.x * c - q.y * s, q.x * s + q.y * c) + 0.5);
-          float a = t.a * vAlpha * 1.6;
+          float a = t.a * vAlpha * .29 * (1. - smoothstep(.28, .50, length(q)));
           if (a < 0.003) discard;
           gl_FragColor = vec4(vColor * mix(0.75, 1.05, t.r) * mix(1.05, 0.8, gl_PointCoord.y), a);
         }`,
     });
     this.points = new THREE.Points(geo, mat);
     this.points.frustumCulled = false;
+    this.points.visible = false;
     this.points.renderOrder = additive ? 20 : 15;
   }
 
@@ -292,6 +317,7 @@ class PointPool {
     life: number,
     opts: { drag?: number; gravity?: number; grow?: number } = {}
   ) {
+    this.fresh = true;
     const i = this.cursor;
     this.cursor = (this.cursor + 1) % this.max;
     this.pos[i * 3] = p.x;
@@ -313,7 +339,8 @@ class PointPool {
   }
 
   update(dt: number) {
-    let active = 0;
+    if (!this.fresh && (!this.active || !dt)) return;
+    let active = 0, last = 0;
     for (let i = 0; i < this.max; i++) {
       if (this.life[i] <= 0) {
         this.alpha[i] = 0;
@@ -340,11 +367,15 @@ class PointPool {
       this.size[i] = this.baseSize[i] * (g > 0 ? 1 + (1 - t) * g : 0.35 + 0.65 * t);
       this.alpha[i] = g > 0 ? t * t : Math.min(1, t * 1.6);
       active++;
+      last = i + 1;
     }
     this.active = active;
+    this.points.visible = !!active;
     const geo = this.points.geometry;
     (geo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (geo.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+    geo.setDrawRange(0, last);
+    if (this.fresh) (geo.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+    this.fresh = false;
     (geo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
     (geo.attributes.aAlpha as THREE.BufferAttribute).needsUpdate = true;
   }
@@ -564,141 +595,6 @@ class DebrisPool {
 }
 
 // ------------------------------------------------------------------
-// Weapon ribbon trail (sampled from blade base & tip each frame)
-// ------------------------------------------------------------------
-export class RibbonTrail {
-  mesh: THREE.Mesh;
-  private samples: { base: THREE.Vector3; tip: THREE.Vector3; age: number }[] = [];
-  private maxSamples: number;
-  private lifetime: number;
-  private positions: Float32Array;
-  private ages: Float32Array;
-  private sides: Float32Array;
-  private mat: THREE.ShaderMaterial;
-  /** a normal-blended body under the glow, so the ribbon reads on a bright day (additive alone washes out) */
-  under: THREE.Mesh;
-  emitting = false;
-
-  /** sym: a shot's ribbon, brightest along its middle (a blade's is brightest at the tip) */
-  constructor(color: THREE.ColorRepresentation, maxSamples = 26, lifetime = 0.2, sym = false) {
-    this.maxSamples = maxSamples;
-    this.lifetime = lifetime;
-    const n = maxSamples * 2;
-    this.positions = new Float32Array(n * 3);
-    this.ages = new Float32Array(n);
-    this.sides = new Float32Array(n);
-    for (let i = 0; i < maxSamples; i++) {
-      this.sides[i * 2] = 0;
-      this.sides[i * 2 + 1] = 1;
-    }
-    const idx: number[] = [];
-    for (let i = 0; i < maxSamples - 1; i++) {
-      const a = i * 2, b = i * 2 + 1, c = i * 2 + 2, d = i * 2 + 3;
-      idx.push(a, b, c, b, d, c);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('aAge', new THREE.BufferAttribute(this.ages, 1).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('aSide', new THREE.BufferAttribute(this.sides, 1));
-    geo.setIndex(idx);
-    geo.setDrawRange(0, 0);
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-
-    this.mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uBoost: { value: 1 }, uBody: { value: 0 } },
-      vertexShader: /* glsl */ `
-        attribute float aAge; attribute float aSide; varying float vAge; varying float vSide;
-        void main(){ vAge = aAge; vSide = aSide; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: /* glsl */ `
-        varying float vAge; varying float vSide; uniform vec3 uColor; uniform float uTime; uniform float uBoost; uniform float uBody;
-        ${NOISE_GLSL}
-        void main(){
-          float fade = clamp(1.0 - vAge, 0.0, 1.0);
-          ${sym ? 'float s = 1.0 - abs(vSide * 2.0 - 1.0);' : 'float s = vSide;'}
-          // (燕云-like: the edge's path near the tip is what shows, thin and pale hot; toward the root only a blur)
-          float edge = smoothstep(${sym ? '0.0, 0.35' : '0.4, 0.85'}, s);           // fade toward the blade root (a shot: toward both sides)
-          float core = smoothstep(0.8, 1.0, s);            // hot edge near the tip (a shot: its middle)
-          // (realistic, owner) streaks along the swing, like air torn by the edge, breaking up as it fades
-          float wisp = 0.65 + 0.35 * noise(vec2(vAge * 9.0 - uTime * 3.0, vSide * 6.0));
-          float streak = 0.55 + 0.45 * sin(vSide * 58.0 + noise(vec2(vAge * 3.0, vSide * 9.0)) * 5.0);
-          wisp *= mix(1.0, streak, 0.55 * (0.4 + 0.6 * vAge));
-          float a = fade * fade * edge * wisp * 0.95;
-          if (uBody > 0.0) {
-            // the body: the house colour itself, deeper, laid under the glow; it lingers a little less
-            float b = fade * edge * (0.55 + 0.45 * wisp) * uBody;
-            if (b < 0.004) discard;
-            gl_FragColor = vec4(mix(uColor, vec3(0.5), 0.35) * 0.7, b);
-            return;
-          }
-          vec3 col = mix(mix(uColor, vec3(0.88, 0.87, 0.85), 0.35), vec3(1.0, 0.97, 0.9), core * fade);
-          if (a < 0.004) discard;
-          gl_FragColor = vec4(col * uBoost, a);
-        }`,
-    });
-    this.mesh = new THREE.Mesh(geo, this.mat);
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 25;
-    const body = this.mat.clone();
-    body.uniforms = { ...this.mat.uniforms, uBody: { value: 0.18 } };
-    body.blending = THREE.NormalBlending;
-    this.under = new THREE.Mesh(geo, body);
-    this.under.frustumCulled = false;
-    this.under.renderOrder = 24;
-  }
-
-  setColor(c: THREE.ColorRepresentation, boost = 1) {
-    (this.mat.uniforms.uColor.value as THREE.Color).set(c);
-    this.mat.uniforms.uBoost.value = boost;
-  }
-
-  update(dt: number, base: THREE.Vector3 | null, tip: THREE.Vector3 | null, time: number) {
-    this.mat.uniforms.uTime.value = time;
-    for (const s of this.samples) s.age += dt;
-    while (this.samples.length && this.samples[this.samples.length - 1].age > this.lifetime) this.samples.pop();
-
-    if (this.emitting && base && tip) {
-      const last = this.samples[0];
-      // Insert sub-samples so fast swings stay smooth
-      if (last && last.tip.distanceTo(tip) > 0.18) {
-        const steps = Math.min(4, Math.floor(last.tip.distanceTo(tip) / 0.18));
-        for (let k = 1; k <= steps; k++) {
-          const f = k / (steps + 1);
-          this.samples.unshift({
-            base: new THREE.Vector3().lerpVectors(last.base, base, f),
-            tip: new THREE.Vector3().lerpVectors(last.tip, tip, f),
-            age: dt * (1 - f),
-          });
-        }
-      }
-      this.samples.unshift({ base: base.clone(), tip: tip.clone(), age: 0 });
-      if (this.samples.length > this.maxSamples) this.samples.length = this.maxSamples;
-    }
-
-    const n = this.samples.length;
-    for (let i = 0; i < n; i++) {
-      const s = this.samples[i];
-      this.positions.set([s.base.x, s.base.y, s.base.z], i * 6);
-      this.positions.set([s.tip.x, s.tip.y, s.tip.z], i * 6 + 3);
-      const a = s.age / this.lifetime;
-      this.ages[i * 2] = a;
-      this.ages[i * 2 + 1] = a;
-    }
-    const geo = this.mesh.geometry;
-    geo.setDrawRange(0, n > 1 ? (n - 1) * 6 : 0);
-    (geo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (geo.attributes.aAge as THREE.BufferAttribute).needsUpdate = true;
-  }
-
-  get count() {
-    return this.samples.length;
-  }
-}
-
-// ------------------------------------------------------------------
 // Whirlwind vortex (noise flow shader on open cylinders)
 // ------------------------------------------------------------------
 function makeVortex() {
@@ -803,11 +699,18 @@ function makeStreakTexture() {
   g.quadraticCurveTo(128, 18, 256, 32);
   g.quadraticCurveTo(128, 40, 0, 32);
   g.fill();
-  const v = g.createRadialGradient(128, 32, 0, 128, 32, 120);
-  v.addColorStop(0, 'rgba(255,255,255,0.5)');
+  // The halo must reach zero before the edge of its texture, otherwise
+  // a heavy hit exposes the entire rectangular billboard.
+  g.save();
+  g.translate(128, 32);
+  g.scale(4, 1);
+  const v = g.createRadialGradient(0, 0, 0, 0, 0, 31);
+  v.addColorStop(0, 'rgba(255,255,255,0.75)');
+  v.addColorStop(.32, 'rgba(255,255,255,0.30)');
   v.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = v;
-  g.fillRect(0, 0, 256, 64);
+  g.fillRect(-32, -32, 64, 64);
+  g.restore();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -925,7 +828,10 @@ export class VFXSystem {
   constructor() {
     this.root.name = 'VFXSystem';
     for (let i = 0; i < 120; i++) {
-      const m = new THREE.Mesh(this.iceGeo, new THREE.MeshStandardMaterial({ color: '#d4e8f2', emissive: '#5aa9d6', emissiveIntensity: 0.16, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.84, flatShading: true }) /* (clear ice catching the sky, not a lamp) */);
+      const m = new THREE.Mesh(this.iceGeo, new THREE.MeshStandardMaterial({ color: '#8cdffe', emissive: '#41baff', emissiveIntensity: .65, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.84, flatShading: true }) /* (clear ice catching the sky, not a lamp) */);
+      // The same crystal is also used for stone spikes. Only cold facets
+      // pick up an icy sky reflection, stronger toward their narrow tips.
+      m.material.onBeforeCompile = crystalLight;
       m.visible = false;
       m.renderOrder = 6;
       this.root.add(m);
@@ -933,7 +839,7 @@ export class VFXSystem {
     }
     const icicleGeo = new THREE.ConeGeometry(0.22, 1.8, 6, 1).rotateX(Math.PI);
     for (let i = 0; i < 16; i++) {
-      const m = new THREE.Mesh(icicleGeo, new THREE.MeshStandardMaterial({ color: '#dceef6', emissive: '#5aa9d6', emissiveIntensity: 0.18, roughness: 0.05, metalness: 0.15, transparent: true, opacity: 0.86, flatShading: true }));
+      const m = new THREE.Mesh(icicleGeo, new THREE.MeshStandardMaterial({ color: '#8cdffe', emissive: '#41baff', emissiveIntensity: .65, roughness: 0.05, metalness: 0.15, transparent: true, opacity: 0.86, flatShading: true }));
       m.visible = false;
       this.root.add(m);
       this.icicles.push({ m, t: 0, dur: 0.4, from: new THREE.Vector3(), to: new THREE.Vector3(), r: 1, active: false });
@@ -944,7 +850,10 @@ export class VFXSystem {
     this.root.add(this.strokes.root, this.motesFx.root);
     this.motesFx.floor = (x, z) => PARTICLE_FLOOR.at(x, z);
     // a burning flame trails smoke: dark, soft, rising
-    this.flames.smoke = (x, y, z, h) => this.dustPuff(tmpV3.set(x, y, z), 1, 0.15 * h, 0.5, 0.5 + h * 0.35, '#67625c');
+    this.flames.smoke = (x, y, z, h) => {
+      if (Math.random() > .44 * this.density) return;
+      this.dust.emit(tmpV3.set(x, y, z), tmpV.set(.35, .95, -.22), '#977963', .26 + .09 * h, .55, { drag: 1, gravity: -.3, grow: 1.1 });
+    };
     this.show = new ShowFX(this);
     this.root.add(this.show.root);
     for (const t of this.tracers) this.root.add(t.m);
@@ -1172,8 +1081,16 @@ export class VFXSystem {
   createTrail(color: THREE.ColorRepresentation, opts: { sym?: boolean; lifetime?: number; samples?: number } = {}) {
     const t = new RibbonTrail(color, opts.samples ?? 26, opts.lifetime ?? 0.2, opts.sym);
     this.trails.push(t);
-    this.root.add(t.under, t.mesh);
+    this.root.add(t.mesh);
     return t;
+  }
+
+  // Trim secondary debris before the GPU is saturated. Timing, hit marks,
+  // elemental colour, attack footprint and enemy telegraphs are unaffected.
+  private density = 1;
+  setDetail(level: GfxLevel) {
+    const target = level === 'high' ? 1 : level === 'mid' ? .78 : .52;
+    this.density = target * (this.sparks.active > 620 || this.dust.active > 300 ? .6 : 1);
   }
 
   setViewportHeight(px: number) {
@@ -1252,8 +1169,8 @@ export class VFXSystem {
 
   // ---------------- primitives ----------------
   /** Bright crossing blade streak at the point of impact */
-  slashMark(pos: THREE.Vector3, color: THREE.ColorRepresentation, scale = 1, life = 0.16) {
-    const rot = Math.random() * Math.PI, cross = scale >= 1.4;
+  slashMark(pos: THREE.Vector3, color: THREE.ColorRepresentation, scale = 1, life = 0.16, angle?: number, crit = false) {
+    const rot = angle ?? Math.random() * Math.PI, cross = crit || scale >= 1.4;
     for (let k = 0; k < (cross ? 3 : 2); k++) {
       const m = this.marks.find((x) => !x.active) || this.marks.reduce((a, b) => (a.life < b.life ? a : b));
       m.active = true;
@@ -1265,8 +1182,9 @@ export class VFXSystem {
       m.sprite.position.copy(pos);
       const mat = m.sprite.material as THREE.SpriteMaterial;
       if (k === 1) mat.color.set('#ffffff');
-      else mat.color.set(color).lerp(tmpC.set('#e8e4dc'), 0.45).multiplyScalar(1.15); // (a pale cut, the house only a tint)
-      mat.rotation = rot + (k === 2 ? 1.25 : 0);
+      else if (crit && k === 2) mat.color.set('#ffc34b').multiplyScalar(1.7);
+      else mat.color.set(color).lerp(tmpC.set('#f8edda'), 0.16).multiplyScalar(1.18);
+      mat.rotation = rot + (k === 2 ? (crit ? Math.PI / 2 : 1.25) : 0);
     }
   }
 
@@ -1275,7 +1193,7 @@ export class VFXSystem {
     const pos = posIn.clone();
     // (realistic: it burns, a few licking flames that flare and die down with smoke over them, a handful of sparks
     // thrown up; it used to be a fountain of orange dots)
-    const nF = 2 + Math.round(Math.min(3, height));
+    const nF = 2 + Math.round(Math.min(2, height * .52));
     for (let i = 0; i < nF; i++) {
       const a = Math.random() * 6.28, d = i === 0 ? 0 : 0.25 + Math.random() * 0.35;
       this.flames.burn(tmpV2.set(pos.x + Math.cos(a) * d, pos.y, pos.z + Math.sin(a) * d), height * (i === 0 ? 0.95 : 0.5 + Math.random() * 0.35), 0.75 + Math.random() * 0.5);
@@ -1285,7 +1203,7 @@ export class VFXSystem {
       tmpV2.set(pos.x + (Math.random() - 0.5) * 0.4, pos.y + 0.3, pos.z + (Math.random() - 0.5) * 0.4);
       this.sparks.emit(tmpV2, tmpV, Math.random() < 0.4 ? '#ffe1a0' : '#ff8a2a', 0.05, 0.5 + Math.random() * 0.4, { drag: 2.5, gravity: 3 });
     }
-    this.dustPuff(pos, 3, 0.3, 1.5, 0.6, '#5a4a40');
+    this.dustPuff(pos, 1, .28, 1.3, .33, '#8c6143');
     this.flash(new THREE.Vector3(pos.x, pos.y + 0.8, pos.z), color, 10, 0.2, 5);
     HAZE.heat(pos, 0.8, height * 2 + 1.2, 1.4, 1);
   }
@@ -1369,7 +1287,7 @@ export class VFXSystem {
 
   sparkBurst(posIn: THREE.Vector3, count: number, color: THREE.ColorRepresentation, speed = 7, size = 0.09, dir?: THREE.Vector3, spread = 1) {
     const pos = origin.copy(posIn);
-    count = Math.round(count * 1.3);
+    count = Math.round(count * 1.18 * this.density);
     for (let i = 0; i < count; i++) {
       tmpV.set(Math.random() - 0.5, Math.random() * 0.8 - 0.1, Math.random() - 0.5).normalize();
       if (dir) tmpV.multiplyScalar(spread).add(dir).normalize();
@@ -1397,9 +1315,9 @@ export class VFXSystem {
     const mat = s.m.material as THREE.MeshStandardMaterial;
     if (!!(s as any).stone !== stone) {
       (s as any).stone = stone;
-      mat.color.set(stone ? '#8a6a48' : '#e6f8ff');
-      mat.emissive.set(stone ? '#3a2410' : '#6cc8ff');
-      mat.emissiveIntensity = stone ? 0.35 : 0.6;
+      mat.color.set(stone ? '#8a6a48' : '#8cdffe');
+      mat.emissive.set(stone ? '#3a2410' : '#41baff');
+      mat.emissiveIntensity = stone ? .35 : .65;
       mat.roughness = stone ? 0.95 : 0.05;
     }
     s.active = true;
@@ -1425,7 +1343,7 @@ export class VFXSystem {
       this.spike(pos.x + Math.cos(a) * d, pos.y, pos.z + Math.sin(a) * d, h * (onRim ? 0.9 + Math.random() * 0.5 : 0.5 + Math.random() * 0.4), (0.16 + Math.random() * 0.12) * Math.max(1, h * 0.7), onRim ? 0.35 + Math.random() * 0.35 : Math.random() * 0.4, pos.x, pos.z, life * (0.85 + Math.random() * 0.3));
     }
     this.sparkBurst(tmpV2.set(pos.x, pos.y + 0.4, pos.z), Math.round(10 + r * 4), '#e8f8ff', 5 + r, 0.12, UP, 1.2);
-    this.dustPuff(tmpV2.set(pos.x, pos.y + 0.2, pos.z), Math.round(6 + r * 2), r * 0.6, 2.4, 0.9, '#eaf6ff');
+    this.dustPuff(tmpV2.set(pos.x, pos.y + 0.2, pos.z), Math.round(3 + r), r * .8, 1.8, .48, '#c4f1ff');
   }
   /** stone erupting in a ring (土 五阶 不周): tall leaning rocks round the rim, a few inside, dust and flying grit */
   stoneSpikes(pos: THREE.Vector3, r: number, n = 14, h = 1.5, life = 1.1) {
@@ -1485,6 +1403,7 @@ export class VFXSystem {
   }
 
   embers(posIn: THREE.Vector3, count: number, color: THREE.ColorRepresentation, radius = 0.6, rise = 2.5, size = 0.07) {
+    if (count > 1) count = Math.max(1, Math.round(count * this.density));
     const pos = origin.copy(posIn);
     for (let i = 0; i < count; i++) {
       tmpV2.set(pos.x + (Math.random() - 0.5) * radius * 2, pos.y + Math.random() * 0.4, pos.z + (Math.random() - 0.5) * radius * 2);
@@ -1494,6 +1413,7 @@ export class VFXSystem {
   }
 
   dustPuff(posIn: THREE.Vector3, count: number, radius = 0.5, speed = 2.5, size = 0.7, colorIn?: THREE.ColorRepresentation) {
+    if (count > 1) count = Math.max(1, Math.round(count * this.density));
     const pos = origin.copy(posIn);
     // (no colour given: the ground's own dust where it is, else a plain earth grey)
     const color = colorIn ?? PARTICLE_FLOOR.dust?.(pos.x, pos.z) ?? '#8e887c';
@@ -1507,6 +1427,7 @@ export class VFXSystem {
   }
 
   rocks(posIn: THREE.Vector3, count: number, power = 7, size = 0.12) {
+    if (count > 1) count = Math.max(1, Math.round(count * this.density));
     const pos = origin.copy(posIn);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -1647,23 +1568,27 @@ export class VFXSystem {
   }
 
   // ---------------- composite skill effects ----------------
-  hitImpact(posIn: THREE.Vector3, dir: THREE.Vector3, heavy: boolean, color: THREE.ColorRepresentation = '#ff4a1c', lite = false) {
+  hitImpact(posIn: THREE.Vector3, dir: THREE.Vector3, heavy: boolean, color: THREE.ColorRepresentation = '#ff4a1c', lite = false, angle?: number, crit = false) {
     const pos = posIn.clone();
+    if (crit) {
+      this.sparkBurst(pos, 7, '#ffd163', 8, .067, UP, 1.6);
+      if (lite) this.slashMark(pos, color, .94, .16, angle, true);
+    }
     if (lite) {
       // the move draws its own mark on them (game/looksKit.ts): only the bend of the air and a few sparks here
-      this.sparkBurst(pos, heavy ? 8 : 4, '#ffd9a0', heavy ? 7 : 5, 0.07, dir, 0.9);
-      this.flash(pos, '#ffd6a8', heavy ? 10 : 5, 0.08, 4);
+      this.sparkBurst(pos, heavy ? 8 : 4, color, heavy ? 7 : 5, 0.07, dir, 0.9);
+      this.flash(pos, color, heavy ? 10 : 5, 0.08, 4);
       HAZE.sphere(pos, heavy ? 1.4 : 0.85, heavy ? 0.3 : 0.2, heavy ? 1 : 0.7);
       return;
     }
     // (燕云-like: a blow shows as a burst of bent air where it lands and a few hot sparks off the steel; the old
     // coloured hoops round his feet are gone)
-    this.sparkBurst(pos, heavy ? 16 : 8, Math.random() < 0.5 ? '#ffd9a0' : color, heavy ? 9 : 6.5, heavy ? 0.1 : 0.08, dir, 0.9);
-    this.flash(pos, heavy ? '#ffd6a8' : '#ffc79a', heavy ? 18 : 8, heavy ? 0.12 : 0.08, 5);
+    this.sparkBurst(pos, heavy ? 16 : 8, color, heavy ? 9 : 6.5, heavy ? 0.1 : 0.08, dir, 0.9);
+    this.flash(pos, crit ? '#ffcb64' : color, heavy ? 18 : 8, heavy ? 0.12 : 0.08, 5);
     HAZE.sphere(pos, heavy ? 1.6 : 0.95, heavy ? 0.32 : 0.22, heavy ? 1.2 : 0.8);
     if (heavy) HAZE.ring(tmpV2.set(pos.x, pos.y - 1.0, pos.z), 2.2, 0.4, 0.8);
     // the cut itself: a bright streak across the point struck, and on a heavy blow the dust kicked up round his feet
-    this.slashMark(pos, color, heavy ? 1.5 : 1.0, heavy ? 0.18 : 0.13);
+    this.slashMark(pos, color, heavy ? 1.42 : .84, heavy ? .18 : .13, angle, crit);
     if (heavy) this.dustPuff(new THREE.Vector3(pos.x, pos.y - 1.0, pos.z), 10, 0.6, 2.8, 0.75);
   }
 
@@ -1677,7 +1602,7 @@ export class VFXSystem {
     HAZE.sphere(tmpV2.set(pos.x, pos.y + 0.6, pos.z), 2.2 * Math.sqrt(scale), 0.4, 1.3);
     HAZE.ring(pos, 5 * scale, 0.7, 1.2);
     this.rocks(pos, Math.round(14 * scale), 6.5 * Math.sqrt(scale), 0.11 * Math.sqrt(scale));
-    this.dustPuff(pos, Math.round(14 * scale), 1.0 * scale, 3.6 * scale, 0.8, PARTICLE_FLOOR.dust ? PARTICLE_FLOOR.dust(pos.x, pos.z) : '#9a8a78');
+    this.dustPuff(pos, Math.round(8 * scale), 1.05 * scale, 3.1 * scale, .52, PARTICLE_FLOOR.dust ? PARTICLE_FLOOR.dust(pos.x, pos.z) : '#9a8a78');
     this.sparkBurst(new THREE.Vector3(pos.x, pos.y + 0.3, pos.z), Math.round(10 * scale), color, 8, 0.07, UP, 1.4);
     this.flash(tmpV.set(pos.x, pos.y + 1.2, pos.z), '#ffe8cc', 14 * scale, 0.16, 8 * scale);
   }
@@ -2037,10 +1962,6 @@ export class VFXSystem {
       }
     }
 
-    for (const tr of this.trails) {
-      // trails are advanced by their owner (needs blade positions)
-      void tr;
-    }
   }
 
   get activeCount() {

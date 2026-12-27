@@ -38,6 +38,8 @@ export interface Progress {
   relics?: string[];
   /** 铜钱, what's in the bag, things done (gifts given, today's riddles, cases solved), names earned */
   coins?: number;
+  /** Real calendar day in China, cumulative days, and the three optional activities. */
+  journey?: { day: number; days: number; played: boolean; photographed: boolean; kills: number; story: boolean };
   bag?: Record<string, number>;
   done?: Record<string, number>;
   titles?: string[];

@@ -28,11 +28,11 @@ function stripTex() {
   return stripTexture;
 }
 const addMat = (map?: THREE.Texture, vc = false) =>
-  new THREE.MeshBasicMaterial({ map, vertexColors: vc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false });
+  new THREE.MeshBasicMaterial({ map: map ?? null, vertexColors: vc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false });
 /** the same shape drawn with ordinary blending under the glow, so a cut still shows against snow or a sunlit field
  * (light added onto a bright ground all but vanishes) */
 const bodyMat = (map?: THREE.Texture, vc = false) =>
-  new THREE.MeshBasicMaterial({ map, vertexColors: vc, transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide, fog: false, toneMapped: false });
+  new THREE.MeshBasicMaterial({ map: map ?? null, vertexColors: vc, transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide, fog: false, toneMapped: false });
 /** a sweep that draws itself across from one edge (aV, 0..1 along the arc), its leading edge white-hot; (realistic
  * 刀光, owner) streaked along the cut like motion through air, a hair-bright rim at the blade's reach (aU, 0..1 out from
  * the centre), and its tail dissolving from where it began while the head still runs */
@@ -65,6 +65,8 @@ float lead = smoothstep(uReveal - 0.12, uReveal, vV) * step(uReveal, 0.999);
 gl_FragColor.rgb += lead * ${(lead * 0.6).toFixed(2)};`,
       );
   };
+  m.customProgramCacheKey = () => 'tqFan-' + lead;
+  m.forceSinglePass = true;
   (m as any).userData.reveal = u.uReveal;
   (m as any).userData.tail = u.uTail;
   (m as any).userData.seed = u.uSeed;
@@ -93,6 +95,7 @@ gl_FragColor.a *= tqEnds * mix(0.5, 1.15, tqFlow) * max(tqCore, tqSide);
 gl_FragColor.rgb = mix(mix(gl_FragColor.rgb, vec3(0.86, 0.86, 0.84), 0.3) * mix(0.75, 1.2, tqFlow), vec3(1.0, 0.98, 0.94), tqCore * 0.6);`,
       );
   };
+  m.forceSinglePass = true;
   m.customProgramCacheKey = () => 'tqFlowStrip';
   return m;
 }
@@ -139,7 +142,7 @@ export const lookOf = (house?: string): HouseLook => HOUSE_LOOK[house ?? ''] ?? 
 
 /** a flat crescent fan, bright toward the rim (sharp: how thin that bright band is), the leading edge brightest */
 function fanGeometry(r: number, spread: number, sharp = 2.2, inner = 0.25, even = false) {
-  const seg = 40, rings = 8;
+  const seg = Math.max(32, Math.ceil(spread * 26)), rings = 8;
   const pos: number[] = [], colr: number[] = [], idx: number[] = [], along: number[] = [], out: number[] = [];
   for (let i = 0; i <= rings; i++) {
     const u = i / rings, rr = r * (inner + (1 - inner) * u);
@@ -246,11 +249,19 @@ export class KitFX {
     return list.find((x) => x.life <= 0) ?? list.reduce((a, b) => (a.life < b.life ? a : b));
   }
   private fan(pos: THREE.Vector3, yaw: number, r: number, spread: number, color: THREE.ColorRepresentation, life: number, tilt: number, o: { sharp?: number; inner?: number; even?: boolean; grow?: number; wait?: number; bright?: number; roll?: number } = {}) {
-    const it = this.take(this.arcs);
-    it.mesh.geometry.dispose();
-    it.mesh.geometry = fanGeometry(r, Math.max(0.1, Math.min(Math.PI, spread)), o.sharp, o.inner, o.even);
+    // A repeating combo can reuse the same upload, even when its reach
+    // changes. Keep only the last shape per pool entry (at most 28).
+    const span = Math.max(.1, Math.min(Math.PI, spread));
+    const profile = [span, o.sharp, o.inner, o.even].join('/');
+    const it = this.arcs.find(a => a.life <= 0 && a.mesh.geometry.userData.profile === profile)
+      ?? this.arcs.find(a => a.life <= 0 && !a.mesh.geometry.userData.profile) ?? this.take(this.arcs);
     const body = it.mesh.getObjectByName('body') as THREE.Mesh;
-    body.geometry = it.mesh.geometry;
+    if (it.mesh.geometry.userData.profile !== profile) {
+      it.mesh.geometry.dispose();
+      it.mesh.geometry = fanGeometry(1, span, o.sharp, o.inner, o.even);
+      it.mesh.geometry.userData.profile = profile;
+      body.geometry = it.mesh.geometry;
+    }
     (it.mesh.material as THREE.MeshBasicMaterial).color.set(color).multiplyScalar((o.bright ?? 1.6) * 1.35);
     (it.mesh.material as THREE.MeshBasicMaterial).opacity = 0;
     (body.material as THREE.MeshBasicMaterial).color.set(color).lerp(new THREE.Color('#ffffff'), 0.15);
@@ -265,8 +276,8 @@ export class KitFX {
     }
     it.mesh.position.copy(pos);
     it.mesh.rotation.set(tilt, yaw, o.roll ?? 0, 'YXZ');
-    it.base = 0.85;
-    it.grow = o.grow ?? 0.35;
+    it.base = .85 * r;
+    it.grow = (o.grow ?? .35) * r;
     it.mesh.scale.setScalar(it.base);
     it.wait = o.wait ?? 0;
     it.mesh.visible = it.wait <= 0;

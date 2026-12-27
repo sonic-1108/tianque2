@@ -58,12 +58,14 @@ const FRAG = (glow: boolean) => /* glsl */ `
     float a = 0.0;
     vec3 c = vCol.rgb;
     ${glow ? `
+    float pixel = min(.25, fwidth(vUV.y) * .65);
     if (s == 0) { // blade: a white-hot edge, a breath of colour round it, streaked along the cut
-      float core = 1.0 - smoothstep(0.05, 0.34, v);
-      float halo = pow(1.0 - v, 2.2) * 0.42;
-      float streak = 0.7 + 0.3 * n2(vec2(d * 7.0, vUV.y * 2.0));
-      a = (core + halo) * smoothstep(0.0, 0.65, u) * streak;
-      c = mix(c, vec3(1.0), core * 0.85);
+      float core = 1.0 - smoothstep(.025, .18 + pixel, v);
+      float echo = 1.0 - smoothstep(.01, .065 + pixel, abs(vUV.y - .42 - .08 * sin(d * 3. + uTime * 5.)));
+      float halo = pow(max(0., 1. - v), 2.2) * .52;
+      float sweep = smoothstep(.48, .97, u);
+      a = (core + halo + echo * .28) * smoothstep(0., .5, u) * (.7 + .3 * sweep);
+      c = mix(c, vec3(1.), core * (.57 + .32 * sweep));
     } else if (s == 1 || s == 7) { // gold / jade: a fine line in its colour with a soft glow, shimmering
       float core = 1.0 - smoothstep(0.0, 0.34, v);
       float halo = pow(1.0 - v, 2.0) * 0.45;
@@ -82,16 +84,21 @@ const FRAG = (glow: boolean) => /* glsl */ `
       c = mix(c, vec3(1.0), core * 0.6);
     } else if (s == 5) { // frost: pale, cold, glinting
       float core = 1.0 - smoothstep(0.0, 0.45, v);
-      float glint = step(0.93, h2(vec2(floor(d * 26.0), floor(uTime * 12.0)))) * (1.0 - v);
+      // Crystal highlights stay anchored to the ice while their glints travel through it.
+      float cell = floor(d * 10.);
+      float flash = max(0., sin(uTime * 11. - cell * .65 + h1(cell) * 4.));
+      float glint = (1. - smoothstep(.02, .18 + pixel, abs(fract(d * 10.) - .5))) * pow(flash, 6.) * (1. - v);
       a = (core * 0.55 + pow(1.0 - v, 2.0) * 0.25 + glint) * smoothstep(0.0, 0.4, u);
       c = mix(c, vec3(0.92, 0.98, 1.0), 0.5 + glint * 0.5);
     } else if (s == 6) { // spirit: a dim soul-light, wavering
       a = pow(1.0 - v, 1.8) * 0.45 * (0.55 + 0.45 * n2(vec2(d * 2.5 - uTime * 3.0, vUV.y * 2.0))) * smoothstep(0.0, 0.5, u);
     } else { // ember: a line of fire, flickering, white at the core
       float core = 1.0 - smoothstep(0.0, 0.35, v);
-      float fl = 0.6 + 0.4 * n2(vec2(d * 5.0 - uTime * 18.0, vUV.y * 3.0));
-      a = (core * 0.8 + pow(1.0 - v, 2.0) * 0.35) * fl * smoothstep(0.0, 0.5, u);
-      c = mix(c, vec3(1.0, 0.92, 0.7), core * 0.6);
+      float fl = n2(vec2(d * 4. - uTime * 9., vUV.y * 2.));
+      float tongues = 1. - smoothstep(.07, .34 + fl * .66, v);
+      a = (core * .75 + tongues * .63) * (.55 + .45 * fl) * smoothstep(.0, .42, u);
+      c = mix(c, vec3(1., .53, .095), tongues * .43);
+      c = mix(c, vec3(1., .91, .65), core * .75);
     }
     a *= vCol.a;
     if (a < 0.004) discard;
@@ -106,7 +113,7 @@ const FRAG = (glow: boolean) => /* glsl */ `
     ` : `
     if (s == 9) { // ink: a brush's stroke, wet at the start, breaking dry toward its end
       float dry = n2(vec2(d * 2.2, vUV.y * 11.0));
-      a = smoothstep(1.0, 0.62, v) * step((1.0 - u) * 0.55 + v * 0.25, dry + 0.18) * 0.92;
+      a = (1.0 - smoothstep(0.62, 1.0, v)) * step((1.0 - u) * 0.55 + v * 0.25, dry + 0.18) * 0.92;
       c *= 0.75 + 0.25 * dry;
     } else if (s == 10) { // smoke: a soft rolling band
       a = (1.0 - v * v) * 0.42 * (0.45 + 0.55 * n2(vec2(d * 1.1 - uTime * 0.8, vUV.y * 1.8))) * smoothstep(0.0, 0.45, u);
@@ -231,10 +238,19 @@ class Batch {
   }
   end() {
     this.geo.setDrawRange(0, this.ni);
-    if (this.ni > 0) {
-      for (const k of ['position', 'aUV', 'aD', 'aCol']) (this.geo.attributes[k] as THREE.BufferAttribute).needsUpdate = true;
-      this.geo.index!.needsUpdate = true;
+    this.mesh.visible = this.ni > 0;
+    if (!this.ni) return;
+    // Only upload the part touched by live strokes, not the 160-stroke reserve.
+    for (const k of ['position', 'aUV', 'aD', 'aCol']) {
+      const attr = this.geo.attributes[k] as THREE.BufferAttribute;
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0, this.n * attr.itemSize);
+      attr.needsUpdate = true;
     }
+    const idx = this.geo.index!;
+    idx.clearUpdateRanges();
+    idx.addUpdateRange(0, this.ni);
+    idx.needsUpdate = true;
   }
 }
 
@@ -297,15 +313,15 @@ export class Strokes {
   }
 
   /** where along the path (0..1 of its length) */
-  private at(s: Stroke, f: number, out: THREE.Vector3, tan: THREE.Vector3) {
+  private at(s: Stroke, f: number, out: THREE.Vector3, tan: THREE.Vector3, i: number) {
     const L = f * s.len;
-    let i = 1;
     while (i < s.n - 1 && s.cum[i] < L) i++;
     const a = s.pts[i - 1], b = s.pts[i], seg = s.cum[i] - s.cum[i - 1] || 1e-4;
     out.copy(a).lerp(b, Math.min(1, Math.max(0, (L - s.cum[i - 1]) / seg)));
     tan.copy(b).sub(a);
     if (tan.lengthSq() < 1e-10) tan.set(1, 0, 0);
     tan.normalize();
+    return i;
   }
 
   update(dt: number) {
@@ -337,11 +353,11 @@ export class Strokes {
       const m = Math.max(2, Math.min(SAMP, Math.ceil(span * s.n * 0.9) + 2));
       const r = s.color.r, g = s.color.g, b = s.color.b;
       const w0 = s.o.w * (1 + s.o.grow * k);
-      let first = -1;
+      let first = -1, segment = 1;
       for (let j = 0; j < m; j++) {
         const q = j / (m - 1); // 0 tail .. 1 head
         const f = tail + span * q;
-        this.at(s, f, tP, tT);
+        segment = this.at(s, f, tP, tT, segment);
         if (s.o.vib > 0) {
           // a plucked string: a standing wave dying away
           const amp = s.o.vib * Math.sin(Math.PI * f * 3) * Math.sin(this.time * 70 + s.seed) * Math.max(0, 1 - k * 1.4);

@@ -8,7 +8,7 @@
 // full one; further off a light stand-in of a few big cards; the two cross-fade by a dither, so there is no pop.
 // Grass is blades, not cards: tufts of curved tapering blades round you (thinner further out), bending in gusts that
 // run across the field and parting round your feet; wildflowers by season in the meadows; shrubs under the trees.
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { ENV_U, GRASS_ENV_F, GRASS_ENV_V, N_IMP, N_MARK, TREE_ENV_V } from './env/envU';
 import { useFrame } from '@react-three/fiber';
@@ -801,9 +801,9 @@ export function tuftGeo(blades: number, segs: number, seed: number) {
       const ww = w * Math.pow(1 - t, 0.75) * 0.5 + 0.0015;
       pos.push(cx - sx * ww, cy, cz - sz * ww, cx + sx * ww, cy, cz + sz * ww);
       uv.push(0, t, 1, t);
-      // lit mostly like the ground under it, a little by the blade's own facing
-      const nx = dx * 0.3, nz = dz * 0.3;
-      nor.push(nx, 1, nz, nx, 1, nz);
+      // The shallow crease down the middle catches light as the blade curves.
+      const tilt = 0.17 + 0.4 * t;
+      nor.push(dx * tilt - sx * 0.2, 1, dz * tilt - sz * 0.2, dx * tilt + sx * 0.2, 1, dz * tilt + sz * 0.2);
     }
     for (let i = 0; i < segs; i++) {
       const k = base + i * 2;
@@ -817,7 +817,7 @@ export function tuftGeo(blades: number, segs: number, seed: number) {
   g.setIndex(idx);
   return g;
 }
-export const GRASS_U = { uPlayer: { value: new THREE.Vector3() }, uWindDir: { value: new THREE.Vector2(1, 0) }, uR0: { value: 0 }, uR1: { value: 18 } };
+export const GRASS_U = { uPlayer: { value: new THREE.Vector3() }, uWindDir: { value: new THREE.Vector2(1, 0) }, uR0: { value: 0 }, uR1: { value: 18 }, uGrassHit: { value: false } };
 /** the grass blades' material: the climate tints it with the season (Climate also darkens it in the wet) */
 export const GRASS: { mat: THREE.MeshStandardMaterial | null } = { mat: null };
 export function grassMat(r0: number, r1: number, fadeIn: number) {
@@ -828,7 +828,7 @@ export function grassMat(r0: number, r1: number, fadeIn: number) {
     sh.uniforms.uR1 = { value: r1 };
     sh.uniforms.uFadeIn = { value: fadeIn };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uTime, uWindK, uSnowCover, uR0, uR1, uFadeIn;\nuniform vec3 uPlayer;\nuniform vec2 uWindDir;\nvarying float vH;\nuniform vec4 uImp[${N_IMP}];\nuniform vec4 uMark[${N_MARK}];\nuniform float uMarkK[${N_MARK}];\nvarying vec3 vEnv;`)
+      .replace('#include <common>', `#include <common>\nuniform float uTime, uWindK, uSnowCover, uR0, uR1, uFadeIn;\nuniform bool uGrassHit;\nuniform vec3 uPlayer;\nuniform vec2 uWindDir;\nvarying float vH;\nuniform vec4 uImp[${N_IMP}];\nuniform vec4 uMark[${N_MARK}];\nuniform float uMarkK[${N_MARK}];\nvarying vec3 vEnv;`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -836,18 +836,20 @@ vH = uv.y;
 vec3 tqIp = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
 float tqD = distance(tqIp.xz, uPlayer.xz);
 // shorter toward the patch's edges (and grown in from the near patch's edge), half buried in snow
-float tqK = smoothstep(uR1, uR1 - 4.0, tqD) * (uFadeIn > 0.0 ? smoothstep(uR0, uR0 + uFadeIn, tqD) : 1.0);
+float tqK = (1.0 - smoothstep(uR1 - 4.0, uR1, tqD)) * (uFadeIn > 0.0 ? smoothstep(uR0, uR0 + uFadeIn, tqD) : 1.0);
 transformed.y *= tqK * (1.0 - uSnowCover * 0.55);
-transformed.xz *= mix(0.4, 1.0, tqK);`,
+transformed.xz *= sqrt(tqK);`,
       )
       .replace(
         '#include <project_vertex>',
         `vec4 tqW = instanceMatrix * vec4(transformed, 1.0);
-float tqH2 = vH * vH;
+float tqH2 = vH * vH * tqK;
 // gusts running across the field, and a quicker flutter
-float tqG = sin(uTime * 1.6 + dot(tqW.xz, uWindDir) * 0.28) * 0.5 + 0.5;
-float tqF = sin(uTime * 3.4 + tqW.x * 0.9 + tqW.z * 0.7) * 0.5;
-vec2 tqOff = uWindDir * (0.05 + 0.16 * uWindK * tqG) * tqH2 + vec2(tqF, -tqF) * 0.03 * tqH2;
+float tqG = sin(uTime * 1.6 - dot(tqW.xz, uWindDir) * 0.28) * 0.5 + 0.5;
+float tqF = sin(uTime * 3.4 + tqW.x * 0.9 + tqW.z * 0.7 + dot(position.xz, vec2(6.0, 4.0)));
+vec2 tqOff = (uWindDir * (0.035 + 0.13 * uWindK * tqG) + vec2(tqF, -tqF) * 0.024) * tqH2;
+tqW.y -= dot(tqOff, tqOff) * 0.5;
+vNormal = normalize(vNormal - mat3(viewMatrix) * vec3(tqOff.x, 0.0, tqOff.y));
 // parting round your feet
 vec2 tqP = tqW.xz - uPlayer.xz;
 float tqPd = length(tqP);
@@ -857,14 +859,18 @@ if (tqPd < 1.0 && abs(tqW.y - uPlayer.y) < 1.5) {
   tqW.y -= tqPk * 0.18;
 }
 // blows: the shock bends it away, marks scorch, frost, poison or flatten it (render/env/envU.ts)
-${GRASS_ENV_V}
+if (uGrassHit) {
+  ${GRASS_ENV_V}
+} else {
+  vEnv = vec3(0.0);
+}
 tqW.xz += tqOff;
 vec4 mvPosition = viewMatrix * modelMatrix * tqW;
 gl_Position = projectionMatrix * mvPosition;`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec4 uSeason;\nuniform float uSnowCover;\nvarying float vH;\nvarying vec3 vEnv;')
-      .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);\nvec3 nonPerturbedNormal = normal;')
+      .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -906,14 +912,15 @@ const TILE = 12;
 type TileData = { near: Float32Array; far: Float32Array; flowers: Float32Array };
 /** each 12 m tile's tufts, worked out once: x, y, z, turn, size, r, g, b (near: dense; far: sparse) and its flowers */
 function makeTile(ix: number, iz: number): TileData {
-  const near: number[] = [], far: number[] = [], fl: number[] = [];
+  const fl: number[] = [];
   const c = new THREE.Color();
   // a coarse check first: a tile with no grass anywhere is skipped quickly
   const x0 = ix * TILE, z0 = iz * TILE;
   let any = false;
   for (let a = 0; a <= 2 && !any; a++) for (let b = 0; b <= 2 && !any; b++) if (grassAt(x0 + a * 6, z0 + b * 6) !== null) any = true;
   if (!any) return { near: new Float32Array(0), far: new Float32Array(0), flowers: new Float32Array(0) };
-  const lay = (S: number, out: number[], thin: number) => {
+  const lay = (S: number, thin: number) => {
+    const out: number[] = [];
     const n = Math.round(TILE / S);
     for (let i = 0; i < n; i++)
       for (let j = 0; j < n; j++) {
@@ -926,9 +933,8 @@ function makeTile(ix: number, iz: number): TileData {
         c.setHSL(0.26 - dry * 0.08 + hash(x, z * 2) * 0.03, 0.42 - dry * 0.14, 0.17 + dry * 0.08 + hash(x * 2, z) * 0.06);
         out.push(x, y, z, hash(x, z) * 6.28, s, c.r, c.g, c.b);
       }
+    return new Float32Array(out);
   };
-  lay(0.42, near, 0.92);
-  lay(0.8, far, 0.95);
   // wildflowers: in meadow patches, a few kinds
   const fn = Math.round(TILE / 1.1);
   for (let i = 0; i < fn; i++)
@@ -939,9 +945,18 @@ function makeTile(ix: number, iz: number): TileData {
       if (grassAt(x, z) === null) continue;
       fl.push(x, groundHeight(x, z) - 0.02, z, hash(x, z) * 6.28, 0.8 + hash(z * 2, x) * 0.5, Math.floor(hash(Math.floor(x / 5), Math.floor(z / 5)) * 4 + hash(x, z) * 1.4) % 4, 0, 0);
     }
-  return { near: new Float32Array(near), far: new Float32Array(far), flowers: new Float32Array(fl) };
+  // The outer ring needs only sparse grass. Defer each dense field until a walk
+  // brings it close; otherwise teleporting cost a full 92 m square of dense grass.
+  let dense: Float32Array | undefined;
+  return {
+    get near() { return (dense ??= lay(0.42, 0.92)); },
+    far: lay(0.8, 0.95),
+    flowers: new Float32Array(fl),
+  };
 }
-const NEAR_R = 17, FAR_R = 46;
+// Fill an extra step beyond each fade boundary so the moving camera never
+// encounters a hard cut before the next set of instance buffers is uploaded.
+const REFILL_STEP = 2.5, NEAR_R = 16, FAR_R = 44;
 export const __floraTest = { makeTile: (ix: number, iz: number) => makeTile(ix, iz) };
 export function Grass({ sim }: { sim: Sim }) {
   const S = useMemo(() => {
@@ -952,13 +967,12 @@ export function Grass({ sim }: { sim: Sim }) {
       im.count = 0;
       im.frustumCulled = false;
       im.receiveShadow = true;
-      if (tint) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+      if (tint) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       root.add(im);
       return im;
     };
     const nearMat = grassMat(0, NEAR_R, 0);
-    GRASS.mat = nearMat;
     const near = mk(tuftGeo(6, 4, 0.31), nearMat, 9000);
     const far = mk(tuftGeo(3, 2, 0.57), grassMat(NEAR_R - 5, FAR_R, 4), 16000);
     const fmat = flowerMat();
@@ -970,8 +984,25 @@ export function Grass({ sim }: { sim: Sim }) {
     flowers.geometry.setAttribute('aKind', kindAttr);
     return { root, near, far, flowers, kindAttr, tiles: new Map<number, TileData>(), cx: 1e9, cz: 1e9 };
   }, []);
+  useEffect(() => {
+    GRASS.mat = S.near.material as THREE.MeshStandardMaterial;
+    return () => {
+      for (const im of [S.near, S.far, S.flowers]) {
+        im.dispose();
+        im.geometry.dispose();
+        const mat = im.material as THREE.MeshStandardMaterial;
+        mat.map?.dispose();
+        mat.dispose();
+      }
+      if (GRASS.mat === S.near.material) GRASS.mat = null;
+    };
+  }, [S]);
   useFrame(() => {
     const p = sim.player.pos;
+    // Skip all 20 impact/mark checks per grass vertex while the meadow is still.
+    const t = FLORA_U.uTime.value;
+    GRASS_U.uGrassHit.value = ENV_U.uImp.value.some(v => t - v.w <= 2.6) ||
+      ENV_U.uMark.value.some(v => t - v.w <= 60);
     GRASS_U.uPlayer.value.set(p[0], p[1], p[2]);
     const w = sim.weather;
     GRASS_U.uWindDir.value.set(Math.cos(w.windA), Math.sin(w.windA));
@@ -983,49 +1014,58 @@ export function Grass({ sim }: { sim: Sim }) {
       S.cx = 1e9;
       return;
     }
-    if (Math.hypot(p[0] - S.cx, p[2] - S.cz) < 2.5) return;
+    if (Math.hypot(p[0] - S.cx, p[2] - S.cz) < REFILL_STEP) return;
     S.cx = p[0];
     S.cz = p[2];
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
-    const out = (im: THREE.InstancedMesh, list: Float32Array[], r0: number, r1: number, cap: number, kind?: Float32Array) => {
+    const out = (im: THREE.InstancedMesh, list: Float32Array[], r0: number, r1: number, kind?: THREE.InstancedBufferAttribute) => {
       let n = 0;
+      const cap = im.instanceMatrix.count;
+      const minSq = r0 * r0, maxSq = r1 * r1;
       for (const a of list)
         for (let i = 0; i < a.length && n < cap; i += 8) {
-          const dx = a[i] - p[0], dz = a[i + 2] - p[2], d = Math.hypot(dx, dz);
-          if (d < r0 || d > r1) continue;
+          const dx = a[i] - p[0], dz = a[i + 2] - p[2], d2 = dx * dx + dz * dz;
+          if (d2 < minSq || d2 > maxSq) continue;
           q.setFromAxisAngle(UP, a[i + 3]);
           sc.setScalar(a[i + 4]);
           m.compose(v.set(a[i], a[i + 1], a[i + 2]), q, sc);
           im.setMatrixAt(n, m);
-          if (kind) kind[n] = a[i + 5];
+          if (kind) kind.setX(n, a[i + 5]);
           else im.setColorAt(n, c.setRGB(a[i + 5], a[i + 6], a[i + 7]));
           n++;
         }
       im.count = n;
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      if (!n) return;
+      for (const attribute of [im.instanceMatrix, im.instanceColor, kind]) {
+        if (!attribute) continue;
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0, n * attribute.itemSize);
+        attribute.needsUpdate = true;
+      }
     };
-    const tilesIn = (R: number) => {
-      const res: TileData[] = [];
+    const tilesIn = (R: number, layer: keyof TileData) => {
+      const res: Float32Array[] = [];
       for (let ix = Math.floor((p[0] - R) / TILE); ix <= Math.floor((p[0] + R) / TILE); ix++)
         for (let iz = Math.floor((p[2] - R) / TILE); iz <= Math.floor((p[2] + R) / TILE); iz++) {
           if (Math.abs(ix * TILE) > WORLD_R + 50 || Math.abs(iz * TILE) > WORLD_R + 50) continue;
+          const dx = Math.max(0, Math.abs((ix + 0.5) * TILE - p[0]) - TILE / 2);
+          const dz = Math.max(0, Math.abs((iz + 0.5) * TILE - p[2]) - TILE / 2);
+          if (dx * dx + dz * dz > R * R) continue;
           const key = (ix + 1000) * 4000 + (iz + 1000);
           let t = S.tiles.get(key);
-          if (!t) {
-            t = makeTile(ix, iz);
-            S.tiles.set(key, t);
-          }
-          res.push(t);
+          if (t) S.tiles.delete(key);
+          else t = makeTile(ix, iz);
+          S.tiles.set(key, t);
+          res.push(t[layer]);
         }
-      if (S.tiles.size > 6000) S.tiles.clear();
+      // Evict the least recent fields gradually, without flushing the current view.
+      while (S.tiles.size > 512) S.tiles.delete(S.tiles.keys().next().value!);
       return res;
     };
-    const tl = tilesIn(FAR_R);
-    out(S.near, tl.map((t) => t.near), 0, NEAR_R, 9000);
-    out(S.far, tl.map((t) => t.far), NEAR_R - 5, FAR_R, 16000);
-    out(S.flowers, tl.map((t) => t.flowers), 0, 30, 3000, S.kindAttr.array as Float32Array);
-    S.kindAttr.needsUpdate = true;
+    const near = NEAR_R + REFILL_STEP, far = FAR_R + REFILL_STEP, flowers = 30 + REFILL_STEP;
+    out(S.near, tilesIn(near, 'near'), 0, near);
+    out(S.far, tilesIn(far, 'far'), NEAR_R - 5 - REFILL_STEP, far);
+    out(S.flowers, tilesIn(flowers, 'flowers'), 0, flowers, S.kindAttr);
   });
   return <primitive object={S.root} />;
 }
@@ -1097,9 +1137,9 @@ vUv0 = uv;
 vec3 tqIp = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
 float tqD = distance(tqIp.xz, uPlayer.xz);
 // gone in winter and under snow; fewer as summer wanes; smaller toward the patch's edge
-float tqOn = (1.0 - uSeason.w) * (1.0 - uSnowCover) * smoothstep(30.0, 24.0, tqD);
+float tqOn = (1.0 - uSeason.w) * (1.0 - uSnowCover) * (1.0 - smoothstep(24.0, 30.0, tqD));
 transformed *= tqOn;
-transformed.x += sin(uTime * 2.1 + tqIp.x * 0.7 + tqIp.z) * 0.03 * position.y * 3.0 * uWindK;`,
+transformed.x += sin(uTime * 2.1 + tqIp.x * 0.7 + tqIp.z) * 0.03 * transformed.y * 3.0 * uWindK;`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);\nvec3 nonPerturbedNormal = normal;')

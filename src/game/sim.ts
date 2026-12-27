@@ -23,6 +23,7 @@ import { makeAnimals, stepAnimals, type Animal } from './animals';
 import { CT_POS } from './court';
 import { makePools, newWar, raidOn, marketShut, shiftDread, stepWar, type War } from './conflict';
 import type { VillageGame } from './villagePlay';
+import { journeyVisit } from './journey';
 import { addTitle, bag, doTouch, earn, makeHerbs, policyNow, stepSpar, touchable, type Herb, type Touch } from './play';
 import { folkNotice, stepWay } from './folk';
 import { errandAt, errandPlan, errandWays, stepErrands } from './errands';
@@ -1004,6 +1005,7 @@ export class Sim {
     if (att.id === PLAYER || att.team === 'ally') {
       const P = this.progress;
       this.questKill(def);
+      if (def.team === 'sect' && !(def as any).spar && !(def as any).arena) journeyVisit(this, 'kill');
       if ((def as any).boss) {
         this.chron(`你击败了${def.name}。`, `听说${def.name}栽在一个年轻人手里了，是你吧？`);
         shiftDread(this, -15);
@@ -1134,6 +1136,7 @@ export class Sim {
     else this.note = n;
   }
   villageGameWon(game: VillageGame) {
+    journeyVisit(this, { game });
     const goal = this.quest()?.goal;
     if (this.progress.quest.state !== 'active' || goal?.type !== 'villageGame' || goal.game !== game) return false;
     this.progress.quest.state = 'ready';
@@ -1205,6 +1208,7 @@ export class Sim {
       this.questStart(next);
     }
     if (q.titleReward) addTitle(this, q.titleReward);
+    journeyVisit(this, 'story');
     save(P);
     if (next?.direct) this.questCheck();
   }

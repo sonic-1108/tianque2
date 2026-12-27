@@ -2,6 +2,7 @@
 // move), coloured by height and slope with fine noise in the shader; lakes; forests of instanced trees; the sky.
 
 import { Water, RiverLife } from './Water';
+import { landDetail } from './landDetail';
 import { SEASON_U, WATER_U, withSnow } from './season';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -47,18 +48,46 @@ function maskAt(x: number, z: number, h: number, out: THREE.Color) {
   out.setRGB(road, bare, shore);
 }
 
+// Only four topologies exist. Reuse the index data across chunks and LOD changes,
+// but keep separate BufferAttributes so disposing one chunk cannot evict another.
+const layouts = new Map<number, { indices: Uint16Array; rim: number[] }>();
+function chunkLayout(segs: number) {
+  const cached = layouts.get(segs);
+  if (cached) return cached;
+  const n = segs + 1, indices: number[] = [], rim: number[] = [];
+  for (let i = 0; i < segs; i++) {
+    for (let j = 0; j < segs; j++) {
+      const a = i * n + j, b = a + n;
+      indices.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  }
+  // One closed skirt follows the perimeter. Adjacent spans share bottom vertices.
+  for (let i = 0; i < segs; i++) rim.push(i);
+  for (let i = 0; i < segs; i++) rim.push(i * n + segs);
+  for (let i = segs; i > 0; i--) rim.push(segs * n + i);
+  for (let i = segs; i > 0; i--) rim.push(i * n);
+  for (let k = 0; k < rim.length; k++) {
+    const next = (k + 1) % rim.length;
+    const a = rim[k], b = rim[next], a2 = n * n + k, b2 = n * n + next;
+    indices.push(a, b, a2, b, b2, a2, a, a2, b, b, a2, b2);
+  }
+  const layout = { indices: new Uint16Array(indices), rim };
+  layouts.set(segs, layout);
+  return layout;
+}
+
 function buildChunk(ci: number, cj: number, segs: number) {
   const x0 = ORIGIN + ci * CH;
   const z0 = ORIGIN + cj * CH;
   const n = segs + 1;
   const step = CH / segs;
-  const verts = n * n + segs * 4 * 2; // grid + skirt
+  const { indices, rim } = chunkLayout(segs);
+  const verts = n * n + rim.length;
   const pos = new Float32Array(verts * 3);
   const nor = new Float32Array(verts * 3);
   const col = new Float32Array(verts * 3);
   const bio = new Float32Array(verts * 4);
   const bb: [number, number, number, number] = [0, 0, 0, 0];
-  const idx: number[] = [];
   const c = new THREE.Color();
   const e = 1.5;
   for (let i = 0; i < n; i++)
@@ -67,50 +96,35 @@ function buildChunk(ci: number, cj: number, segs: number) {
       const z = z0 + j * step;
       const h = groundHeight(x, z);
       const k = i * n + j;
-      pos.set([x, h, z], k * 3);
+      const offset = k * 3;
+      pos[offset] = x;
+      pos[offset + 1] = h;
+      pos[offset + 2] = z;
       const hx = groundHeight(x + e, z) - groundHeight(x - e, z);
       const hz = groundHeight(x, z + e) - groundHeight(x, z - e);
       const nx = -hx, ny = 2 * e, nz = -hz;
       const l = Math.hypot(nx, ny, nz);
-      nor.set([nx / l, ny / l, nz / l], k * 3);
+      nor[offset] = nx / l;
+      nor[offset + 1] = ny / l;
+      nor[offset + 2] = nz / l;
       maskAt(x, z, h, c);
-      col.set([c.r, c.g, c.b], k * 3);
+      c.toArray(col, offset);
       bio.set(biomeAt(x, z, bb), k * 4);
     }
-  for (let i = 0; i < segs; i++)
-    for (let j = 0; j < segs; j++) {
-      const a = i * n + j, b = (i + 1) * n + j, cc = i * n + j + 1, d = (i + 1) * n + j + 1;
-      idx.push(a, cc, b, b, cc, d);
-    }
-  // skirts: a strip hanging 10 m down round the edge hides cracks between chunks of different detail
-  let v = n * n;
-  const edge = (list: number[]) => {
-    for (let k = 0; k < list.length - 1; k++) {
-      const a = list[k], b = list[k + 1];
-      const a2 = v++, b2 = v++;
-      pos.set([pos[a * 3], pos[a * 3 + 1] - 10, pos[a * 3 + 2]], a2 * 3);
-      pos.set([pos[b * 3], pos[b * 3 + 1] - 10, pos[b * 3 + 2]], b2 * 3);
-      nor.set([nor[a * 3], nor[a * 3 + 1], nor[a * 3 + 2]], a2 * 3);
-      nor.set([nor[b * 3], nor[b * 3 + 1], nor[b * 3 + 2]], b2 * 3);
-      col.set([col[a * 3], col[a * 3 + 1], col[a * 3 + 2]], a2 * 3);
-      col.set([col[b * 3], col[b * 3 + 1], col[b * 3 + 2]], b2 * 3);
-      bio.set(bio.subarray(a * 4, a * 4 + 4), a2 * 4);
-      bio.set(bio.subarray(b * 4, b * 4 + 4), b2 * 4);
-      idx.push(a, b, a2, b, b2, a2, a, a2, b, b, a2, b2);
-    }
-  };
-  const row = (i: number) => Array.from({ length: n }, (_, j) => i * n + j);
-  const colm = (j: number) => Array.from({ length: n }, (_, i) => i * n + j);
-  edge(row(0));
-  edge(row(segs));
-  edge(colm(0));
-  edge(colm(segs));
+  for (let i = 0; i < rim.length; i++) {
+    const src = rim[i], dst = n * n + i;
+    pos.copyWithin(dst * 3, src * 3, src * 3 + 3);
+    pos[dst * 3 + 1] -= 10;
+    nor.copyWithin(dst * 3, src * 3, src * 3 + 3);
+    col.copyWithin(dst * 3, src * 3, src * 3 + 3);
+    bio.copyWithin(dst * 4, src * 4, src * 4 + 4);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('biome', new THREE.BufferAttribute(bio, 4));
-  g.setIndex(idx);
+  g.setIndex(new THREE.BufferAttribute(indices, 1));
   g.computeBoundingSphere();
   return g;
 }
@@ -121,6 +135,7 @@ function buildChunk(ci: number, cj: number, segs: number) {
 function groundMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, metalness: 0 });
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uLandDetail = { value: landDetail() };
     sh.uniforms.uSnow = { value: SNOW_Y };
     sh.uniforms.uSeason = SEASON_U.uSeason;
     sh.uniforms.uSnowCover = SEASON_U.uSnowCover;
@@ -135,6 +150,7 @@ function groundMaterial() {
       .replace(
         '#include <common>',
         `#include <common>
+uniform sampler2D uLandDetail;
 uniform float uSnow;
 uniform float uWater;
 uniform float uTime;
@@ -148,7 +164,7 @@ varying vec4 vBio;
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),u.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x), u.y); }
-float fbm(vec2 p){ float a=0.5, s=0.0; mat2 r=mat2(0.8,0.6,-0.6,0.8); for(int k=0;k<5;k++){ s+=a*vn(p); p=r*p*2.03+17.1; a*=0.5; } return s; }`,
+float fbm(vec2 p){ return texture2D(uLandDetail, p * 0.125).b; }`,
       )
       .replace(
         '#include <color_fragment>',
@@ -158,7 +174,8 @@ float macro = fbm(vWP.xz * 0.0045);                  // big patches across the l
 float mid = fbm(vWP.xz * 0.045);
 float small = vn(vWP.xz * 0.6);
 float tiny = vn(vWP.xz * 3.7);
-float slope = 1.0 - clamp(vWN.y, 0.0, 1.0);
+vec3 landN = normalize(vWN);
+float slope = 1.0 - clamp(landN.y, 0.0, 1.0);
 // grass: two greens and a dry straw, mottled
 vec3 g1 = vec3(0.150, 0.250, 0.075);
 vec3 g2 = vec3(0.260, 0.350, 0.110);
@@ -179,16 +196,27 @@ grass = gSpring * uSeason.x + gSummer * uSeason.y + gAutumn * uSeason.z + gWinte
 vec3 earth = mix(vec3(0.360, 0.290, 0.200), vec3(0.480, 0.400, 0.290), mid);
 earth *= 0.85 + 0.25 * mix(0.5, small, fine) + 0.12 * (tiny - 0.5) * fine;
 // rock: grey with darker bands along the strata and lichen patches
-// on a steep face the ground's xz noise stretches into streaks: there it's read across the face instead
-vec2 tng = normalize(vec2(-vWN.z, vWN.x) + vec2(1e-4, 0.0));
-vec2 face = mix(vWP.xz, vec2(dot(vWP.xz, tng), vWP.y), smoothstep(0.35, 0.7, slope));
-float rmid = fbm(face * 0.045);
-float rsmall = vn(face * 0.6);
-float rtiny = vn(face * 3.7);
-float strata = sin(vWP.y * 1.3 + rmid * 6.0 + face.x * 0.05) * 0.5 + 0.5;
+// Blend fixed world projections, never the UVs. On the outer mountains rotating an
+// absolute world position with the interpolated normal used to draw long black streaks.
+vec3 axes = landN * landN;
+axes *= axes;
+axes /= dot(axes, vec3(1.0));
+vec4 xFace = texture2D(uLandDetail, vWP.zy * vec2(0.058, 0.125));
+vec4 yFace = texture2D(uLandDetail, vWP.xz * 0.125);
+vec4 zFace = texture2D(uLandDetail, vWP.xy * vec2(0.058, 0.125));
+vec4 relief = xFace * axes.x + yFace * axes.y + zFace * axes.z;
+vec3 mineral = vec3(
+  (yFace.r - 0.5) * axes.y + (zFace.r - 0.5) * axes.z,
+  (xFace.g - 0.5) * axes.x + (zFace.g - 0.5) * axes.z,
+  (xFace.r - 0.5) * axes.x + (yFace.g - 0.5) * axes.y);
+float rmid = dot(axes, vec3(fbm(vWP.zy * 0.045), mid, fbm(vWP.xy * 0.045)));
+float rsmall = relief.b;
+float rtiny = relief.a;
+float strata = sin(vWP.y * 1.3 + rmid * 6.0 + (vWP.x + vWP.z) * 0.05 + rsmall * 1.5) * 0.5 + 0.5;
 vec3 rock = mix(vec3(0.330, 0.320, 0.300), vec3(0.520, 0.500, 0.470), rmid);
 rock *= 0.82 + 0.18 * mix(0.5, strata, fine * (0.5 + 0.5 * rmid)) + 0.15 * (rsmall - 0.5) + 0.1 * (rtiny - 0.5) * fine;
-rock = mix(rock, vec3(0.40, 0.42, 0.28), smoothstep(0.62, 0.8, fbm(face * 0.3)) * 0.35 * (1.0 - smoothstep(0.5, 0.8, slope)));
+rock = mix(rock, vec3(0.32, 0.38, 0.22), smoothstep(0.55, 0.75, rsmall) * 0.45 * (1.0 - smoothstep(0.5, 0.8, slope)));
+rock *= 0.82 + 0.32 * rsmall + 0.25 * (rtiny - 0.5) * fine;
 // snow, bluish where it faces away from the sun
 vec3 snow = mix(vec3(0.80, 0.85, 0.92), vec3(0.96, 0.97, 0.99), smoothstep(-0.2, 0.6, vWN.x * 0.6 + vWN.y * 0.4));
 // sand at the water
@@ -207,7 +235,7 @@ if (bSand + bLush + bSteppe + bBeach > 0.003) {
   vec3 lg = mix(vec3(0.075, 0.19, 0.045), vec3(0.15, 0.29, 0.07), smoothstep(0.3, 0.7, mid)) * (0.85 + 0.25 * mix(0.5, small, fine));
   grass = mix(grass, lg, bLush);
   earth = mix(earth, mix(vec3(0.46, 0.24, 0.14), vec3(0.58, 0.34, 0.20), mid) * (0.85 + 0.25 * small), bLush);
-  rock = mix(rock, mix(vec3(0.56, 0.56, 0.52), vec3(0.70, 0.69, 0.64), rmid) * (0.8 + 0.2 * strata) - vec3(0.12, 0.13, 0.12) * smoothstep(0.55, 0.8, fbm(face * vec2(0.4, 0.05))), bLush);
+  rock = mix(rock, mix(vec3(0.56, 0.56, 0.52), vec3(0.70, 0.69, 0.64), rmid) * (0.8 + 0.2 * strata) - vec3(0.12, 0.13, 0.12) * smoothstep(0.55, 0.8, rsmall), bLush);
   // 西域: sandstone and red clay cliffs
   rock = mix(rock, mix(vec3(0.58, 0.42, 0.29), vec3(0.72, 0.56, 0.38), rmid) * (0.82 + 0.18 * strata), bSand);
 }
@@ -225,7 +253,7 @@ vec3 scree = mix(rock, earth * 0.85, 0.3) * (0.85 + 0.3 * small);
 col = mix(col, scree, highW * (1.0 - rockW));
 col = mix(col, rock * 0.72, highW * rockW);
 float snowW = highW * (1.0 - smoothstep(0.24, 0.44, slope + (mid - 0.5) * 0.16 + (rsmall - 0.5) * 0.1));
-float gully = smoothstep(0.52, 0.7, fbm(face * vec2(0.07, 0.55)));
+float gully = smoothstep(0.52, 0.7, fbm(vec2((vWP.x + vWP.z) * 0.07, vWP.y * 0.55)));
 snowW = max(snowW, highW * gully * 0.9 * (1.0 - smoothstep(0.46, 0.75, slope)));
 // a glint here and there in the snow up close
 snow += vec3(0.25) * step(0.992, h21(floor(vWP.xz * 11.0))) * fine * smoothstep(0.3, 0.7, vWN.y);
@@ -259,7 +287,7 @@ if (bBeach > 0.003) {
 // wet and dark just above the water line
 col *= 1.0 - 0.35 * (1.0 - smoothstep(uWater - 0.1, uWater + 0.5, vWP.y));
 // the riverbed: sand ribbed by the current, rounded stones, and the light netting over it, fading with depth
-float under = smoothstep(uWater - 0.05, uWater - 0.5, vWP.y);
+float under = 1.0 - smoothstep(uWater - 0.5, uWater - 0.05, vWP.y);
 if (under > 0.0) {
   float rib = sin(vWP.x * 1.7 + vWP.z * 0.9 + vn(vWP.xz * 0.3) * 4.0) * 0.5 + 0.5;
   vec3 bed = mix(vec3(0.46, 0.41, 0.30), vec3(0.38, 0.35, 0.27), rib * 0.5 + small * 0.3);
@@ -279,12 +307,25 @@ col *= 1.0 - wetK * 0.3;
 float cover = uSnowCover * (1.0 - bSand) * (1.0 - bLush * 0.85) * (1.0 - bBeach) * smoothstep(0.25, 0.7, vWN.y) * smoothstep(0.15, 0.55, uSnowCover * 1.2 + (mid - 0.5) * 0.6 + (small - 0.5) * 0.25) * (1.0 - road * 0.45);
 col = mix(col, snow, clamp(cover, 0.0, 1.0));
 snowW = max(snowW, cover);
+// Pebbles on the track, fine grit in the grass and wind-packed snow. Puddles
+// settle in hollows of the same height field that drives the lighting below.
+float track = max(bare, road);
+float puddle = wetK * smoothstep(0.54, 0.72, 1.0 - rsmall) * track * (1.0 - smoothstep(0.03, 0.14, slope));
+float grit = (rtiny - 0.5) * (0.33 + track * 0.4) + (rsmall - 0.5) * 0.32;
+col *= 1.0 + grit * fine * (1.0 - snowW * 0.72) - puddle * 0.16;
 diffuseColor.rgb = col;`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-roughnessFactor = mix(mix(0.97, 0.45, wetK), 0.55, snowW) ;`,
+roughnessFactor = mix(mix(mix(0.97, 0.5, wetK), 0.19, puddle), 0.63, snowW);`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+float reliefStrength = (0.48 + 0.6 * rockW + 0.24 * track) * (1.0 - 0.7 * snowW) * (1.0 - 0.94 * puddle);
+vec3 landSurface = normalize(landN - (mineral - landN * dot(landN, mineral)) * reliefStrength * fine);
+normal = mat3(viewMatrix) * landSurface;`,
       );
   };
   return m;
@@ -307,7 +348,7 @@ function Ground({ sim }: { sim: Sim }) {
         mesh.castShadow = lod <= 1;
         chunks.push({ mesh, lod, ci: i, cj: j });
       }
-    return { chunks, mat };
+    return { chunks, mat, x: Infinity, z: Infinity, low: false, pending: false };
   }, [sim]);
   useEffect(() => {
     const g = group.current!;
@@ -317,6 +358,7 @@ function Ground({ sim }: { sim: Sim }) {
         g.remove(c.mesh);
         c.mesh.geometry.dispose();
       }
+      state.mat.dispose();
     };
   }, [state]);
   useFrame(({ camera }) => {
@@ -324,6 +366,11 @@ function Ground({ sim }: { sim: Sim }) {
     // (after a 传送阵 the ground under your feet must be the fine one before you take a step)
     const p = sim.player.pos;
     const low = Math.max(Math.abs(camera.position.x), Math.abs(camera.position.z)) < INNER_R - 60 && camera.position.y < 130;
+    if (!state.pending && state.low === low && Math.hypot(p[0] - state.x, p[2] - state.z) < 4) return;
+    state.x = p[0];
+    state.z = p[2];
+    state.low = low;
+    state.pending = false;
     const todo: { c: (typeof state.chunks)[number]; d: number; want: number }[] = [];
     for (const c of state.chunks) {
       const cx = ORIGIN + (c.ci + 0.5) * CH, cz = ORIGIN + (c.cj + 0.5) * CH;
@@ -332,14 +379,18 @@ function Ground({ sim }: { sim: Sim }) {
       // and from down in the old map the lands beyond its rim of mountains aren't seen: only the range itself
       const ce = Math.max(Math.abs(cx), Math.abs(cz));
       c.mesh.visible = d < 1750 && !(low && ce > INNER_R + 420);
-      const want = lodFor(d);
+      // Delay demotion slightly to avoid alternating meshes at a distance boundary.
+      const want = Math.max(lodFor(d - 18), Math.min(c.lod, lodFor(d)));
       if (want !== c.lod) todo.push({ c, d, want });
     }
     if (!todo.length) return;
     todo.sort((a, b) => a.d - b.d);
     let budget = 3;
     for (const { c, d, want } of todo) {
-      if (budget <= 0 && d > 160) break;
+      if (budget <= 0 && d > 160) {
+        state.pending = true;
+        break;
+      }
       c.mesh.geometry.dispose();
       c.mesh.geometry = buildChunk(c.ci, c.cj, LODS[want]);
       c.mesh.castShadow = want <= 1;

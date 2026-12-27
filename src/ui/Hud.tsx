@@ -14,6 +14,8 @@ import { CT_POS } from '../game/court';
 import { RIVALS, VLEVELS } from '../game/jianghu';
 import { ERA, SEASONS, weatherName } from '../game/clock';
 import { useEffect, useRef } from 'react';
+import { journeyToday } from '../game/journey';
+import { toggleGfxPanel } from '../render/gfx';
 import type { Sim } from '../game/sim';
 import { ULT_CHARGE } from '../game/sim';
 import { SKILLS } from '../game/skills';
@@ -361,7 +363,7 @@ function QuestTracker({ sim }: { sim: Sim }) {
   const g = q.goal;
   let what = '';
   if (Q.state === 'offered') what = `回村找${giver.name}领任务`;
-  else if (Q.state === 'ready') what = q.auto ? '' : `回村找${giver.name}交付`;
+  else if (Q.state === 'ready') what = q.auto ? '目标已完成' : `回村找${giver.name}交付`;
   else if (g.type === 'visit') what = `去${g.place}`;
   else if (g.type === 'villageGame') what = `找${VILLAGE_GAMES[g.game].keeper}完成「${VILLAGE_GAMES[g.game].name}」`;
   else if (g.type === 'folk') what = `去找${g.name}`;
@@ -387,6 +389,11 @@ function QuestTracker({ sim }: { sim: Sim }) {
   }
   else if (g.type === 'gear') what = `去张记铁铺打造装备 ${(sim.progress.gear ?? []).length} / ${g.n}`;
   else if (g.type === 'jiao') what = '打倒覆舟河蛟（大地图上的「蛟」）';
+  else if (g.type === 'giants') {
+    const seals = g.keys.filter(k => sim.progress.done?.['seal:' + k]).length;
+    what = '再战巨灵，取回镇魔印 ' + seals + ' / ' + g.keys.length;
+  }
+  else if (g.type === 'tianmo') what = '从天阙后山的裂缝下去，击败天魔本相（地图上的「魔」）';
   else if (g.type === 'tower') what = `打通天阙试炼塔第 ${g.floor} 层（大地图上的「塔」）`;
   const tgt = questTarget(sim);
   const dist = tgt ? Math.round(Math.hypot(tgt[0] - p[0], tgt[1] - p[2])) : 0;
@@ -661,7 +668,7 @@ function IceBar({ sim }: { sim: Sim }) {
   );
 }
 
-export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
+export function Hud({ sim, tick, onJournal }: { sim: Sim; tick: number; onJournal: () => void }) {
   void tick;
   const p = sim.player;
   const P = sim.progress;
@@ -669,6 +676,7 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
   const t = sim.fighters[sim.lastTarget];
   const showT = t && t.hp > 0 && sim.dist(p, t) < 30;
   const free = spFree(P);
+  const today = journeyToday(P);
   return (
     <div className={'hud' + (look.on ? ' looking' : '') + (sim.dialog >= 0 ? ' talking' : '')}>
       {sim.dialog >= 0 && (
@@ -756,7 +764,30 @@ export function Hud({ sim, tick }: { sim: Sim; tick: number }) {
       </div>
       {p.hp <= 0 && <div className="dead">你倒下了</div>}
       <div className="hud-tr">
-        <div className="help">WASD 移动 · 鼠标转视角 · 左键攻击 · Shift/右键 闪避 · 空格 跳 · 1-0 技能 · 按住 R 大招 · K 技能树 · M 地图 · C 衣装 · G 兵器谱 · P 同伴 · O 江湖（账号 好友 组队 排行）· Enter 聊天 · J 江湖志 · N 图鉴 · X 叫坐骑 · T 换印（天工阙）· 滚轮 远近 · V 端详 · L 拍照打卡 · F9 性能和画质</div>
+        {!look.on && sim.dialog < 0 && (
+          <div className="hud-actions">
+            <button type="button" onClick={onJournal} title="江湖志与今日目标"><kbd>J</kbd>{today.paid ? '今日已成' : '今日游历 ' + today.count + '/2'}</button>
+            <button type="button" onClick={toggleGfxPanel}><kbd>F9</kbd>画质</button>
+            <details>
+              <summary>操作</summary>
+              <div className="key-guide">
+                <strong>行走与交手</strong>
+                <p>WASD 移动　空格 跳跃　F 互动</p>
+                <p>左键 攻击　右键 / Shift 闪避</p>
+                <p>1–0 技能　长按 R 大招　K 技能树</p>
+                <strong>角色与江湖</strong>
+                <p>B 包袱　C 衣装　G 兵器谱与赏兵</p>
+                <p>O 账号、好友与组队　Enter 聊天</p>
+                <p>P 同伴　X 坐骑　T 天工阙换印</p>
+                <p>M 地图　N 图鉴　J 江湖志</p>
+                <strong>镜头</strong>
+                <p>鼠标 转向　滚轮 远近　Esc 松开鼠标</p>
+                <p>V 端详　Alt + V 看自己　L 拍照</p>
+                <p>F9 性能与画质</p>
+              </div>
+            </details>
+          </div>
+        )}
         <TeamBox sim={sim} />
         <QuestTracker sim={sim} />
         <EventTracker sim={sim} />

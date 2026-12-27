@@ -17,6 +17,7 @@ import { mapWater } from '../game/mapsample';
 import type { Sim } from '../game/sim';
 import { weatherMix } from '../game/clock';
 import { SEASON_U, WATER_U } from './season';
+import { landDetail } from './landDetail';
 
 // ================================================================ the water map
 const N = 1024;
@@ -235,14 +236,15 @@ const NOISE = `
 float wh(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float wn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
   return mix(mix(wh(i),wh(i+vec2(1,0)),u.x), mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),u.x), u.y); }
-float wavesH(vec2 p){ return wn(p*0.55)*0.55 + wn(p*1.31+vec2(7.1,3.3))*0.3 + wn(p*3.07+vec2(1.7,9.2))*0.15; }
-vec2 wavesD(vec2 p){ float e = 0.15; float h = wavesH(p); return vec2(wavesH(p+vec2(e,0.0))-h, wavesH(p+vec2(0.0,e))-h)/e; }
+uniform sampler2D uRipple;
+vec2 wavesD(vec2 p){ return (texture2D(uRipple, p / 16.0).rg - 0.5) * 1.65; }
 `;
 function waterMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: '#2d5a6b', transparent: true, roughness: 0.06, metalness: 0.02, depthWrite: false });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uWaterMap = { value: waterMap().tex };
     sh.uniforms.uWaterMap2 = { value: outerWaterMap().tex };
+    sh.uniforms.uRipple = { value: landDetail() };
     sh.uniforms.uIce = { value: 0 };
     sh.uniforms.uSeason = SEASON_U.uSeason;
     Object.assign(sh.uniforms, WATER_U, WATER_BODY);
@@ -299,19 +301,21 @@ diffuseColor.a = mix(0.34, 0.93, smoothstep(0.0, 1.7, wDep));`,
   // ripples carried downstream: two phases of the same pattern, each sliding for half a cycle, crossfaded
   float T = uTime * 0.32;
   float ph0 = fract(T), ph1 = fract(T + 0.5);
-  float wt = abs(ph0 * 2.0 - 1.0);
+  float wt = smoothstep(0.0, 1.0, abs(ph0 * 2.0 - 1.0));
   vec2 run = wFlow * 3.4;
   vec2 p = vWP2.xz;
   vec2 dW = mix(wavesD(p - run * ph0), wavesD(p - run * ph1 + vec2(13.7, 5.1)), wt);
-  // the wind's small ripples over everything
-  dW += wavesD(p * 2.4 + vec2(uTime * 0.55, uTime * 0.37)) * 0.32;
+  // Crosswind capillary waves, in a different frame from the current. Transform
+  // the slope back to world space, so the glints travel with the smaller waves.
+  mat2 breeze = mat2(0.8, 0.6, -0.6, 0.8);
+  dW += wavesD(breeze * p * vec2(2.5, 4.4) + vec2(uTime * 0.55, uTime * 0.37)) * breeze * 0.36;
   // rain: rings opening everywhere
   if (uRain > 0.01) {
     vec2 cp = p * 1.4; vec2 ci = floor(cp); vec2 cf = fract(cp) - 0.5;
     float age = fract(uTime * 0.85 + wh(ci));
     vec2 rv = cf - (vec2(wh(ci + 3.1), wh(ci + 7.7)) - 0.5) * 0.5;
     float rr = length(rv), R = age * 0.42;
-    float ring = sin((rr - R) * 70.0) * smoothstep(0.07, 0.0, abs(rr - R)) * (1.0 - age);
+    float ring = sin((rr - R) * 70.0) * (1.0 - smoothstep(0.0, 0.07, abs(rr - R))) * (1.0 - age);
     dW += rv / (rr + 1e-3) * ring * 1.6 * uRain;
   }
   // the sea's swell: long waves rolling in to the shore, and their chop
@@ -341,8 +345,12 @@ diffuseColor.a = mix(0.34, 0.93, smoothstep(0.0, 1.7, wDep));`,
   vec3 nW = normalize(vec3(-dW.x * amp - bD.x * wDetail, 1.0, -dW.y * amp - bD.y * wDetail));
   normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
   // foam: along the banks, breaking up and drifting; streaks where the river runs quick
-  vec2 fp = p - wFlow * uTime * 0.7;
-  float fn = wn(fp * 1.7) * 0.6 + wn(fp * 4.3) * 0.4;
+  // Keep the bank foam attached to the moving ripples. Accumulating flow*time
+  // indefinitely stretches the pattern to noise near bends during long sessions.
+  vec4 foamA = texture2D(uRipple, (p - run * ph0) / 4.6);
+  vec4 foamB = texture2D(uRipple, (p - run * ph1 + vec2(13.7, 5.1)) / 4.6);
+  vec4 froth = mix(foamA, foamB, wt);
+  float fn = froth.b + (froth.a - 0.5) * 0.52;
   float bank = 1.0 - smoothstep(0.0, 0.6, wDep);
   wFoam = smoothstep(0.55, 0.75, fn + bank * 0.55) * bank;
   // breakers: lines of white water rolling up the beach and fading
@@ -351,7 +359,6 @@ diffuseColor.a = mix(0.34, 0.93, smoothstep(0.0, 1.7, wDep));`,
     float brk = smoothstep(0.82, 0.98, br) * (1.0 - smoothstep(4.0, 22.0, wShore)) * smoothstep(0.35, 0.7, fn + 0.3);
     wFoam = max(wFoam, brk * wSea * 0.9 + (1.0 - smoothstep(0.0, 1.6, wShore)) * wSea * smoothstep(0.4, 0.7, fn));
   }
-  vec2 along = normalize(wFlow + 1e-4);
   // (no froth drifting on open water: up close it read as scraps of paper)
   wFoam *= 1.0 - uIce * wFrz;
   wFoam = max(wFoam, smoothstep(0.25, 0.85, wBody) * 0.95);
@@ -390,7 +397,7 @@ diffuseColor.a = mix(0.34, 0.93, smoothstep(0.0, 1.7, wDep));`,
       float ang = wh(ci + 5.1) * 6.283;
       vec2 d = cf - off;
       d = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * d;
-      float petal = smoothstep(1.0, 0.75, length(d * vec2(9.0, 15.0)));
+      float petal = 1.0 - smoothstep(0.75, 1.0, length(d * vec2(9.0, 15.0)));
       vec3 pc = uSeason.x > uSeason.z ? mix(vec3(0.98, 0.76, 0.82), vec3(1.0, 0.9, 0.93), wh(ci + 8.8)) : mix(vec3(0.80, 0.25, 0.08), vec3(0.88, 0.62, 0.15), wh(ci + 8.8));
       float a = petal * has * wgt * smoothstep(0.15, 0.6, wDep) * wDetail;
       outgoingLight = mix(outgoingLight, pc * (0.08 + 0.92 * clamp(uDay, 0.0, 1.0)), a);
@@ -406,7 +413,7 @@ diffuseColor.a = mix(0.34, 0.93, smoothstep(0.0, 1.7, wDep));`,
 #include <opaque_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => 'tq-river-v6';
+  m.customProgramCacheKey = () => 'tq-river-v7';
   return m;
 }
 

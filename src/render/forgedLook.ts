@@ -6,9 +6,17 @@ import * as THREE from 'three';
 import type { Sim } from '../game/sim';
 import { houseOf, wielded } from '../game/forge';
 import { fwArt, holdsLine } from '../game/mats';
+import { temper } from './blades';
 import { propFrom } from './weapons';
 import { EL, TIER_METAL, type El } from '../game/mats';
-const TM = new THREE.Color();
+const TM = new THREE.Color(), element = new THREE.Color();
+const defaultBase = new THREE.Vector3(0, .15, 0), defaultTip = new THREE.Vector3(0, .7, 0);
+function restoreMaterial(o: THREE.Object3D) {
+  if (!(o instanceof THREE.Mesh) || !o.userData.orig) return;
+  o.material.dispose();
+  o.material = o.userData.orig;
+  delete o.userData.orig;
+}
 import type { VFXSystem } from './vfx/VFXSystem';
 
 const GLOW = [0.22, 0.4, 0.65, 0.95, 1.35];
@@ -50,31 +58,37 @@ function swapModel(sim: Sim, held: THREE.Object3D[], base: THREE.Object3D | null
     if ((h.userData.fwKey ?? '') === want) continue;
     h.userData.fwKey = want;
     const old = h.getObjectByName('fw-model');
-    if (old) h.remove(old);
-    for (const c of h.children) {
-      if (c.name === 'fw-halo' || c === base || c === tip) continue;
-      if (c.userData.fwShown === undefined) c.userData.fwShown = c.visible;
-      c.visible = want ? false : c.userData.fwShown;
+    if (old) {
+      old.traverse(restoreMaterial);
+      h.remove(old);
     }
+    const sockets = hand === 'right' && base && tip ? [base, tip] : [];
+    for (const sock of sockets) {
+      sock.userData.rest ??= sock.position.clone();
+      sock.position.copy(sock.userData.rest);
+    }
+    for (const c of h.children) {
+      if (c.userData.fwShown !== undefined) {
+        c.visible = c.userData.fwShown;
+        delete c.userData.fwShown;
+      }
+    }
+    // Keep the previous silhouette until the replacement really exists. A late
+    // load from a previous equip must never hide the currently selected blade.
     if (want && art) {
-      const r = propFrom(art, (inner) =>
-        inner.traverse((o: any) => {
-          if (o.isMesh) {
-            o.userData.fwArt = true;
-            o.userData.weapon = true;
-          }
-        }),
-      );
+      const r = propFrom(art, (inner) => {
+        if (h.userData.fwKey !== want || r.group.parent !== h) return;
+        for (const c of h.children) {
+          if (c === r.group || c.userData.halo || c === base || c === tip) continue;
+          c.userData.fwShown = c.visible;
+          c.visible = false;
+        }
+        inner.traverse((o) => { if (o instanceof THREE.Mesh) o.userData.fwArt = true; });
+        sockets[0]?.position.copy(r.base.position);
+        sockets[1]?.position.copy(r.tip.position);
+      });
       r.group.name = 'fw-model';
       h.add(r.group);
-    }
-    if (hand === 'right' && base && tip) {
-      if (base.userData.y0 === undefined) {
-        base.userData.y0 = base.position.y;
-        tip.userData.y0 = tip.position.y;
-      }
-      base.position.y = want && art ? art.len * 0.15 : base.userData.y0;
-      tip.position.y = want && art ? art.len * (1 - art.grip) * 0.95 : tip.userData.y0;
     }
   }
 }
@@ -87,23 +101,21 @@ export function dressWeapon(sim: Sim, held: THREE.Object3D[] | undefined, base: 
   if (!held?.length) return;
   swapModel(sim, held, base, tip);
   const w = wielded(sim.progress);
-  const col = w ? new THREE.Color(EL[w.el].color) : null;
+  const col = w ? element.set(EL[w.el].color) : null;
   const pulse = w && w.n >= 3 ? 0.75 + 0.25 * Math.sin(t * (w.n >= 5 ? 5 : 3)) : 1;
   for (const h of held)
-    h.traverse((o: any) => {
+    h.traverseVisible((o: any) => {
       if (!o.isMesh || o.userData.halo) return;
       const ud = o.userData;
       if (!w) {
-        if (ud.orig) {
-          o.material = ud.orig;
-          ud.orig = null;
-        }
+        restoreMaterial(o);
         return;
       }
       if (!ud.orig) {
-        ud.orig = o.material;
         const m = (Array.isArray(o.material) ? o.material[0] : o.material)?.clone?.();
         if (!m) return;
+        ud.orig = o.material;
+        if (ud.tempered) temper(m);
         o.material = m;
         ud.base = m.color ? m.color.clone() : null;
         if (ud.fwArt && m.map) {
@@ -141,12 +153,12 @@ export function dressWeapon(sim: Sim, held: THREE.Object3D[] | undefined, base: 
       halo.userData.halo = true;
       host.add(halo);
     }
-    const a = base?.position ?? new THREE.Vector3(0, 0.15, 0), b = tip?.position ?? new THREE.Vector3(0, 0.7, 0);
+    const a = base?.position ?? defaultBase, b = tip?.position ?? defaultTip;
     halo.position.copy(a).add(b).multiplyScalar(0.5);
     const len = Math.max(0.35, a.distanceTo(b));
-    halo.scale.setScalar(len * (w.n >= 5 ? 1.7 : 1.25) * (0.85 + 0.15 * pulse));
+    halo.scale.setScalar(len * (w.n >= 5 ? 1.3 : 1.05) * (0.85 + 0.15 * pulse));
     (halo.material as THREE.SpriteMaterial).color.copy(col!);
-    (halo.material as THREE.SpriteMaterial).opacity = w.n >= 5 ? 0.75 : 0.5;
+    (halo.material as THREE.SpriteMaterial).opacity = w.n >= 5 ? 0.5 : 0.32;
     halo.visible = true;
   } else if (halo) halo.visible = false;
 }

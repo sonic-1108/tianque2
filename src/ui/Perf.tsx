@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { GFX, gfxLevel, setGfx, toggleGfxPanel, usePerfPanel, type GfxPick } from '../render/gfx';
 import { diag, sendDiag } from '../net/diag';
 
-const NAME: Record<string, string> = { auto: '自动', high: '高', mid: '中', low: '低' };
+const NAME: Record<string, string> = { auto: '自动', uhd: '4K', high: '高', mid: '中', low: '低' };
 export function Perf({ sim }: { sim: any }) {
   usePerfPanel();
   const [, setT] = useState(0);
@@ -13,7 +13,7 @@ export function Perf({ sim }: { sim: any }) {
   const lv = gfxLevel();
   const fpsCol = GFX.fps >= 50 ? '#86efac' : GFX.fps >= 30 ? '#fde68a' : '#fca5a5';
   return (
-    <div className="perf" onKeyDown={(e) => e.stopPropagation()}>
+    <div className="perf" onKeyDown={(e) => { if (e.code === 'Space' || e.code === 'Enter') e.stopPropagation(); }}>
       <div className="perf-head">
         性能 · F9
         <button onClick={toggleGfxPanel}>×</button>
@@ -45,13 +45,13 @@ export function Perf({ sim }: { sim: any }) {
       </div>
       <div className="perf-q">
         画质
-        {(['auto', 'high', 'mid', 'low'] as GfxPick[]).map((p) => (
-          <button key={p} className={GFX.pick === p ? 'on' : ''} onClick={() => setGfx(p)}>
+        {(['auto', 'uhd', 'high', 'mid', 'low'] as GfxPick[]).map((p) => (
+          <button key={p} disabled={p === 'uhd' && GFX.soft} className={GFX.pick === p ? 'on' : ''} onClick={() => setGfx(p)}>
             {NAME[p]}
           </button>
         ))}
       </div>
-      <p className="perf-note">现在：{NAME[lv]}{GFX.pick === 'auto' ? '（自动调）' : ''}</p>
+      <p className="perf-note">{GFX.pick === 'uhd' ? '4K · 按窗口比例渲染，最高 3840 × 2160。掉帧时建议选自动。' : GFX.pick === 'auto' ? '自动 · ' + NAME[lv] + (lv === 'high' && GFX.balanced ? '（优先流畅）' : '') : NAME[lv] + '画质'}</p>
       <div className="perf-q">
         <button onClick={() => void sendDiag(sim, 'button').then(() => usePerfTick())} disabled={diag.sending}>
           {diag.sending ? '发送中……' : '发送诊断'}

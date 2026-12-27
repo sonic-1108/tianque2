@@ -6,14 +6,16 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { photo } from './photo';
 import { capTextures, texCap } from './texcap';
-import { strongGpu } from './gfx';
+import { GFX, gfxLevel, strongGpu } from './gfx';
+import { ClipBlend } from './clipBlend';
+import { headJoints, PortraitPose, refineHead } from './portrait';
 import { GLTFLoader, SkeletonUtils, MeshoptDecoder } from 'three-stdlib';
 import type { Fighter } from '../game/types';
 import { giantOf, giantOpen, giantPhase } from '../game/giants';
 import { giantPose, GIANT_CLIPS, GIANT_SOURCES } from './giantMotion';
 import { GARMENTS, outfitBody, shown, wornKey, type Slot } from '../game/wardrobe';
 import { prepare, upload } from './boot';
-import { blur, fetchBytes, freeTextures, HI_TIER, kick, near, sharpen, STREAM } from './stream';
+import { blur, fetchBytes, freeTextures, HI_TIER, kick, near, setMeshDetail, sharpen, STREAM } from './stream';
 import { TQ_DYE } from './characterShading';
 import { dressBody, keepRest, stepOutfit } from './outfit';
 TQ_DYE.a.value = new THREE.Color('#ffffff');
@@ -235,6 +237,10 @@ function loadOnce(url: string, file: string, prio: () => number): Promise<Loaded
         const scale = (SPEAKER_H[file] ?? TARGET_H) / h;
         g.scene.traverse((o: any) => {
           if (o.isMesh) {
+            // These textures replace the originals during streaming after shader setup.
+            for (const tex of [o.material.map, o.material.normalMap, o.material.roughnessMap]) {
+              if (tex) tex.anisotropy = 8;
+            }
             o.castShadow = true;
             o.frustumCulled = false;
           }
@@ -253,19 +259,20 @@ const missing = (e: any) => e?.response?.status === 404;
  *  turn in the stream queue, nearest first; a failed one is tried again (2, 5, 10, 20 s apart), a missing light copy
  *  falls back to the full file; a file that still fails is dropped from the cache so the next body that wants it tries
  *  afresh (it used to stay a capsule for the whole session) */
-type Tier = 'lo' | 'hi' | 'anim';
+type SharpTier = 'hi' | 'full';
+type Tier = 'lo' | SharpTier | 'anim';
 function loadModel(file: string, tier: Tier = 'hi', prio: () => number = () => 0): Promise<Loaded> {
   const key = tier + ':' + file;
   let p = cache.get(key);
   if (!p) {
     // 'hi' is the light body with its textures at 1024 (mid/), a fifth of the full file; the full one if there's none
     // (on a graphics card of its own 'hi' is the full file itself: its shape and its textures)
-    const url = BASE + (tier === 'hi' ? (strongGpu() ? '' : 'mid/') : tier + '/') + file;
+    const url = BASE + (tier === 'full' ? '' : tier === 'hi' ? 'mid/' : tier + '/') + file;
     p = (async () => {
       const waits = [2000, 5000, 10000, 20000];
       for (let k = 0; ; k++) {
         try {
-          return await loadOnce(url, file, tier === 'hi' ? () => prio() + HI_TIER : prio);
+          return await loadOnce(url, file, tier === 'hi' || tier === 'full' ? () => prio() + HI_TIER : prio);
         } catch (e) {
           if (missing(e)) {
             if (tier === 'anim') return { scene: new THREE.Group(), clips: [], scale: 1, floor: 0 }; // a file with no clips
@@ -292,9 +299,9 @@ function useSharp(file: string, by: number) {
   // nobody near wears them: free them in half a minute unless someone comes back
   setTimeout(() => {
     if ((sharpUsers.get(file) ?? 0) > 0) return;
-    const p = cache.get('hi:' + file);
+    const p = cache.get(file);
     if (!p) return;
-    cache.delete('hi:' + file);
+    cache.delete(file);
     p.then((m) => freeTextures(m.scene)).catch(() => {});
   }, 30000);
 }
@@ -345,9 +352,10 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
   const [model, setModel] = useState<{ obj: THREE.Object3D; clips: ReturnType<typeof buildClips>; scale: number; floor: number } | null>(null);
   // the body file shown (changes when the 散人 changes his outfit)
   const [file, setFile] = useState(() => bodyOf(sim, f));
-  // (speed, memory) a body on the bench (a pool's man, a ghost slot, a story's foe not yet called) loads its model the
-  // first time it's called up, not at the start: most of them are never seen in a session
-  const [wanted, setWanted] = useState(() => !(f as any).benched);
+  // Start the first download 55 m before a rig can enter view. Distant towns and benched actors
+  // should not queue a model, clone a skeleton or bind animation tracks while the village loads.
+  const [wanted, setWanted] = useState(() => f === sim.player ||
+    (!(f as any).benched && !(f as any).away && Math.hypot(f.pos[0] - sim.player.pos[0], f.pos[2] - sim.player.pos[2]) < 150));
   const [tries, setTries] = useState(0);
 
   useEffect(() => {
@@ -406,9 +414,10 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
           if ((o as any).isBone && !bones[n]) bones[n] = o;
         });
         const glow = new THREE.Color(f.team === 'player' ? '#ff3b1f' : '#7dd3fc');
-        const w: ReturnType<typeof heroWeapons> & {} = heroWeapons(file) ?? weaponsFor(BODY_AS[file] ?? file, glow);
-        if ((f as any).folk !== undefined) w.right = w.left = w.staff = undefined as any; // villagers go unarmed
-        if (OWN_WEAPON.has(file)) w.right = w.left = w.staff = undefined as any; // the body holds its own (雷彪's bone club)
+        const unarmed = (f as any).folk !== undefined || OWN_WEAPON.has(file);
+        const w: NonNullable<ReturnType<typeof heroWeapons>> = unarmed
+          ? { right: null, left: null, staff: null, reverse: false, base: null, tip: null }
+          : heroWeapons(file, f.id === sim.player.id) ?? weaponsFor(BODY_AS[file] ?? file, glow, f.id === sim.player.id);
         const held: THREE.Object3D[] = [];
         if (w.right && bones.righthand) {
           w.right.rotation.set(0, 0, w.reverse ? -Math.PI / 2 : Math.PI / 2);
@@ -443,7 +452,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
         }
         (obj as any).userData.held = held;
         // the steel glows in the house's colour (weaponLook.ts); Tripo weapons arrive later, so it's tried again
-        const sig = sigOf(BODY_AS[file] ?? file);
+        const sig = sigOf(file) ?? sigOf(BODY_AS[file] ?? file);
         signHeld(held, sig);
         for (const ms of [800, 3000, 8000, 20000]) setTimeout(() => alive && signHeld(held, sig), ms);
         for (const h of held) h.traverse((o) => (o.userData.weapon = true));
@@ -464,7 +473,8 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
             mat.emissive = new THREE.Color(tune.glow[0]);
             mat.emissiveIntensity = tune.glow[1];
           }
-          applyCharacterShading(mat, f.team === 'player', (BODY_AS[file] ?? file) === 'monk.glb');
+          const joints = o.isSkinnedMesh ? headJoints(o) : new THREE.Vector2(-1, -1);
+          applyCharacterShading(mat, f.team === 'player', (BODY_AS[file] ?? file) === 'monk.glb', joints);
           o.material = mat;
           ((obj as any).userData.mats ||= []).push(mat);
         });
@@ -509,28 +519,59 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       STREAM.playerReady = true;
       kick();
     }
-    let alive = true, sharp = false, asking = false;
+    let alive = true, sharp: SharpTier | null = null, asking = false;
+    // Request full source assets for the protagonist and nearby faces in UHD.
+    // Hysteresis prevents streaming the same two files on every other step.
+    const tierFor = (d: number): SharpTier =>
+      strongGpu() || (GFX.pick === 'uhd' && (me() || d < (sharp === 'full' ? 14 : 9))) ? 'full' : 'hi';
+    // Keep the clear textures at medium distance while dropping the dense model outside portrait range.
+    // Only refine shared geometry the first time it actually comes into view at this distance.
+    const detail: { mesh: THREE.Mesh; high: THREE.BufferGeometry; low: THREE.BufferGeometry }[] = [];
+    const selectGeometry = (d: number) => {
+      for (const { mesh, high, low } of detail) {
+        const near = me() || !!giantOf(f) || d < (mesh.geometry === high ? 21 : 15);
+        const close = near && gfxLevel() !== 'low';
+        setMeshDetail(mesh, close ? high : low);
+        if (close && high !== low && mesh instanceof THREE.SkinnedMesh && !high.userData.portrait) refineHead(mesh);
+      }
+    };
     const prio = () => (me() ? 50 - HI_TIER : near(f.pos[0], f.pos[2]) + 200 - HI_TIER);
     const tick = () => {
       const d = Math.hypot(f.pos[0] - STREAM.at[0], f.pos[2] - STREAM.at[1]);
+      if (sharp) selectGeometry(d);
       const want = me() || (!(f as any).away && !(f as any).benched && d < 35);
-      if (want && !sharp && !asking) {
+      const tier = tierFor(d);
+      if (want && sharp !== tier && !asking) {
         asking = true;
-        loadModel(file, 'hi', prio)
+        const cacheKey = tier + ':' + file;
+        useSharp(cacheKey, 1);
+        loadModel(file, tier, prio)
           .then((hi) => {
-            if (!alive || sharp) return;
+            if (!alive || tier !== tierFor(d)) return;
             upload(hi.scene); // up to the graphics card first, not inside the frame that shows it
-            if (sharpen(model.obj, hi.scene, strongGpu())) {
-              sharp = true;
-              useSharp(file, 1);
+            // Remember both meshes even on low so switching quality can upgrade an existing actor.
+            if (sharpen(model.obj, hi.scene, true)) {
+              detail.length = 0;
+              model.obj.traverse((mesh) => {
+                if (mesh instanceof THREE.Mesh && mesh.userData.loGeo) {
+                  detail.push({ mesh, high: mesh.geometry, low: mesh.userData.loGeo });
+                }
+              });
+              selectGeometry(d);
+              if (sharp) useSharp(sharp + ':' + file, -1);
+              sharp = tier;
             }
           })
           .catch(() => {})
-          .finally(() => (asking = false));
+          .finally(() => {
+            if (sharp !== tier) useSharp(cacheKey, -1);
+            asking = false;
+          });
       } else if (sharp && !me() && d > 90) {
+        detail.length = 0;
         blur(model.obj);
-        sharp = false;
-        useSharp(file, -1);
+        useSharp(sharp + ':' + file, -1);
+        sharp = null;
       }
     };
     tick();
@@ -539,49 +580,44 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       alive = false;
       clearInterval(iv);
       STREAM.ready.delete(f.id);
-      if (sharp) useSharp(file, -1);
+      if (sharp) useSharp(sharp + ':' + file, -1);
     };
   }, [model?.obj]); // (the body: its clips may still be growing)
 
   const cur = useRef('idle');
-  const mixer = useMemo(() => (model ? new THREE.AnimationMixer(model.obj) : null), [model]);
-  const actions = useMemo(() => {
-    const out: Record<string, THREE.AnimationAction> = {};
-    if (!mixer || !model) return out;
-    for (const [k, { clip, spec }] of Object.entries(model.clips)) {
-      const a = mixer.clipAction(clip);
-      a.setLoop(spec.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-      a.clampWhenFinished = !spec.loop;
-      out[k] = a;
+  const portrait = useMemo(() => model && (f.team === 'npc' || f.team === 'player') ? new PortraitPose(model.obj) : null, [model?.obj, f.team]);
+  const mixer = useMemo(() => {
+    if (!model) return null;
+    const blend = new ClipBlend(model.obj);
+    const idle = model.clips.idle;
+    if (idle) {
+      const action = blend.play(idle.clip, true, idle.spec.speed ?? 1, 0);
+      // Even when the same body is used in a crowd, each person breathes in their own phase.
+      if (id !== 0) action.time = ((id * 0.618034) % 1) * idle.clip.duration;
     }
-    actions_play(out, 'idle');
-    cur.current = 'idle'; // (a new mixer starts from the stance)
-    return out;
-  }, [mixer, model]);
-  // gliding (Patagonia 起飞): arms up on the straps of an umbrella-glider that opens over the head
-  const glide = useMemo(() => {
-    const umb: Umbrella = buildUmbrella();
-    umb.group.visible = false;
-    return { umb, limbs: null as Limbs | null, blend: 0, t: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), fwd: new THREE.Vector3() };
-  }, []);
-  useEffect(() => {
-    if (model) glide.limbs = collectLimbs(model.obj);
-    const g = group.current;
-    if (g) g.add(glide.umb.group);
-    return () => {
-      glide.umb.group.removeFromParent();
-    };
-  }, [model, glide]);
+    cur.current = idle ? 'idle' : '';
+    return blend;
+  }, [model?.obj, id]); // the complete clip library may arrive during a swing on this same rig
+  // Hundreds of villagers and foes never fly. Build the glider and collect its arm chains on first flight.
+  const glide = useMemo(() => ({
+    umb: null as Umbrella | null, limbs: null as Limbs | null, blend: 0, t: 0,
+    a: new THREE.Vector3(), b: new THREE.Vector3(), fwd: new THREE.Vector3(),
+  }), [model?.obj]);
+  useEffect(() => () => { glide.umb?.group.removeFromParent(); }, [glide]);
   const lastAct = useRef<{ act: string; anim: string; t: number }>({ act: '', anim: '', t: 0 });
   const pose = useRef<THREE.Group>(null);
+  const prevTime = useRef(sim.time);
   const body = useMemo(() => ({ spin: 0, lean: 0, lev: 0, lastHit: -1, jolt: 0, flash: 0, flashOn: false, openT: 0, gpId: null as object | null, yaw: 0, turn: 0, swimY: 0, swimRoll: 0, swimYaw: f.yaw, shadowKey: '' }), []);
 
-  useFrame((state, dt) => {
-    if (!wanted && !(f as any).benched) setWanted(true);
+  useFrame((state, frameDt) => {
+    // A swing, hit stop, slow motion, swimming and a frozen photograph all use the combat clock.
+    const dt = (f as any).frozen ? 0 : THREE.MathUtils.clamp(sim.time - prevTime.current, 0, 0.05);
+    prevTime.current = sim.time;
     const g = group.current;
     if (!g) return;
     const p = sim.player;
     const d = Math.hypot(f.pos[0] - p.pos[0], f.pos[2] - p.pos[2]);
+    if (!wanted && d < 150 && !(f as any).benched && !(f as any).away) setWanted(true);
     const far = d > 95;
     g.visible = !far && !(f as any).away && !(f as any).benched && !(f.team !== 'player' && f.hp <= 0 && f.actT > 3) && !(f.team === 'player' && f.run?.id === 'snipe') && !(photo.on && photo.hideMe && f.id === p.id); // the fallen fade from the field until they come back; down your own scope your body would block it
     if (!g.visible) return;
@@ -643,7 +679,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       const u = sim.talkT / 1.6, dip = Math.sin(Math.min(1, u * 1.15) * Math.PI);
       bow = dip * (f.id === sim.dialog ? 0.32 : 0.14);
     }
-    g.rotation.x = bow;
+    g.rotation.x = 0;
     // a giant (giants.ts): drawn many times life size
     const gd = giantOf(f);
     g.scale.setScalar(gd ? gd.scale : (f as any).bodyScale ?? 1); // (天工阙's 镇光傀 stand half again as tall)
@@ -660,7 +696,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     if (body.jolt > 0.005) {
       g.position.x += Math.sin(f.yaw) * 0.22 * body.jolt;
       g.position.z += Math.cos(f.yaw) * 0.22 * body.jolt;
-      body.jolt *= Math.exp(-dt * 11);
+      body.jolt *= Math.exp(-frameDt * 11);
     }
     const mats: THREE.MeshStandardMaterial[] | undefined = (model?.obj as any)?.userData.mats;
     if (mats && gd) {
@@ -674,36 +710,37 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       if (open) base.lerp(new THREE.Color('#ffd84a'), 0.3 + Math.sin(t * 12) * 0.12);
       if ((f as any).red) base.lerp(new THREE.Color('#ff2a1a'), 0.35 + Math.sin(t * 6) * 0.12); // 红血
       for (const m of mats) m.emissive.setRGB(base.r + k, base.g + k, base.b + k);
-      body.flash *= Math.exp(-dt * 15);
+      body.flash *= Math.exp(-frameDt * 15);
     } else if (mats && (body.flash > 0.01 || body.flashOn || (f as any).red)) {
       const k = body.flash > 0.01 ? body.flash * body.flash * 0.9 : 0;
       // 红血 (bossmind.ts): blood up under the skin, pulsing
       const r = (f as any).red && f.hp > 0 ? 0.16 + 0.1 * Math.sin(performance.now() / 160) : 0;
       for (const m of mats) m.emissive.setRGB(k + r, k * 0.95 + r * 0.08, k * 0.85 + r * 0.05);
       body.flashOn = k > 0 || r > 0;
-      body.flash *= Math.exp(-dt * 15);
+      body.flash *= Math.exp(-frameDt * 15);
     }
-    if (!mixer) return;
-    const held: THREE.Object3D[] | undefined = (model?.obj as any)?.userData.held;
-    if (held?.length && !(model!.obj as any).userData.scaled) {
+    if (!mixer || !model) return;
+    const clips = model.clips;
+    const held: THREE.Object3D[] | undefined = model.obj.userData.held;
+    if (held?.length && !model.obj.userData.scaled) {
       // the hand bones carry the model's own scale: undo it so a weapon is its real size
-      model!.obj.updateMatrixWorld(true);
+      model.obj.updateMatrixWorld(true);
       const sv = new THREE.Vector3();
       for (const h of held) {
         h.parent?.getWorldScale(sv);
         if (sv.x > 1e-4) h.scale.setScalar(1 / sv.x);
       }
-      (model!.obj as any).userData.scaled = true;
+      model.obj.userData.scaled = true;
     }
     // which clip: the anim key, falling back to something close
     let key = f.anim;
     if (((f.id === 0 && (sim.riding >= 0 || sailing(sim))) || (f as any).rider) && (key === 'run' || key === 'walk')) key = 'idle';
-    if (!actions[key]) key = /^(skill|kr_|aq_|fy_|yr_|tz_|jy_|dx_)/.test(key) ? 'skill_slash' : key === 'channel' ? 'skill_spell' : 'idle';
-    if (!actions[key]) key = 'idle';
+    if (!clips[key]) key = /^(skill|kr_|aq_|fy_|yr_|tz_|jy_|dx_)/.test(key) ? 'skill_slash' : key === 'channel' ? 'skill_spell' : 'idle';
+    if (!clips[key]) key = 'idle';
     // afloat: a stroke when moving, treading water (upright, low, bobbing) when still
     const swimming = !!(f as any).swim && !isTownsfolk(f.model);
-    const swimSp = Math.hypot(f.vel[0], f.vel[2]);
-    if (swimming && (key === 'run' || key === 'walk' || key === 'idle') && actions.swim && swimSp > 0.7) key = 'swim';
+    const speed = Math.hypot(f.vel[0], f.vel[2]);
+    if (swimming && (key === 'run' || key === 'walk' || key === 'idle') && clips.swim && speed > 0.7) key = 'swim';
     // a giant's blows on the sim's clock, its 破绽 crouch, a heavy walk that steps as it turns (giantMotion.ts)
     const humanGiant = !!gd && gd.look !== 'beast';
     body.openT = humanGiant && giantOpen(f) > 0 ? body.openT + dt : 0;
@@ -712,44 +749,59 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       const dy = Math.abs(((f.yaw - body.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
       body.yaw = f.yaw;
       body.turn += (Math.min(2, dy / Math.max(dt, 1e-3)) - body.turn) * Math.min(1, dt * 5);
-      if (gp && actions[gp.key]) key = gp.key;
-      else if ((key === 'run' || key === 'walk' || (key === 'idle' && body.turn > 0.6)) && actions.g_walk) key = 'g_walk';
+      if (gp && clips[gp.key]) key = gp.key;
+      else if ((key === 'run' || key === 'walk' || (key === 'idle' && body.turn > 0.6)) && clips.g_walk) key = 'g_walk';
     }
     const restarted = f.act !== lastAct.current.act || f.anim !== lastAct.current.anim || f.actT < lastAct.current.t - 0.01 || (!!gp && gp.id !== body.gpId);
     body.gpId = gp?.id ?? null;
-    lastAct.current = { act: f.act, anim: f.anim, t: f.actT };
-    if (key !== cur.current || (restarted && !planOf(f.model)[key]?.loop)) {
-      const next = actions[key];
-      const prev = actions[cur.current];
-      if (next) {
-        next.reset();
-        const spec = planOf(f.model)[key];
-        let ts = spec?.speed ?? 1;
-        if (spec?.fit && f.actDur > 0) ts = next.getClip().duration / f.actDur;
-        next.setEffectiveTimeScale(ts);
-        next.setEffectiveWeight(1);
-        next.play();
-        if (prev && prev !== next) next.crossFadeFrom(prev, key === 'dead' || key === 'hit' ? 0.06 : 0.12, false);
-      }
+    lastAct.current.act = f.act;
+    lastAct.current.anim = f.anim;
+    lastAct.current.t = f.actT;
+    portrait?.restore();
+    const next = clips[key];
+    if (next && (key !== cur.current || (restarted && !next.spec.loop))) {
+      const { clip, spec } = next;
+      const fit = spec.fit && f.actDur > 0;
+      const rate = fit ? clip.duration / f.actDur : spec.speed ?? 1;
+      const moving = key === 'run' || key === 'idle' || key === 'swim';
+      const fade = moving ? 0.2 : key === 'dead' || key === 'hit' ? 0.055 : 0.1;
+      mixer.play(clip, !!spec.loop, rate, fit ? Math.min(fade, f.actDur * 0.32) : fade);
       cur.current = key;
     }
-    if (gp && key === gp.key) {
+    const action = mixer.current;
+    if (gp && key === gp.key && action) {
       // held on the sim's clock: the blow lands when its mark ends
-      const a = actions[key];
-      a.setEffectiveTimeScale(0);
-      a.time = gp.u * a.getClip().duration;
+      action.setEffectiveTimeScale(0);
+      action.time = gp.u * action.getClip().duration;
     } else if (key === 'g_walk' && gd) {
       // a man's walk covers about 1.45 m a second; a giant's stride is its scale times longer
-      const sp = Math.hypot(f.vel[0], f.vel[2]);
-      actions.g_walk.setEffectiveTimeScale(Math.max(0.35, Math.min(1.5, sp > 0.3 ? sp / (1.45 * gd.scale) : 0.45)));
+      action?.setEffectiveTimeScale(Math.max(0.35, Math.min(1.5, speed > 0.3 ? speed / (1.45 * gd.scale) : 0.45)));
     }
-    if (key === 'swim') actions.swim.setEffectiveTimeScale(Math.max(0.9, Math.min(2.8, swimSp / 1.5)));
+    if (key === 'swim') action?.setEffectiveTimeScale(Math.max(0.9, Math.min(2.8, speed / 1.5)));
     if (key === 'run') {
-      const sp = Math.hypot(f.vel[0], f.vel[2]);
-      actions.run?.setEffectiveTimeScale(isTownsfolk(f.model) ? Math.max(0.5, Math.min(1.8, sp / 1.4)) : Math.max(0.6, Math.min(1.6, sp / 6)));
+      action?.setEffectiveTimeScale(isTownsfolk(f.model) ? Math.max(0.5, Math.min(1.8, speed / 1.4)) : Math.max(0.6, Math.min(1.6, speed / 6)));
     }
     // locked in ice (sim.freeze): the body holds still where the frost caught it
-    mixer.update((f as any).frozen ? 0 : dt);
+    mixer.update(dt);
+    if (portrait) {
+      const talking = sim.dialog >= 0 && (f.id === sim.dialog || f === p);
+      const other = talking && f === p ? sim.fighters[sim.dialog] : p;
+      const relaxed = key === 'idle' && !swimming && f.hp > 0 && (talking || d < 8);
+      let yaw = 0, pitch = 0;
+      if (relaxed && other && other !== f && (talking || d < 4.5)) {
+        const dx = other.pos[0] - f.pos[0], dz = other.pos[2] - f.pos[2];
+        const angle = Math.atan2(-dx, -dz) - f.yaw;
+        const off = Math.atan2(Math.sin(angle), Math.cos(angle));
+        if (Math.abs(off) < 1.3) {
+          const attention = talking ? 1 : 1 - THREE.MathUtils.smoothstep(d, 2.4, 4.5);
+          const height = (f.pos[1] - other.pos[1]) + 0.9 * ((SPEAKER_H[f.model] ?? TARGET_H) - (SPEAKER_H[other.model] ?? TARGET_H));
+          yaw = THREE.MathUtils.clamp(off, -0.42, 0.42) * attention;
+          pitch = THREE.MathUtils.clamp(Math.atan2(height, Math.max(0.6, Math.hypot(dx, dz))), -0.28, 0.28) * attention;
+        }
+      }
+      const stride = key === 'run' && f.grounded && !swimming ? THREE.MathUtils.smoothstep(speed, 1.5, 7) : 0;
+      portrait.step(dt, g.rotation.y, f.id, relaxed, bow, yaw, pitch, stride, f.vel[1], f.grounded || swimming);
+    }
     // the whole-body layer 天阙 1 laid over the clips: the whirlwind's spin, somersaults, leaning into a charge,
     // the monk floating while he meditates
     const ps = pose.current;
@@ -776,17 +828,17 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       else if (f.anim === 'dx_fold') lean = 0.34;
       else if (f.act === 'hit') lean = -0.12;
       if (gp) lean = gp.lean;
-      body.lean += (lean - body.lean) * Math.min(1, dt * 10);
-      const lev = f.anim === 'fy_ult' ? 0.45 + Math.sin(performance.now() * 0.003) * 0.05 : kf ? kf.h * kUp + Math.sin(performance.now() * 0.004) * 0.08 * kUp : 0;
-      body.lev += (lev - body.lev) * Math.min(1, dt * 6);
+      body.lean = THREE.MathUtils.damp(body.lean, lean, 10, dt);
+      const lev = f.anim === 'fy_ult' ? 0.45 + Math.sin(sim.time * 3) * 0.05 : kf ? kf.h * kUp + Math.sin(sim.time * 4) * 0.08 * kUp : 0;
+      body.lev = THREE.MathUtils.damp(body.lev, lev, 6, dt);
       // a giant: its sweep's turn, its leap's arc (in body heights of the 1.8 m model), a tremble as it strains at the top
       const gSpin = gp ? gp.spin : 0, gLift = gp ? gp.lift * TARGET_H : 0, strain = gp ? gp.strain : 0;
       ps.rotation.set(body.lean + flip - body.jolt * (gd ? 0.1 : 0.28), body.spin + gSpin, 0, 'YXZ');
       // in the water: the stroke's body raised to lie along the surface (back awash, head out), treading water sunk to the
       // shoulders; a bob, and a lean into the turns
-      const now = performance.now() / 1000;
-      const swimY = !swimming ? 0 : key === 'swim' ? 0.7 + Math.sin(now * 2.2 * Math.max(0.9, Math.min(2.8, swimSp / 1.5))) * 0.05 : -0.2 + Math.sin(now * 2.4 + f.id) * 0.045;
-      body.swimY += (swimY - body.swimY) * Math.min(1, dt * 5);
+      const now = sim.time;
+      const swimY = !swimming ? 0 : key === 'swim' && action ? 0.7 + Math.sin(action.time * Math.PI * 2 / Math.max(0.01, action.getClip().duration)) * 0.05 : -0.2 + Math.sin(now * 2.4 + f.id) * 0.045;
+      body.swimY = THREE.MathUtils.damp(body.swimY, swimY, 5, dt);
       const dyaw = ((f.yaw - body.swimYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       body.swimYaw = f.yaw;
       body.swimRoll += ((key === 'swim' ? Math.max(-0.35, Math.min(0.35, (dyaw / Math.max(dt, 1e-3)) * 0.12)) : 0) - body.swimRoll) * Math.min(1, dt * 4);
@@ -795,13 +847,18 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     }
     // the glider: blend the arms up onto the straps, open the canopy above the fists
     const gliding = f.act === 'glide' && f.hp > 0;
-    glide.blend += ((gliding ? 1 : 0) - glide.blend) * Math.min(1, dt * 8);
+    if (gliding && !glide.umb) {
+      glide.umb = buildUmbrella();
+      glide.limbs = collectLimbs(model.obj);
+      g.add(glide.umb.group);
+    }
+    glide.blend = THREE.MathUtils.damp(glide.blend, gliding ? 1 : 0, 8, dt);
     glide.t = gliding ? glide.t + dt : 0;
-    if (glide.limbs && glide.blend > 0.01) {
+    if (glide.umb && glide.limbs && glide.blend > 0.01) {
       const lift = Math.min(1, glide.t / 0.5);
       glide.fwd.set(-Math.sin(f.yaw), 0, -Math.cos(f.yaw));
       g.updateMatrixWorld(true);
-      applyGlidePose(glide.limbs, glide.fwd, lift, glide.blend, performance.now() / 1000, 0.14);
+      applyGlidePose(glide.limbs, glide.fwd, lift, glide.blend, sim.time, 0.14);
       g.updateMatrixWorld(true);
       const u = glide.umb;
       u.group.visible = glide.blend > 0.15;
@@ -809,22 +866,22 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       fistCentre(glide.limbs, 1, glide.b);
       g.worldToLocal(glide.a);
       g.worldToLocal(glide.b);
-      const now = performance.now() / 1000;
+      const now = sim.time;
       u.group.position.copy(glide.a).add(glide.b).multiplyScalar(0.5);
       u.group.position.y += 0.9;
       u.group.rotation.set(Math.sin(now * 3.6) * 0.05 * lift, 0, Math.sin(now * 2.7) * 0.06 * lift);
       // folded (a long narrow bundle) opening into the dome
       u.canopy.scale.set(THREE.MathUtils.lerp(0.1, 1, lift), THREE.MathUtils.lerp(2.4, 1, lift), THREE.MathUtils.lerp(0.1, 1, lift));
       u.shaft.scale.set(1, 1.08, 1);
-    } else glide.umb.group.visible = false;
+    } else if (glide.umb) glide.umb.group.visible = false;
     // both hands are on the umbrella's shaft while gliding: the weapon they hold is put away (it used to poke out of the canopy)
-    const stow = glide.umb.group.visible || (swimming && key === 'swim');
+    const stow = !!glide.umb?.group.visible || (swimming && key === 'swim');
     if (held) for (const h of held) if (h.visible === stow) h.visible = !stow;
     // a forged weapon in the player's hand: the element's light, brighter stage by stage (forgedLook.ts)
     if (f.id === sim.player.id) {
       dressWeapon(sim, held, swordSockets.base, swordSockets.tip, performance.now() / 1000);
       // the house's own light along the blade when nothing forged outshines it (weaponLook.ts)
-      sigHalo(held?.[0], swordSockets.base, swordSockets.tip, sigOf(BODY_AS[file] ?? file), performance.now() / 1000, sigFlare.v, !forgedKey(sim) && !!held?.length);
+      sigHalo(held?.[0], swordSockets.base, swordSockets.tip, sigOf(file) ?? sigOf(BODY_AS[file] ?? file), performance.now() / 1000, sigFlare.v, !forgedKey(sim) && !!held?.length);
     }
   });
 
@@ -841,8 +898,4 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       )}
     </group>
   );
-}
-
-function actions_play(a: Record<string, THREE.AnimationAction>, k: string) {
-  a[k]?.play();
 }

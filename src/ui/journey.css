@@ -1,0 +1,36 @@
+.chron .journey-book {
+  position: relative;
+  width: min(590px, 94vw);
+  max-height: 88vh;
+  padding: 18px clamp(14px, 3vw, 26px);
+  overscroll-behavior: contain;
+}
+.journey-book .journey-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  color: #69411f;
+  font-size: 23px;
+  line-height: 1;
+  border-color: transparent;
+  background: transparent;
+}
+.journey-head, .journey-task { display: flex; align-items: center; gap: 12px; }
+.journey-head { margin: 14px 0 0; padding: 10px 14px; background: #214540; border-radius: 5px 5px 0 0; color: #f9edcf; }
+.journey-head h3 { font-size: 18px; letter-spacing: 2px; margin: 0; }
+.journey-head span { color: #f7da96; margin-left: auto; font-size: 14px; }
+.journey-task { padding: 11px 10px; border-bottom: 1px solid #7a55353b; background: #fff8de5c; }
+.journey-task > span { color: #944520; font-size: 18px; }
+.journey-task > div { flex: 1; }
+.journey-task p { margin: 3px 0 0; font-size: 13px; color: #674c30; line-height: 1.5; }
+.journey-task button { background: transparent; color: #214540; border-color: #41675c; min-width: 66px; padding: 6px; font-size: 14px; }
+.journey-task button:hover, .journey-task button:focus-visible { background: #214540; color: #fff6d9; }
+.journey-task.complete, .journey-task.complete > span { color: #285b4d; }
+.journey-task strong { font-size: 13px; margin-right: 9px; }
+.journey-note { margin: 8px 0 18px; color: #745432; font-size: 13px; text-align: center; }
+@media (max-width: 470px) {
+  .journey-head, .journey-task { padding: 9px 8px; gap: 7px; }
+  .journey-head h3 { font-size: 16px; }
+  .journey-head span { font-size: 12px; }
+  .journey-book .chron-d { flex-basis: 92px; }
+}

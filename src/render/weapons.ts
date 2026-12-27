@@ -1,5 +1,6 @@
 // Hand weapons from the old game (天阙 1): each hero's own, built from shapes (a few load a Tripo prop). Laid along +Y with the grip at the origin; base/tip markers drive the ribbon trail.
 import * as THREE from 'three';
+import { bladeStyles, makeBlade } from './blades';
 import { QLoader } from './qloader';
 const DAGGER_URL = `${import.meta.env.BASE_URL}models/dagger.glb`;
 const EMPEROR_SWORD_URL = `${import.meta.env.BASE_URL}models/emperor_sword.glb`;
@@ -280,12 +281,19 @@ function newLoader() {
 }
 
 /** which weapon(s) a body holds, by model file */
-export function weaponsFor(model: string, glow: THREE.Color): { right: THREE.Object3D | null; left: THREE.Object3D | null; reverse: boolean; staff: THREE.Object3D | null; base: THREE.Object3D | null; tip: THREE.Object3D | null } {
+export function weaponsFor(model: string, glow: THREE.Color, player = false): { right: THREE.Object3D | null; left: THREE.Object3D | null; reverse: boolean; staff: THREE.Object3D | null; base: THREE.Object3D | null; tip: THREE.Object3D | null } {
   const none = { right: null, left: null, reverse: false, staff: null, base: null, tip: null };
   const pair = (mk: () => { group: THREE.Object3D; base: THREE.Object3D; tip: THREE.Object3D }, reverse = false) => {
     const r = mk();
     return { right: r.group, left: mk().group, reverse, staff: null, base: r.base, tip: r.tip };
   };
+  const style = player && bladeStyles[model];
+  if (style) {
+    const make = () => makeBlade(style);
+    if (style === 'cleaver' || style === 'swallow' || style === 'thorn') return pair(make, style === 'thorn');
+    const r = make();
+    return { ...none, right: r.group, base: r.base, tip: r.tip };
+  }
   // the Tripo weapon, with the old built one held until it has loaded (never empty-handed on a slow line)
   const hd = (k: string, oldOne: () => THREE.Object3D) => () => {
     const stand = oldOne();
@@ -398,10 +406,11 @@ export function propFrom(w: PropWeapon, onLoad?: (obj: THREE.Object3D) => void) 
   if (!p) {
     p = new Promise((res, rej) => newLoader().load(`${import.meta.env.BASE_URL}models/${w.file}`, (g) => res(g.scene), undefined, rej));
     pwCache.set(w.file, p);
+    p.catch(() => pwCache.delete(w.file));
   }
   p.then((scene) => {
     const obj = scene.clone(true);
-    const dir = new THREE.Vector3(...w.dir).multiplyScalar(w.blade);
+    const dir = new THREE.Vector3(...w.dir).normalize().multiplyScalar(w.blade);
     const s = w.len / (w.hi - w.lo);
     const gripAt = w.lo + (w.hi - w.lo) * w.grip;
     const grip = new THREE.Vector3(...w.c).addScaledVector(new THREE.Vector3(...w.dir), gripAt);
@@ -423,13 +432,14 @@ export function propFrom(w: PropWeapon, onLoad?: (obj: THREE.Object3D) => void) 
   const base = new THREE.Object3D();
   base.position.y = w.len * 0.15;
   const tip = new THREE.Object3D();
-  tip.position.y = w.len * (1 - w.grip) * 0.95;
+  tip.position.y = w.len * (w.blade === 1 ? 1 - w.grip : w.grip) * 0.98;
   holder.add(base, tip);
   return { group: holder, base, tip };
 }
 /** the added houses' hands (and backs) */
-export function heroWeapons(model: string): (ReturnType<typeof weaponsFor> & { back?: THREE.Object3D | null }) | null {
+export function heroWeapons(model: string, player = false): (ReturnType<typeof weaponsFor> & { back?: THREE.Object3D | null }) | null {
   const none = { right: null, left: null, reverse: false, staff: null, base: null, tip: null, back: null };
+  if (player && bladeStyles[model]) return weaponsFor(model, new THREE.Color(), true);
   const one = (k: string) => {
     const r = propWeapon(k);
     return { ...none, right: r.group, base: r.base, tip: r.tip };

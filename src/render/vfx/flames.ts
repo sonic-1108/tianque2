@@ -33,17 +33,21 @@ void main() {
   vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y);
   float n = vn(vec2(p.x * 2.2 + vSeed * 9.0, p.y * 3.2 - t * 3.6)) * 0.6 + vn(vec2(p.x * 5.0, p.y * 6.0 - t * 6.1)) * 0.4;
   p.x += (n - 0.5) * 0.5 * p.y + sin(t * 2.7 + p.y * 3.0) * 0.07 * p.y;
-  float w = (1.0 - p.y) * (0.55 + 0.45 * smoothstep(0.0, 0.35, p.y));
+  float w = max(.001, (1.0 - p.y) * (.76 + .17 * smoothstep(.0, .35, p.y)));
   float body = 1.0 - smoothstep(w * 0.5, w, abs(p.x) + (n - 0.5) * 0.28);
   // dying down: the flame's top tears away first
   body *= 1.0 - smoothstep(0.4 + 0.2 * vLive, 1.0, p.y + (n - 0.5) * 0.55);
   body *= smoothstep(0.0, 0.06, p.y);
   float heart = body * (1.0 - smoothstep(0.0, 0.55, abs(p.x) / max(w, 0.01) + p.y * 0.9));
-  vec3 col = mix(vec3(0.8, 0.14, 0.02), vec3(1.0, 0.52, 0.07), smoothstep(0.1, 0.6, body));
-  col = mix(col, vec3(1.0, 0.92, 0.6), heart);
-  float a = body * vLive;
-  if (a < 0.01) discard;
-  gl_FragColor = vec4(col * a * 1.5, a);
+  // Crossed sheets can stack dozens of times in a fissure. Ordinary
+  // alpha keeps a molten centre without overflowing the HDR colour buffer.
+  float heat = clamp((1. - p.y) * body + .36 * (n - .5), 0., 1.);
+  vec3 col = mix(vec3(.91, .044, .007), vec3(1.26, .36, .025), heat);
+  col = mix(col, vec3(1.52, .93, .32), smoothstep(.04, .87, heart));
+  float a = body * vLive * (.26 + .14 * heat);
+  if (a < .005) discard;
+  gl_FragColor = vec4(col, a);
+  #include <colorspace_fragment>
 }`;
 
 function flameGeo() {
@@ -84,7 +88,8 @@ export class Flames {
     this.size = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
     this.size.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aSize', this.size);
-    const mat = new THREE.ShaderMaterial({ uniforms: { uTime: this.uTime }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false });
+    const mat = new THREE.ShaderMaterial({ uniforms: { uTime: this.uTime }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide, toneMapped: false });
+    mat.forceSinglePass = true;
     this.mesh = new THREE.InstancedMesh(geo, mat, N);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 7;
@@ -103,7 +108,7 @@ export class Flames {
     this.life[i] = life;
     this.w[i] = w;
     this.h[i] = h;
-    this.smokeT[i] = 0.15;
+    this.smokeT[i] = .28 + Math.random() * .24;
     this.at[i].copy(p);
     this.mesh.setMatrixAt(i, M.makeRotationY(Math.random() * 6.28).setPosition(p.x, p.y + 0.02, p.z));
     this.mesh.instanceMatrix.needsUpdate = true;
@@ -138,7 +143,7 @@ export class Flames {
       any = true;
       this.smokeT[i] -= dt;
       if (this.smokeT[i] <= 0 && this.smoke) {
-        this.smokeT[i] = 0.18;
+        this.smokeT[i] = .55;
         const a = this.at[i];
         this.smoke(a.x, a.y + this.h[i] * grow * 0.8, a.z, this.h[i]);
       }

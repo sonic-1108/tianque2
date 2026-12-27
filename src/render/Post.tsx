@@ -2,14 +2,14 @@
 // A scrub pass first, so one bad pixel can't be blurred over the whole screen by the bloom (the old game's black screens).
 import * as THREE from 'three';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useGfx } from './gfx';
+import { GFX, useGfx } from './gfx';
 import { useFrame, useThree } from '@react-three/fiber';
 import { HAZE } from './vfx/haze';
 import { HazeEffect } from './vfx/hazeEffect';
 import type { Sim } from '../game/sim';
 import { ROOMS } from '../game/interiors';
 import { EffectComposer, Bloom, Vignette, ToneMapping } from '@react-three/postprocessing';
-import { Effect, Pass, ToneMappingMode } from 'postprocessing';
+import { EffectComposer as Composer, Effect, Pass, ToneMappingMode } from 'postprocessing';
 
 class SanitizePass extends Pass {
   mat: THREE.ShaderMaterial;
@@ -60,6 +60,11 @@ function PlainTone() {
 }
 export function Post({ sim }: { sim: Sim }) {
   const lv = useGfx();
+  const composer = useRef<Composer>(null);
+  const dpr = useThree(s => s.viewport.dpr);
+  const size = useThree(s => s.size);
+  // A change in pixel ratio does not necessarily change the CSS viewport.
+  useEffect(() => { composer.current?.setSize(size.width, size.height); }, [dpr, size]);
   // (端详 once had a depth of field here; it focused behind the face it was meant to keep sharp, so it's gone)
   const sanitize = useMemo(() => new SanitizePass(), []);
   const haze = useMemo(() => new HazeEffect(), []);
@@ -77,13 +82,13 @@ export function Post({ sim }: { sim: Sim }) {
   return (
     <>
     {lv === 'high' && <HazeLayer effect={haze} />}
-    <EffectComposer multisampling={lv === 'high' ? 2 : 0}>
+    <EffectComposer ref={composer} multisampling={lv === 'high' && GFX.pick !== 'uhd' && !(GFX.pick === 'auto' && GFX.balanced) ? 2 : 0}>
       <primitive object={sanitize} />
       {lv === 'high' ? <primitive object={haze} /> : <></>}
       {/* effects are drawn above white (toneMapped off), so they bloom; the threshold keeps sunlit snow from glowing */}
-      <Bloom mipmapBlur intensity={0.8} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
+      <Bloom mipmapBlur intensity={0.61} luminanceThreshold={1.02} luminanceSmoothing={0.24} />
       <ToneMapping mode={realm ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC} />
-      <Vignette offset={0.38} darkness={0.32} />
+      <Vignette offset={0.4} darkness={0.24} />
     </EffectComposer>
     </>
   );

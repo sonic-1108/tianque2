@@ -130,6 +130,29 @@ const meshes = (o: THREE.Object3D) => {
   o.traverse((m: any) => m.isMesh && !m.userData.weapon && !m.userData.outfit && out.push(m));
   return out;
 };
+// MeshOpt quantizes positions into a different local coordinate frame. Its
+// inverse bind matrices include that decode. Swapping just the vertex buffer
+// stretches the neck and limbs even when every joint has the same name.
+type SkinFrame = { inverse: THREE.Matrix4[]; bind: THREE.Matrix4 };
+const frames = new WeakMap<THREE.SkinnedMesh, { low: SkinFrame; high: SkinFrame }>();
+function frameOf(mesh: THREE.SkinnedMesh): SkinFrame {
+  return { inverse: mesh.skeleton.boneInverses, bind: mesh.bindMatrix.clone() };
+}
+export function setMeshDetail(mesh: THREE.Mesh, geometry: THREE.BufferGeometry) {
+  if (mesh.geometry === geometry) return;
+  mesh.geometry = geometry;
+  if (!(mesh instanceof THREE.SkinnedMesh)) return;
+  const pair = frames.get(mesh);
+  if (!pair) return;
+  const source = geometry === mesh.userData.loGeo ? pair.low : pair.high;
+  // Each cloned actor owns its skeleton. Keep its live animated joints and
+  // bone texture, change only the immutable data used to decode this mesh.
+  mesh.skeleton.boneInverses = source.inverse;
+  mesh.bindMatrix.copy(source.bind);
+  // Three initializes both bounds to null and computes them lazily.
+  Object.assign(mesh, { boundingBox: null, boundingSphere: null });
+  mesh.updateMatrixWorld(true);
+}
 /** put the full file's textures on a light copy's materials (mesh by mesh, in the same order); the light ones are kept
  *  so they can go back. Returns false when the two don't match */
 export function sharpen(obj: THREE.Object3D, full: THREE.Object3D, geo = false) {
@@ -142,16 +165,18 @@ export function sharpen(obj: THREE.Object3D, full: THREE.Object3D, geo = false) 
       const src = mb[j] ?? mb[0];
       if (!src) return;
       mat.userData.lo ??= Object.fromEntries(TEX_SLOTS.map((s) => [s, mat[s] ?? null]));
-      for (const s of TEX_SLOTS) if (src[s]) mat[s] = src[s];
+      for (const s of TEX_SLOTS) mat[s] = src[s] ?? mat.userData.lo[s];
       mat.needsUpdate = true;
     });
-    // (owner 2026-12: close up the light copy's quarter of the faces read as mosaic) the full file's own shape too:
-    // the light copy was simplified from it with its skin kept, so the same bones drive it
-    const sk = (m as any).isSkinnedMesh, bs = (b[i] as any).isSkinnedMesh;
-    if (geo && sk === bs && (!sk || (m as any).skeleton.bones.length === (b[i] as any).skeleton.bones.length) && b[i].geometry.attributes.position) {
-      m.userData.loGeo ??= m.geometry;
-      m.geometry = b[i].geometry;
-    }
+    const src = b[i];
+    if (!geo || !src.geometry.attributes.position) return;
+    if (m instanceof THREE.SkinnedMesh && src instanceof THREE.SkinnedMesh) {
+      const joints = m.skeleton.bones;
+      if (joints.length !== src.skeleton.bones.length || joints.some((bone, j) => bone.name !== src.skeleton.bones[j].name)) return;
+      frames.set(m, { low: frames.get(m)?.low ?? frameOf(m), high: frameOf(src) });
+    } else if (m instanceof THREE.SkinnedMesh || src instanceof THREE.SkinnedMesh) return;
+    m.userData.loGeo ??= m.geometry;
+    setMeshDetail(m, src.geometry);
   });
   obj.userData.sharp = true;
   return true;
@@ -160,7 +185,8 @@ export function sharpen(obj: THREE.Object3D, full: THREE.Object3D, geo = false) 
 export function blur(obj: THREE.Object3D) {
   for (const m of meshes(obj)) {
     if (m.userData.loGeo) {
-      m.geometry = m.userData.loGeo;
+      setMeshDetail(m, m.userData.loGeo);
+      if (m instanceof THREE.SkinnedMesh) frames.delete(m);
       m.userData.loGeo = undefined;
     }
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as any[]) {

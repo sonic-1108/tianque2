@@ -8,6 +8,7 @@ import { ZONE_NAME, placed, zoneAt } from './explore';
 import { ERA, SEASONS } from './clock';
 import { addTitle, earn } from './play';
 import { save } from './progress';
+import { journeyVisit } from './journey';
 
 export interface PhotoPlace {
   /** the site's id when this is a 打卡 spot */
@@ -61,6 +62,7 @@ export function cardsDone(s: Sim) {
 /** a picture was taken here: the first at a site is its 打卡 (a little money, and titles as they add up) */
 export function checkIn(s: Sim, at: PhotoPlace) {
   if (!at.id) return null;
+  journeyVisit(s, { photo: at.id });
   const D = (s.progress.done ??= {}) as Record<string, number>;
   if (D[card(at.id)] !== undefined) return { first: false, n: cardsDone(s) };
   D[card(at.id)] = s.clock.day;

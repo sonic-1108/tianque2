@@ -3,11 +3,13 @@
 // own). Each model's textures are scaled down once as it loads, to a size the quality level allows: what's uploaded is
 // a quarter or a sixteenth as big, uploads stall the frame less, and memory stops running out.
 import * as THREE from 'three';
-import { gfxLevel, strongGpu } from './gfx';
+import { GFX, gfxLevel, strongGpu } from './gfx';
 
 /** the largest side a texture keeps: your own body gets more than everyone else's, props and beasts less */
 export function texCap(kind: 'me' | 'body' | 'prop') {
   const lv = gfxLevel();
+  if (kind === 'me' && GFX.pick === 'uhd') return 4096;
+  if (kind === 'body' && GFX.pick === 'uhd') return 2048;
   if (kind === 'me') return lv === 'low' ? 1024 : 2048;
   if (kind === 'body') return strongGpu() ? 2048 : lv === 'low' ? 512 : 1024;
   return strongGpu() ? 2048 : lv === 'high' ? 1024 : 512;

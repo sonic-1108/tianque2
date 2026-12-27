@@ -25,7 +25,9 @@ const FOG = {
   snow: C('#d3dae2'),
 };
 const SUN_NOON = C('#fff1d6'), SUN_LOW = C('#ffad66'), MOON = C('#9fb4ff');
-const tmp = new THREE.Color(), tmp2 = new THREE.Color();
+const tmp = new THREE.Color(), tmp2 = new THREE.Color(), fogPart = new THREE.Color();
+const dir = new THREE.Vector3(), moonDir = new THREE.Vector3();
+const shadowX = new THREE.Vector3(), shadowY = new THREE.Vector3();
 
 function starField() {
   const n = 1400;
@@ -101,7 +103,7 @@ export function Climate({ sim }: { sim: Sim }) {
     // the sun's (or at night the moon's) place
     const { elev, bearing } = sunAngles(c);
     const up = Math.max(0, elev);
-    const dir = new THREE.Vector3(Math.cos(bearing) * Math.cos(up), Math.sin(up), Math.sin(bearing) * Math.cos(up));
+    dir.set(Math.cos(bearing) * Math.cos(up), Math.sin(up), Math.sin(bearing) * Math.cos(up));
     const nightK = 1 - THREE.MathUtils.smoothstep(c.light, 0.02, 0.25);
     const low = 1 - THREE.MathUtils.smoothstep(elev, 0.05, 0.45); // dawn and dusk
     if (SKY.sky) {
@@ -111,26 +113,35 @@ export function Climate({ sim }: { sim: Sim }) {
       u.rayleigh.value = 1.4 - overcast * 0.9 + low * 0.8;
     }
     const flash = w.flash > 0 ? Math.max(0, Math.sin((w.flash / 0.35) * Math.PI * 3)) : 0;
+    moonDir.set(-Math.cos(bearing), 0.75, -Math.sin(bearing)).normalize();
     const L = sun.current;
     if (L) {
       // by night the light is the moon's: from the other side, pale and blue
-      const moonDir = new THREE.Vector3(-Math.cos(bearing), 0.75, -Math.sin(bearing)).normalize();
       const d = nightK > 0.5 ? moonDir : dir;
-      L.position.set(p[0] + d.x * 80, p[1] + d.y * 80, p[2] + d.z * 80);
-      target.position.set(p[0], p[1], p[2]);
+      // Snap only in the light's image plane. Sub-texel player movement should
+      // not make the edges of fences and roofs crawl across the ground.
+      const texel = 60 / shadowSize;
+      const at = target.position.set(p[0], p[1], p[2]);
+      shadowX.set(d.z, 0, -d.x).normalize();
+      shadowY.crossVectors(d, shadowX);
+      for (const axis of [shadowX, shadowY]) {
+        const x = at.dot(axis);
+        at.addScaledVector(axis, Math.round(x / texel) * texel - x);
+      }
+      L.position.copy(at).addScaledVector(d, 80);
       target.updateMatrixWorld();
       tmp.copy(SUN_NOON).lerp(SUN_LOW, low);
       L.color.copy(tmp).lerp(MOON, nightK);
       const day = 2.3 * THREE.MathUtils.smoothstep(c.light, 0, 0.18) * (1 - overcast * 0.72);
-      const moon = (c.festival?.name === '中秋' ? 0.55 : 0.38) * (1 - overcast * 0.8);
+      const moon = (c.festival?.name === '中秋' ? 0.6 : 0.46) * (1 - overcast * 0.8);
       L.intensity = (indoor ? Math.max(day, 0.6) : day + moon * nightK) + flash * 3;
     }
     const H = hemi.current;
     if (H) {
-      const k = 0.3 + 0.62 * THREE.MathUtils.smoothstep(c.light, 0, 0.3);
+      const k = 0.45 + 0.53 * THREE.MathUtils.smoothstep(c.light, 0, 0.3);
       H.intensity = (indoor ? 0.85 : k * (1 - overcast * 0.2)) + flash * 1.5;
-      H.color.set('#dfeeff').lerp(tmp2.set('#43557a'), nightK * 0.8);
-      H.groundColor.set('#4b5a33').lerp(tmp2.set('#151b14'), nightK * 0.8);
+      H.color.set('#dfeeff').lerp(tmp2.set('#62769c'), nightK * 0.8);
+      H.groundColor.set('#4b5a33').lerp(tmp2.set('#303442'), nightK * 0.8);
     }
     // the haze: its colour from the hour, closing in with the weather
     const fog = scene.fog as THREE.Fog | null;
@@ -139,10 +150,10 @@ export function Climate({ sim }: { sim: Sim }) {
       const wsum = rain + storm + fogW + snow;
       if (wsum > 0.01) {
         tmp2.setRGB(0, 0, 0)
-          .add(FOG.rain.clone().multiplyScalar(rain))
-          .add(FOG.storm.clone().multiplyScalar(storm))
-          .add(FOG.fog.clone().multiplyScalar(fogW))
-          .add(FOG.snow.clone().multiplyScalar(snow))
+          .add(fogPart.copy(FOG.rain).multiplyScalar(rain))
+          .add(fogPart.copy(FOG.storm).multiplyScalar(storm))
+          .add(fogPart.copy(FOG.fog).multiplyScalar(fogW))
+          .add(fogPart.copy(FOG.snow).multiplyScalar(snow))
           .multiplyScalar(1 / wsum)
           .lerp(FOG.night, nightK * 0.85);
         tmp.lerp(tmp2, Math.min(1, wsum));
@@ -178,7 +189,7 @@ export function Climate({ sim }: { sim: Sim }) {
     sky.moon.scale.setScalar(c.festival?.name === '中秋' ? 380 : 250);
     sky.moon.position.set(p[0] - Math.cos(bearing) * 2600, 1500, p[2] - Math.sin(bearing) * 2600);
     // what the rivers reflect: the sun (or the moon), the haze on the horizon, the sky overhead, the rain on them
-    WATER_U.uSunDir.value.copy(nightK > 0.5 ? new THREE.Vector3(-Math.cos(bearing), 0.75, -Math.sin(bearing)).normalize() : dir);
+    WATER_U.uSunDir.value.copy(nightK > 0.5 ? moonDir : dir);
     if (fog) WATER_U.uHorizon.value.copy(fog.color);
     WATER_U.uZenith.value.set('#5d8cbf').lerp(tmp2.set('#8a7aa0'), low * (1 - nightK) * 0.5).lerp(tmp2.set('#0a1424'), nightK).lerp(tmp2.set('#8e979f'), overcast * 0.7 * (1 - nightK));
     WATER_U.uNight.value = nightK;
@@ -191,7 +202,7 @@ export function Climate({ sim }: { sim: Sim }) {
     // rain darkens the blades (the seasons and the snow are in their shader)
     if (GRASS.mat) GRASS.mat.color.setScalar(1 - w.wet * 0.2);
     // characters fade toward the dark at night (lamps and fires still light them)
-    TQ_DARK.value = indoor ? 0 : nightK * 0.32;
+    TQ_DARK.value = indoor ? 0 : nightK * 0.25;
   });
   return (
     <>

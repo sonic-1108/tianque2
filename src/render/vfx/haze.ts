@@ -237,7 +237,11 @@ class Haze {
 
   /** draws the map; returns false when nothing is bending (the effect then reads an empty map) */
   render(gl: THREE.WebGLRenderer, camera: THREE.Camera, w: number, h: number) {
-    const W = Math.max(64, Math.round(w / 2)), H = Math.max(64, Math.round(h / 2));
+    // Post samples only while uOn is set. Do not clear a full render target
+    // every frame in quiet scenes. The very first call still creates a texture.
+    if (!this.active && this.rt) return false;
+    const ratio = Math.min(.5, 1280 / Math.max(1, w, h));
+    const W = Math.max(64, Math.round(w * ratio)), H = Math.max(64, Math.round(h * ratio));
     if (!this.rt) {
       this.rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false });
     } else if (this.rt.width !== W || this.rt.height !== H) this.rt.setSize(W, H);

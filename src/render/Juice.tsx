@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Sim, SimEvent, VCmd } from '../game/sim';
 import { PLAYER, ULT_CHARGE } from '../game/sim';
+import { gfxLevel } from './gfx';
 import { BAR_R } from '../game/progress';
 import { PARTICLE_FLOOR, VFXSystem } from './vfx/VFXSystem';
 import { SURF_LOOK, surfaceAt, type Surf } from './env/surface';
@@ -76,6 +77,7 @@ export const JUICE_VFX: { v: VFXSystem | null } = { v: null };
 export function Juice({ sim }: { sim: Sim }) {
   const vfx = useMemo(() => new VFXSystem(), []);
   const size = useThree((s) => s.size);
+  const dpr = useThree((s) => s.viewport.dpr);
   const camera = useThree((s) => s.camera);
   const trail = useMemo(() => vfx.createTrail('#dff3ff', { lifetime: 0.24, samples: 30 }), [vfx]);
   const trailCol = useRef('');
@@ -94,6 +96,10 @@ export function Juice({ sim }: { sim: Sim }) {
   const seen = useRef(new WeakSet<Fx>());
   const stepT = useRef(0);
   const lastT = useRef(sim.time);
+  const edge = useMemo(() => ({
+    hilt: new THREE.Vector3(), tip: new THREE.Vector3(), previous: new THREE.Vector3(),
+    motion: new THREE.Vector3(), active: false, angle: undefined as number | undefined,
+  }), []);
   const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3() }), []);
   // sim keys -> effect handles (dragons, spectral charges, cages)
   const keys = useRef(new Map<number, number>());
@@ -105,7 +111,7 @@ export function Juice({ sim }: { sim: Sim }) {
   const lookRoot = useMemo(() => new THREE.Group(), []);
   const watches = useMemo(() => Array.from({ length: 8 }, buildWatch), []);
   const glyphsSent = useRef(new Set<number>());
-  useEffect(() => vfx.setViewportHeight(size.height), [vfx, size.height]);
+  useEffect(() => vfx.setViewportHeight(size.height * dpr), [vfx, size.height, dpr]);
   useEffect(() => void ((globalThis as any).__T2_VFX = JUICE_VFX.v = vfx), [vfx]); // for the effect tests (and EnvFx)
   useEffect(() => {
     PARTICLE_FLOOR.at = (x, z) => sim.floorAt(x, z); // particles land on the real ground
@@ -128,6 +134,27 @@ export function Juice({ sim }: { sim: Sim }) {
 
   useFrame((state, dt) => {
     const p = sim.player;
+    const sdt = Math.max(0, Math.min(0.1, sim.time - lastT.current));
+    lastT.current = sim.time;
+    vfx.setDetail(gfxLevel());
+    // Sample the animated sockets once. Project the real cut into camera space
+    // so its contact streak follows the swing instead of a random rotation.
+    const has = !!(swordSockets.base && swordSockets.tip);
+    const swinging = has && p.hp > 0 && (p.act === 'attack' || p.act === 'cast');
+    edge.angle = undefined;
+    if (has) {
+      swordSockets.base!.getWorldPosition(edge.hilt);
+      swordSockets.tip!.getWorldPosition(edge.tip);
+      if (edge.active && swinging) {
+        const delta = edge.motion.subVectors(edge.tip, edge.previous);
+        if (delta.lengthSq() < 9) {
+          delta.transformDirection(camera.matrixWorldInverse);
+          if (delta.x * delta.x + delta.y * delta.y > .04) edge.angle = Math.atan2(delta.y, delta.x);
+        }
+      }
+      edge.previous.copy(edge.tip);
+    }
+    edge.active = swinging;
     const near = (x: number, z: number, r = 70) => Math.abs(x - p.pos[0]) < r && Math.abs(z - p.pos[2]) < r;
     for (const e of sim.events.splice(0)) handle(e, near(e.x, e.z, 45));
     for (const c of sim.vq.splice(0)) run(c);
@@ -155,7 +182,7 @@ export function Juice({ sim }: { sim: Sim }) {
       }
     vfx.emperor.imperial.setView(camera.position, v.d.set(p.pos[0], p.pos[1] + 1.2, p.pos[2]));
     vfx.kit.cam.copy(camera.position);
-    drawProjectiles(state.clock.elapsedTime, dt);
+    drawProjectiles(sim.time, sdt);
     // what's on people: rage, the golden bell, daydreams, being pinned or sealed
     for (const f of sim.fighters) {
       if (f.hp <= 0 || !near(f.pos[0], f.pos[2], 50)) continue;
@@ -186,8 +213,7 @@ export function Juice({ sim }: { sim: Sim }) {
     } else ultAcc.current = 0;
     // the player's blade leaves a ribbon while it swings, in the colour of the house whose move it is (a plain swing:
     // the hero's own colour; the 散人's: a cold white)
-    const swinging = p.act === 'attack' || p.act === 'cast';
-    if (swordSockets.base && swordSockets.tip && swinging) {
+    if (swinging) {
       const mv = p.act === 'cast' && p.run ? SKILLS[p.run.id] : undefined;
       // a forged weapon's plain cuts trail its element's light, brighter as it climbs the stages
       const fc = !mv ? forgedColor(sim) : null;
@@ -197,36 +223,26 @@ export function Juice({ sim }: { sim: Sim }) {
         trailCol.current = col + boost;
         trail.setColor(col, boost);
       }
-      swordSockets.base.getWorldPosition(v.c);
-      swordSockets.tip.getWorldPosition(v.d);
-      trail.emitting = true;
-      trail.update(dt, v.c, v.d, state.clock.elapsedTime);
-    } else {
-      trail.emitting = false;
-      trail.update(dt, null, null, state.clock.elapsedTime);
     }
+    trail.emitting = swinging;
+    trail.update(sdt, edge.hilt, edge.tip, sim.time);
     // a forged weapon's motes and its fifth stage's 异象 (forgedLook.ts); else the house's own light (weaponLook.ts):
     // motes drifting off the steel, and on every new cut its flourish and a flare of the halo
     if (p.hp > 0 && Math.hypot(p.pos[0] - camera.position.x, p.pos[2] - camera.position.z) < 60) {
-      const has = !!(swordSockets.base && swordSockets.tip);
-      if (has) {
-        swordSockets.base!.getWorldPosition(v.c);
-        swordSockets.tip!.getWorldPosition(v.d);
-      }
-      weaponMotes(vfx, sim, has ? v.c : null, has ? v.d : null, dt);
+      weaponMotes(vfx, sim, has ? edge.hilt : null, has ? edge.tip : null, sdt);
       if (has && !wielded(sim.progress)) {
         const sig = sigOf(heroOf(sim.progress.hero)?.model ?? 'wanderer_m.glb');
-        sigMotes(vfx, sig, v.c, v.d, dt);
+        sigMotes(vfx, sig, edge.hilt, edge.tip, sdt);
         const cut = p.act === 'attack' && (lastAct.current !== 'attack' || p.actT < lastActT.current - 0.05);
         if (cut) {
-          sigSwing(vfx, sig, v.c, v.d);
+          sigSwing(vfx, sig, edge.hilt, edge.tip);
           sigFlare.v = 1;
         }
       }
     }
     lastAct.current = p.act;
     lastActT.current = p.actT;
-    sigFlare.v = Math.max(0, sigFlare.v - dt * 3);
+    sigFlare.v = Math.max(0, sigFlare.v - sdt * 3);
     // footsteps
     if (p.act === 'run' && p.grounded) {
       stepT.current -= dt * Math.max(0.6, Math.hypot(p.vel[0], p.vel[2]) / 6);
@@ -244,9 +260,6 @@ export function Juice({ sim }: { sim: Sim }) {
       material.color.setHex(snow ? 0x73d9fa : 0xffd36a);
       material.opacity = 0.16 + Math.sin(state.clock.elapsedTime * 2) * 0.06;
     }
-    // effects run on the sim's clock, so they stay in step with the blows they show (and freeze with hit-stop)
-    const sdt = Math.max(0, Math.min(0.1, sim.time - lastT.current));
-    lastT.current = sim.time;
     vfx.update(sdt);
     if (photo.on || labelsOff.v) {
       vfx.labels(!photo.on);
@@ -262,7 +275,7 @@ export function Juice({ sim }: { sim: Sim }) {
     if ((pr.delay ?? 0) > 0 || pr.stuck !== undefined || Math.abs(pr.pos[0] - sim.player.pos[0]) > 80) return;
     // a ribbon only where the shot is a streak (a dart, an arrow, qi, a sword); a thing in flight trails its own
     const st = shotTrailStyle(pr.look, pr.radius ?? 0.3);
-    shotMotes(pr);
+    if (dt > 0) shotMotes(pr);
     if (!st) return;
     const id = pr.id ?? -1;
     let tr = shotTrails.find((x) => x.id === id);
@@ -495,7 +508,10 @@ export function Juice({ sim }: { sim: Sim }) {
         v.b.set(e.x - (att?.pos[0] ?? e.x), 0, e.z - (att?.pos[2] ?? e.z)).normalize();
         // (poison, bleeding and burning tick on them as their own motes: no blow, thud or shake for a tick)
         if (e.skill?.startsWith('dot:')) return;
-        vfx.hitImpact(v.a, v.b, !!e.heavy, e.to === PLAYER ? '#ff3b2b' : e.color ?? '#ffb347', !!(e.skill && LOOKS[e.skill]));
+        const plain = e.id === PLAYER && !e.skill;
+        const tint = plain ? forgedColor(sim) ?? heroOf(sim.progress.hero)?.color ?? '#b7e4ff' : e.color;
+        vfx.hitImpact(v.a, v.b, !!e.heavy, e.to === PLAYER ? '#ff3b2b' : tint ?? '#ffb347',
+          !!(e.skill && LOOKS[e.skill]), e.id === PLAYER ? edge.angle : undefined, !!e.crit && e.id === PLAYER);
         sfx(e.heavy ? 'hitHeavy' : 'hitLight');
         if (e.to === PLAYER) juice.trauma = Math.min(1, juice.trauma + (e.heavy ? 0.45 : 0.2));
         else if (e.id === PLAYER) {

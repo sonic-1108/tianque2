@@ -2,7 +2,7 @@ import { Hansi } from './Hansi';
 import { KuhanLava } from './KuhanLava';
 // The 3D view: steps the sim every frame, puts the camera over the player's shoulder, draws the world and everyone in it.
 import { coop, guestStep, hostAfterStep } from '../net/coop';
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLREF, gfxFrame, useGfx } from './gfx';
 import { arrive, BOOT, firstLight, HOLD, warm } from './boot';
@@ -22,7 +22,7 @@ import { stepWorld } from '../net/world';
 import { outfitBody } from '../game/wardrobe';
 import { Others } from './Others';
 import { Team } from './Team';
-import { readInput, takeMouse, took, heldKey } from '../input';
+import { readInput, takeMouse, took, heldKey, ui } from '../input';
 import { World } from './World';
 import { Rig } from './Rig';
 import { HouseFx } from './HouseFx';
@@ -38,30 +38,33 @@ export const cam = { yaw: 0, pitch: 0.22, dist: 4.2 };
 export const talkCam = { blend: 0, id: -1, side: 1, a: new THREE.Vector3(), b: new THREE.Vector3() };
 export const look = { on: false, id: -1, yaw: 0, pitch: 0.05, dist: 0.85, blend: 0, head: new THREE.Vector3(), name: '' };
 (globalThis as any).__T2_LOOK = look;
-const heads = new Map<number, THREE.Object3D | null>();
-const tops = new Map<number, THREE.Object3D | null>();
+const heads = new WeakMap<THREE.Object3D, THREE.Object3D | null>();
+const tops = new WeakMap<THREE.Object3D, THREE.Object3D | null>();
+let followHeading = 0;
 const tmpTop = new THREE.Vector3();
+const viewTarget = new THREE.Vector3(), viewEye = new THREE.Vector3(), talkMid = new THREE.Vector3();
+const boomGoal = new THREE.Vector3();
 /** where a body's head is: its head bone if the rig has one, else a guess from its height */
 function headOf(sim: Sim, id: number, out: THREE.Vector3) {
   const f = sim.fighters[id];
   const obj = (globalThis as any).__T2_OBJ?.[id] as THREE.Object3D | undefined;
-  let b = heads.get(id);
+  let b = obj && heads.get(obj);
   if (obj && (b === undefined || (b && !b.parent))) {
     b = null;
     obj.traverse((o) => {
       if (!b && (o as any).isBone && /head/i.test(o.name) && !/top|end|neck/i.test(o.name)) b = o;
     });
-    heads.set(id, b);
+    heads.set(obj, b);
     // the crown (a rig's HeadTop_End): the eyes are about a third of the way up from the head bone to it
     let t: THREE.Object3D | null = null;
     (b as THREE.Object3D | null)?.traverse((o) => {
       if (!t && o !== b && /top|end/i.test(o.name)) t = o;
     });
-    tops.set(id, t);
+    tops.set(obj, t);
   }
   if (b) {
     b.getWorldPosition(out);
-    const t = tops.get(id);
+    const t = obj && tops.get(obj);
     if (t) {
       t.getWorldPosition(tmpTop);
       out.lerp(tmpTop, 0.35);
@@ -197,14 +200,15 @@ function Loop({ sim }: { sim: Sim }) {
     }
     const m = takeMouse();
     // V: look at a face, and V again (or a step) to come back
-    if (took('KeyV')) {
+    if (took('KeyV') && !ui.open) {
       if (look.on) look.on = false;
       else {
-        look.id = pickLook(sim);
+        look.id = heldKey('AltLeft') || heldKey('AltRight') ? sim.player.id : pickLook(sim);
         const t = sim.fighters[look.id];
         look.on = true;
         // start in front of the face, a little to one side
-        look.yaw = t.yaw + (look.id === sim.player.id ? 0 : 0) + 0.35;
+        followHeading = t.yaw;
+        look.yaw = t.yaw + 0.28;
         look.pitch = 0.04;
         look.dist = look.id === sim.player.id ? 0.95 : 0.85;
         look.name = (t as any).name ?? '';
@@ -212,7 +216,11 @@ function Loop({ sim }: { sim: Sim }) {
     }
     if (look.on && (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].some(heldKey) || !sim.fighters[look.id] || sim.fighters[look.id].hp <= 0)) look.on = false;
     if (look.on) {
-      look.yaw -= m.dx * 0.004;
+      // Follow a pedestrian's turn without discarding the viewer's orbit angle.
+      const turn = sim.fighters[look.id].yaw - followHeading;
+      const follow = Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
+      followHeading += follow;
+      look.yaw += follow - m.dx * .004;
       look.pitch = Math.max(-0.5, Math.min(0.8, look.pitch + m.dy * 0.003));
       look.dist = Math.max(0.45, Math.min(2.4, look.dist + m.wheel * 0.0012));
     } else {
@@ -220,7 +228,7 @@ function Loop({ sim }: { sim: Sim }) {
       cam.pitch = Math.max(-0.35, Math.min(1.2, cam.pitch + m.dy * 0.0025));
       cam.dist = Math.max(1.4, Math.min(14, cam.dist + m.wheel * 0.004));
     }
-    look.blend += ((look.on ? 1 : 0) - look.blend) * Math.min(1, dt * 5);
+    look.blend += ((look.on ? 1 : 0) - look.blend) * (1 - Math.exp(-5.5 * dt));
     const turbo = (globalThis as any).__T2_TURBO ?? 1;
     // hit-stop: the world all but freezes for a few hundredths when the player's blow lands
     let sdt = dt;
@@ -262,7 +270,7 @@ function Loop({ sim }: { sim: Sim }) {
     const tx = p[0] + Math.cos(cam.yaw) * sh;
     const tz = p[2] - Math.sin(cam.yaw) * sh;
     const ty = p[1] + 1.58 + near * 0.06;
-    const want = new THREE.Vector3(
+    const want = boomGoal.set(
       tx + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist,
       ty + Math.sin(cam.pitch) * cam.dist,
       tz + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist,
@@ -330,37 +338,41 @@ function Loop({ sim }: { sim: Sim }) {
     scope.current += ((scoped ? 1 : 0) - scope.current) * Math.min(1, dt * 10);
     if (scope.current > 0.01) {
       const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
-      const eye = new THREE.Vector3(p[0] + fx * 0.25, p[1] + 1.62, p[2] + fz * 0.25);
+      const eye = viewEye.set(p[0] + fx * 0.25, p[1] + 1.62, p[2] + fz * 0.25);
       camera.position.lerp(eye, scope.current);
       camera.lookAt(eye.x + fx * 20, eye.y - Math.sin(cam.pitch - 0.25) * 6, eye.z + fz * 20);
     }
     // 端详: round to the face, close, a narrow lens; blended so it glides in and out
     if (look.blend > 0.002 && sim.fighters[look.id]) {
       const h = headOf(sim, look.id, look.head);
-      const eye = new THREE.Vector3(
+      const eye = viewEye.set(
         h.x + Math.sin(look.yaw) * Math.cos(look.pitch) * look.dist * -1,
         h.y + Math.sin(look.pitch) * look.dist,
         h.z + Math.cos(look.yaw) * Math.cos(look.pitch) * look.dist * -1,
       );
       const k = look.blend * look.blend * (3 - 2 * look.blend);
       camera.position.lerp(eye, k);
-      const at = new THREE.Vector3(tx, ty, tz).lerp(h, k);
+      const at = viewTarget.set(tx, ty, tz).lerp(h, k);
       camera.lookAt(at);
     }
     // talking (F by a villager): a two-shot that glides in from beside the pair, the one speaking over your shoulder,
     // both heads in frame; it eases out when the talk ends
     const tk = sim.dialog >= 0 && sim.fighters[sim.dialog] && !look.on ? 1 : 0;
-    talkCam.blend += (tk - talkCam.blend) * Math.min(1, dt * (tk ? 2.6 : 4));
+    talkCam.blend += (tk - talkCam.blend) * (1 - Math.exp(-dt * (tk ? 3 : 4.5)));
     if (talkCam.blend > 0.002) {
-      if (tk) talkCam.id = sim.dialog;
+      if (tk && talkCam.id !== sim.dialog) {
+        talkCam.id = sim.dialog;
+        const me = sim.player.pos, them = sim.fighters[sim.dialog].pos;
+        talkCam.side = (them[0] - me[0]) * Math.cos(cam.yaw) - (them[2] - me[2]) * Math.sin(cam.yaw) < 0 ? -1 : 1;
+      }
       const o = sim.fighters[talkCam.id];
       if (o) {
         const me = headOf(sim, sim.player.id, talkCam.a), them = headOf(sim, talkCam.id, talkCam.b);
-        const mid = me.clone().lerp(them, 0.55);
+        const mid = talkMid.copy(me).lerp(them, 0.55);
         const dx = them.x - me.x, dz = them.z - me.z, L = Math.hypot(dx, dz) || 1;
         // from behind your shoulder, off to the side, a little above the eyes
         const side = talkCam.side;
-        const eye = new THREE.Vector3(
+        const eye = viewEye.set(
           me.x - (dx / L) * 1.6 + (-dz / L) * side * 1.25,
           Math.max(me.y, them.y) + 0.25,
           me.z - (dz / L) * 1.6 + (dx / L) * side * 1.25,
@@ -369,9 +381,9 @@ function Loop({ sim }: { sim: Sim }) {
         // a slow push in over the first seconds
         eye.lerp(mid, Math.min(0.18, sim.talkT * 0.06) * k);
         camera.position.lerp(eye, k);
-        camera.lookAt(new THREE.Vector3(tx, ty, tz).lerp(mid, k));
+        camera.lookAt(viewTarget.set(tx, ty, tz).lerp(mid, k));
       }
-    } else talkCam.side = Math.random() < 0.5 ? 1 : -1;
+    } else if (!tk) talkCam.id = -1;
     const fov = 62 + juice.kick - scope.current * 40 - look.blend * 30 - talkCam.blend * 22;
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov;
@@ -380,6 +392,10 @@ function Loop({ sim }: { sim: Sim }) {
   }, -1);
   return null;
 }
+
+// The HUD ticks ten times a second. A rig follows its actor in useFrame and
+// needs new props only if the simulation replaces that actor or its team/model.
+const Actor = memo(({ sim, id }: { sim: Sim; id: number; actor: Sim['fighters'][number]; team: string }) => <Rig sim={sim} id={id} />);
 
 export function Scene({ sim, version }: { sim: Sim; version: number }) {
   void version; // bumps when the player's body changes (a hero picked)
@@ -390,7 +406,7 @@ export function Scene({ sim, version }: { sim: Sim; version: number }) {
       <KuhanLava sim={sim} />
       <Hansi sim={sim} />
       {sim.fighters.filter((f) => giantOf(f)?.look !== 'beast' && giantOf(f)?.look !== 'serpent').map((f) => (
-        <Rig key={`${f.id}:${f.model}`} sim={sim} id={f.id} />
+        <Actor key={`${f.id}:${f.model}`} sim={sim} id={f.id} actor={f} team={f.team} />
       ))}
       <GiantBeasts sim={sim} />
       <GiantSerpent sim={sim} />

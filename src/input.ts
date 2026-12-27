@@ -85,7 +85,7 @@ export function readInput(camYaw: number): InputState {
   const st: InputState = {
     move: [x, y],
     camYaw,
-    attack: took('Mouse0') || took('KeyJ'),
+    attack: took('Mouse0'),
     dodge: took('ShiftLeft') || took('ShiftRight') || took('Mouse2'),
     jump: took('Space'),
     interact: took('KeyF'),

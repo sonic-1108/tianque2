@@ -753,15 +753,23 @@ export function questTarget(sim: { progress: { quest: { idx: number; state: stri
     const n = NPCS.find((x) => x.role === q.giver)!;
     return [n.x, n.z];
   }
+  // Follow a walking villager rather than the spot where they first appeared.
+  const goal = q.goal;
+  if (goal.type === 'folk' || goal.type === 'villageGame') {
+    const name = goal.type === 'folk' ? goal.name : VILLAGE_GAMES[goal.game].keeper;
+    const actor = sim.fighters?.find(f => f.team === 'npc' && f.name === name && f.hp > 0 && !f.away && !f.benched);
+    if (actor && actor.pos[0] < 3000 && actor.pos[2] < 3000) return [actor.pos[0], actor.pos[2]];
+  }
   // 镇魔四印: the nearest giant not yet beaten again
   if (q.goal.type === 'giants' && sim.fighters) {
     const P = sim.progress as any;
+    const me = sim.fighters[0]?.pos;
     let best: [number, number] | null = null, bd = Infinity;
     for (const f of sim.fighters) {
       const k = f.giant?.key;
       if (!k || !(q.goal as any).keys.includes(k) || P.done?.['seal:' + k]) continue;
       const [x, z] = f.giant.denHome ?? f.home ?? [f.pos[0], f.pos[2]];
-      const d = Math.hypot(x, z);
+      const d = Math.hypot(x - (me?.[0] ?? 0), z - (me?.[2] ?? 0));
       if (d < bd) (bd = d), (best = [x, z]);
     }
     return best;

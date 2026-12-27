@@ -64,6 +64,7 @@ export function signHeld(held: THREE.Object3D[] | undefined, sig: Sig | null) {
     });
 }
 
+const defaultBase = new THREE.Vector3(0, .15, 0), defaultTip = new THREE.Vector3(0, .7, 0);
 let glowTexture: THREE.Texture | null = null;
 function glowTex() {
   if (glowTexture) return glowTexture;
@@ -93,14 +94,14 @@ export function sigHalo(host: THREE.Object3D | undefined, base: THREE.Object3D |
     halo.userData.halo = true;
     host.add(halo);
   }
-  const a = base?.position ?? new THREE.Vector3(0, 0.15, 0), b = tip?.position ?? new THREE.Vector3(0, 0.7, 0);
+  const a = base?.position ?? defaultBase, b = tip?.position ?? defaultTip;
   halo.position.copy(a).add(b).multiplyScalar(0.5);
   const len = Math.max(0.3, a.distanceTo(b));
   const breathe = 0.85 + 0.15 * Math.sin(t * 2.4);
   halo.scale.setScalar(len * (0.9 + 0.5 * flare) * breathe);
   const m = halo.material as THREE.SpriteMaterial;
   m.color.set(sig.color);
-  m.opacity = 0.22 + 0.45 * flare;
+  m.opacity = 0.12 + 0.38 * flare;
   halo.visible = true;
 }
 

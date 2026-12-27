@@ -462,6 +462,7 @@ export interface Way {
   x: number;
   z: number;
   label: string;
+  follow?: number; // a villager can walk away while the player is en route
 }
 export const wayOf = (s: Sim): Way | null => (s as any).way ?? null;
 export function setWay(s: Sim, w: Way | null) {
@@ -505,7 +506,15 @@ export function wayList(s: Sim, folk: Folk): Way[] {
 /** standing at it: the waypoint goes */
 export function stepWay(s: Sim) {
   const w = wayOf(s), p = s.player.pos;
-  if (w && s.indoor < 0 && Math.hypot(w.x - p[0], w.z - p[2]) < 12) {
+  if (!w) return;
+  if (w.follow !== undefined) {
+    const f = s.fighters[w.follow];
+    if (f?.team === 'npc' && f.hp > 0 && Math.abs(f.pos[0]) < 3000 && Math.abs(f.pos[2]) < 3000) {
+      w.x = f.pos[0];
+      w.z = f.pos[2];
+    }
+  }
+  if (s.indoor < 0 && Math.hypot(w.x - p[0], w.z - p[2]) < (w.follow === undefined ? 12 : 2.5)) {
     s.toast(`到了：${w.label}`);
     setWay(s, null);
   }

@@ -6,9 +6,10 @@ import type { Sim } from '../game/sim';
 import { AFFINITY, EL, ELS, FORM_NAME, FORM_OF, GRADE_NAME, LINE_FORM, MATS, PAIRED, RESONANCE, STAGES, TIERS, nextTier, prevTier, fwArt, fwId, fwName, formOf, holdsLine, matId, matName, recipe, BASE_MATS, type El, type Form } from '../game/mats';
 import { fwBlock, fwForge, houseOf, ownedStage, wielded } from '../game/forge';
 import { GEAR, SLOT_NAME, equipped, forge, forgeBlock, gearName, owned, wear, type Slot } from '../game/jianghu';
+import { BladeGallery } from './BladeGallery';
 import { bag, purse } from '../game/play';
 
-type Tab = 'atlas' | 'mats' | 'armor' | 'old';
+type Tab = 'gallery' | 'atlas' | 'mats' | 'armor' | 'old';
 
 /** a weapon drawn as a silhouette in its element's light; the stages add glow, runes and a halo */
 export function WeaponGlyph({ form, el, n, size = 56 }: { form: Form; el: El; n: number; size?: number }) {
@@ -216,12 +217,13 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
         </header>
         <nav className="atlas-tabs" aria-label="铁铺分类">
           {([
-            ['atlas', '兵器 · 品级'], ['mats', '材料与来源'], ['armor', '护甲 · 佩饰 · 鞋履'], ['old', '旧兵与奖赏'],
+            ['atlas', '兵器 · 品级'], ['gallery', '赏兵'], ['mats', '材料与来源'], ['armor', '护甲 · 佩饰 · 鞋履'], ['old', '旧兵与奖赏'],
           ] as [Tab, string][]).map(([key, name]) => (
             <button type="button" key={key} aria-pressed={tab === key} onClick={() => { setTab(key); setNotice(''); }}>{name}</button>
           ))}
         </nav>
         <div className="atlas-content">
+          {tab === 'gallery' && <BladeGallery model={sim.player.model} />}
           {tab === 'atlas' && (
             <div className="atlas-body">
               <div className="atlas-catalog">
@@ -292,7 +294,7 @@ export function Atlas({ sim, make, onClose }: { sim: Sim; make: boolean; onClose
           )}
         </div>
         <footer className="atlas-footer">
-          <span role="status">{notice || (make ? '张大锤在此打造、升级与换兵器' : '图谱查阅 · 已拥有武器可随时换装')}</span>
+          <span role="status">{tab === 'gallery' ? '门派兵器外观展示 · 不改变已佩戴的装备' : notice || (make ? '张大锤在此打造、升级与换兵器' : '图谱查阅 · 已拥有武器可随时换装')}</span>
           <button type="button" className="atlas-plain" onClick={onClose}>离开 · Esc</button>
         </footer>
       </div>
