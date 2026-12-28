@@ -13,6 +13,7 @@ import { bmBeaten, bmDealt, bmTaken, bmThink, bmTick, bmWon } from './bossmind';
 import { freezes, regionAt } from './outer';
 import { REGION_FOLK } from './regions';
 import { LAND_SHOE } from './shoes';
+import { beginCrossing, stepCrossing, type Crossing } from './odyssey';
 import { ashore, makeMounts, mountWades, rideMul, sailBlocked, sailFloor, sailing, stepMounts } from './mounts';
 import { makeSnow, snowSpeed, stepSnow, type SnowState } from './snow';
 import { makeHanzhong } from './hanzhong';
@@ -151,6 +152,7 @@ export interface VCmd {
 }
 
 export class Sim {
+  crossing: Crossing | null = null;
   /** how near a foe must come to see you (1, or less in 夜行衣 by night) */
   seenK = 1;
   fighters: Fighter[] = [];
@@ -334,6 +336,7 @@ export class Sim {
     {
       const r = ROOMS[id];
       if (!r) return;
+      if (r.vista && !beginCrossing(this,r)) return;
       if (r.theme === 'home' && !this.progress.home) {
         this.toast('门锁着。门口的木牌上写着：空宅出售，三百文。');
         return;
@@ -369,8 +372,10 @@ export class Sim {
     if (r.theme === 'trial' && this.end.tower) endTower(this, 'left');
     const fx = Math.sin(r.doorYaw), fz = Math.cos(r.doorYaw); // the way out of the door
     const x = r.door[0] + fx * 0.8, z = r.door[1] + fz * 0.8;
-    p.pos = [x, groundHeight(x, z), z];
-    p.yaw = Math.atan2(-fx, -fz);
+    const back = r.vista && this.crossing;
+    p.pos = back ? back.origin : [x, groundHeight(x, z), z];
+    p.yaw = back ? back.yaw : Math.atan2(-fx, -fz);
+    this.crossing = null;
     this.camSnap = p.yaw;
     this.indoor = -1;
     p.vel = [0, 0, 0];
@@ -1416,7 +1421,7 @@ export class Sim {
       const ride = this.riding >= 0 ? rideMul(this, this.animals[this.riding]) * (policyNow(this)?.ride ?? 1) * (1 + G.ride) : sailing(this) ? 1.75 : 1;
       // (a 糖葫芦 and a 神行符 don't add up: the stronger one counts; sure-footed boots on 雪岭 never slow)
       const boost = Math.max(B.speed > 0 ? 1.25 : 1, B.haste > 0 ? 1.4 : 1);
-      (pl as any).spdMul = boost * ride * (1 + G.spd) * (1 + xwOf(this.progress).spd) * (lhMods(this)?.spd ?? 1) * kitSpeed(pl) * twSpd(this, pl) * (this.riding >= 0 ? 1 : G.snow ? Math.max(1, snowSpeed(this, pl)) : snowSpeed(this, pl));
+      (pl as any).spdMul = boost * ride * (this.crossing?.flow ? 1.55 : 1) * (1 + G.spd) * (1 + xwOf(this.progress).spd) * (lhMods(this)?.spd ?? 1) * kitSpeed(pl) * twSpd(this, pl) * (this.riding >= 0 ? 1 : G.snow ? Math.max(1, snowSpeed(this, pl)) : snowSpeed(this, pl));
       if (this.riding >= 0) {
         const a = this.animals[this.riding];
         const sp = Math.hypot(pl.vel[0], pl.vel[2]);
@@ -1526,6 +1531,7 @@ export class Sim {
         if (dd < 1.7 && dd < nearD) this.door = -2;
       } else
         for (const r of ROOMS) {
+          if (r.vista) continue;
           if (r.theme === 'home' && !this.progress.home) continue; // locked: the sale board takes F
           const dd = Math.hypot(pl.pos[0] - r.door[0], pl.pos[2] - r.door[1]);
           if (dd < 2.2 && dd < nearD) this.door = r.id;
@@ -1539,6 +1545,7 @@ export class Sim {
           nearD = this.dist(f, pl);
         }
     }
+    if (this.crossing) stepCrossing(this,dt);
     this.questCheck();
     this.toasts = this.toasts.filter((t) => t.t > 0);
   }

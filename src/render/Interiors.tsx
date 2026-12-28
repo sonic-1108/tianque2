@@ -1,6 +1,8 @@
 // The rooms you can walk into (game/interiors.ts): floor, walls, beams, glowing paper windows, hanging lanterns and
 // each room's furniture, built from shapes and merged per material. Only the room the player is in is drawn, with its
 // own warm lamps. Every piece of furniture here has the footprint FURN gives it (that's what blocks).
+import { makeVista } from './vista';
+import { useGfx } from './gfx';
 import { dgById } from '../game/dungeonLayout';
 import { DungeonScene } from './Dungeons';
 import { LairScene } from './Lairs';
@@ -451,6 +453,16 @@ function buildRoom(r: Room) {
 }
 
 /** the lit room the player is in (null outside): its shapes, its lamps, the map on 石伯's wall */
+function Panorama({sim,room}:{sim:Sim;room:Room}) {
+  const lv=useGfx();
+  const view=useMemo(()=>makeVista(room.vista!,lv),[room,lv]);
+  useFrame((_, dt) => {
+    if (sim.crossing) view.update(Math.min(dt, 0.05), sim.crossing, sim.player.pos[0] - room.ox, sim.player.pos[2] - room.oz);
+  });
+  useEffect(()=>()=>view.dispose(),[view]);
+  return <primitive object={view.scene} position={[room.ox,0,room.oz]} />;
+}
+
 export function Interiors({ sim }: { sim: Sim }) {
   const [room, setRoom] = useState(-1);
   const last = useRef(-1);
@@ -462,7 +474,8 @@ export function Interiors({ sim }: { sim: Sim }) {
   });
   const r = room >= 0 ? ROOMS[room] : null;
   const dungeon = !!r && (!!dgById(r.theme) || r.theme === 'twin');
-  const parts = useMemo(() => (r && !r.realm && !r.lair && !dungeon ? buildRoom(r) : null), [r, dungeon]);
+  const parts = useMemo(() => (r && !r.vista && !r.realm && !r.lair && !dungeon ? buildRoom(r) : null), [r, dungeon]);
+  if (r?.vista) return <Panorama key={r.id} room={r} sim={sim} />;
   if (r?.lair) return <LairScene key={r.id} room={r} sim={sim} />;
   if (r?.realm) return <Suspense fallback={<RealmWait sim={sim} />}><RealmScene room={r} sim={sim} /></Suspense>;
   if (r && r.theme === 'twin') return <TwinScene room={r} sim={sim} />;

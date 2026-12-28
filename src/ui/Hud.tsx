@@ -25,6 +25,7 @@ import { WORLD_R } from '../game/world';
 import { INNER_R, ROADS } from '../game/layout';
 import { OUTER_ROADS, TOWNS } from '../game/outer';
 import { PLACES } from '../game/places';
+import { points, ridgeX, bestKey } from '../game/odyssey';
 import { ROOMS } from '../game/interiors';
 import { NPCS, QUESTS, questTarget } from '../game/quests';
 import { VILLAGE_GAMES } from '../game/villagePlay';
@@ -56,7 +57,7 @@ function Minimap({ sim }: { sim: Sim }) {
       const g = c.getContext('2d')!;
       const S = c.width;
       const p = sim.player.pos;
-      const sc = S / (MM_R * 2);
+      const sc = S / (sim.crossing ? 174 : MM_R * 2);
       const X = (x: number) => S / 2 + (x - p[0]) * sc;
       const Z = (z: number) => S / 2 + (z - p[2]) * sc;
       g.save();
@@ -296,6 +297,21 @@ function Minimap({ sim }: { sim: Sim }) {
           g.stroke();
         }
       }
+      if(sim.crossing){
+        const c=sim.crossing, r=ROOMS[sim.indoor];
+        g.globalAlpha=1;
+        g.fillStyle=c.map==='peak'?'#214250':'#121b38';
+        g.fillRect(0,0,S,S);
+        if(c.map==='peak'){
+          g.strokeStyle='#779993';g.lineWidth=6;g.beginPath();
+          for(let i=87;i>=-87;i--)g.lineTo(X(r.ox+ridgeX(i)),Z(r.oz+i));
+          g.stroke();
+        }
+        points(c.map).forEach(([x,z],i)=>{
+          g.fillStyle=c.marks&(1<<i)?'#8eead7':i===5&&c.map==='tide'?'#ebb0ff':'#ffd47b';
+          g.beginPath();g.arc(X(r.ox+x),Z(r.oz+z),3.6,0,Math.PI*2);g.fill();
+        });
+      }
       g.save();
       g.translate(S / 2, S / 2);
       g.rotate(-cam.yaw);
@@ -317,7 +333,7 @@ function Minimap({ sim }: { sim: Sim }) {
   return (
     <>
       <canvas ref={ref} className="minimap" width={180} height={180} />
-      <div className="mm-hint">M 打开大地图</div>
+      <div className="mm-hint">{sim.crossing ? "J 重试或返回" : "M 打开大地图"}</div>
       <WorldClock sim={sim} />
       {sim.war.raid?.stage === 'on' && (
         <div className="raid-bar">
@@ -668,6 +684,17 @@ function IceBar({ sim }: { sim: Sim }) {
   );
 }
 
+function VistaGuide({sim}:{sim:Sim}){
+  const c=sim.crossing!;
+  const count=points(c.map).filter((_,i)=>c.marks&(1<<i)).length;
+  const best=sim.progress.done?.[bestKey(c.map)];
+  return <div className="quest">
+    <div className="quest-title">{c.finished?'游历完成':c.map==='peak'?'乘风过阙 '+count+'/8':'星灯入海 '+Math.min(5,count)+'/5'}</div>
+    <div className="quest-what">{c.finished?'按 J 挑战纪录或返回江湖':c.map==='peak'?'沿石桥依次穿过金环。穿环加速，离桥落地加 3 秒。':count===5?'五灯齐明，回湖心紫色莲台！':'踏入五盏金莲，次序不限。留意小地图金点。'}</div>
+    <div className="quest-dist">{c.time.toFixed(1)} 秒 · {best?'最佳 '+(best/100).toFixed(2)+' 秒':'首通 180 文'} · J 返回</div>
+  </div>;
+}
+
 export function Hud({ sim, tick, onJournal }: { sim: Sim; tick: number; onJournal: () => void }) {
   void tick;
   const p = sim.player;
@@ -766,7 +793,7 @@ export function Hud({ sim, tick, onJournal }: { sim: Sim; tick: number; onJourna
       <div className="hud-tr">
         {!look.on && sim.dialog < 0 && (
           <div className="hud-actions">
-            <button type="button" onClick={onJournal} title="江湖志与今日目标"><kbd>J</kbd>{today.paid ? '今日已成' : '今日游历 ' + today.count + '/2'}</button>
+            <button type="button" onClick={onJournal} title="江湖志与今日目标"><kbd>J</kbd>{sim.crossing?'重试 / 返回':today.paid?'秘境 · 今日已成':'秘境 / 游历 '+today.count+'/2'}</button>
             <button type="button" onClick={toggleGfxPanel}><kbd>F9</kbd>画质</button>
             <details>
               <summary>操作</summary>
@@ -789,7 +816,7 @@ export function Hud({ sim, tick, onJournal }: { sim: Sim; tick: number; onJourna
           </div>
         )}
         <TeamBox sim={sim} />
-        <QuestTracker sim={sim} />
+        {sim.crossing?<VistaGuide sim={sim}/>:<QuestTracker sim={sim} />}
         <EventTracker sim={sim} />
         <ErrandTracker sim={sim} />
         <SagaTracker sim={sim} />

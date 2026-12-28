@@ -34,3 +34,10 @@
   .journey-head span { font-size: 12px; }
   .journey-book .chron-d { flex-basis: 92px; }
 }
+.odyssey-links { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 4px; }
+.odyssey-links button { border:1px solid #a58959;text-align:left;padding:11px 14px;background:linear-gradient(135deg,#142e3b,#3c6c6c);font:600 19px "Songti SC",serif;color:#fff4ce;border-radius:6px;cursor:pointer; }
+.odyssey-links button+button { background:linear-gradient(135deg,#1a2242,#5e4863); }
+.odyssey-links button:hover { filter:brightness(1.22); }
+.odyssey-links small { font:13px/1.5 "PingFang SC",sans-serif;display:block;margin-top:5px;color:#f2ebda; }
+.odyssey-links span { float:right;color:#ffd081; }
+.journey-book .odyssey-note {font:13px/1.4 "PingFang SC",sans-serif;color:#735439;margin:6px 0;}

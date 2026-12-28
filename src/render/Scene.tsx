@@ -48,6 +48,8 @@ const boomGoal = new THREE.Vector3();
 function headOf(sim: Sim, id: number, out: THREE.Vector3) {
   const f = sim.fighters[id];
   const obj = (globalThis as any).__T2_OBJ?.[id] as THREE.Object3D | undefined;
+  const portrait = obj?.userData.portrait as THREE.Group | undefined;
+  if (portrait?.userData.focus) return portrait.localToWorld(out.copy(portrait.userData.focus));
   let b = obj && heads.get(obj);
   if (obj && (b === undefined || (b && !b.parent))) {
     b = null;
@@ -194,6 +196,7 @@ function Loop({ sim }: { sim: Sim }) {
     gfxFrame(dt, simMs, info.calls, info.triangles, (gl.info as any).programs?.length ?? 0, `${cv.width}×${cv.height} @${gl.getPixelRatio().toFixed(2)}`);
     gl.info.reset();
     if (sim.camSnap !== null) {
+      if (sim.crossing) cam.pitch = sim.crossing.map === 'peak' ? 0.05 : -0.025;
       cam.yaw = sim.camSnap; // through a door: look the way you're walking
       sim.camSnap = null;
       init.current = false;

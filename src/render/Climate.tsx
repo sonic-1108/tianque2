@@ -26,6 +26,7 @@ const FOG = {
 };
 const SUN_NOON = C('#fff1d6'), SUN_LOW = C('#ffad66'), MOON = C('#9fb4ff');
 const tmp = new THREE.Color(), tmp2 = new THREE.Color(), fogPart = new THREE.Color();
+const vistaSun = new THREE.Vector3(60,61,-28).normalize();
 const dir = new THREE.Vector3(), moonDir = new THREE.Vector3();
 const shadowX = new THREE.Vector3(), shadowY = new THREE.Vector3();
 
@@ -114,10 +115,11 @@ export function Climate({ sim }: { sim: Sim }) {
     }
     const flash = w.flash > 0 ? Math.max(0, Math.sin((w.flash / 0.35) * Math.PI * 3)) : 0;
     moonDir.set(-Math.cos(bearing), 0.75, -Math.sin(bearing)).normalize();
+    const vista = sim.crossing?.map, peak = vista === 'peak';
     const L = sun.current;
     if (L) {
       // by night the light is the moon's: from the other side, pale and blue
-      const d = nightK > 0.5 ? moonDir : dir;
+      const d = vista ? vistaSun : nightK > 0.5 ? moonDir : dir;
       // Snap only in the light's image plane. Sub-texel player movement should
       // not make the edges of fences and roofs crawl across the ground.
       const texel = 60 / shadowSize;
@@ -176,6 +178,12 @@ export function Climate({ sim }: { sim: Sim }) {
         fog.far = 2000;
       }
     }
+    if(vista){
+      if(L){ L.color.set(peak?'#ffe5bc':'#a5d5ff'); L.intensity=peak?2.28:1.46; }
+      if(H){ H.color.set(peak?'#fff2de':'#abbcff'); H.groundColor.set(peak?'#839699':'#9078c2'); H.intensity=peak?1.65:1.24; }
+      if(fog){fog.color.set(peak?'#ffdfb6':'#67659b');fog.near=peak?46:65;fog.far=peak?415:345;}
+    }
+    sky.cloud.visible=sky.stars.visible=sky.moon.visible=!vista;
     // clouds, stars, moon
     const cm = sky.cloud.material as THREE.MeshBasicMaterial;
     cm.opacity = overcast * 0.9;

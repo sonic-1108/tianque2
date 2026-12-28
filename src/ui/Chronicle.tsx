@@ -8,6 +8,7 @@ import { placed } from '../game/explore';
 import { goalPos, questTarget } from '../game/quests';
 import { DENS, menNameOf } from '../game/foes';
 import { setWay, type Way } from '../game/folk';
+import { bestKey, depart, retry } from '../game/odyssey';
 import './journey.css';
 
 export function Chronicle({ sim, onClose }: { sim: Sim; onClose: () => void }) {
@@ -50,6 +51,19 @@ export function Chronicle({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       <div className="chron-book journey-book" role="dialog" aria-label="江湖志" onClick={(e) => e.stopPropagation()}>
         <button className="journey-close" aria-label="关闭江湖志" onClick={onClose}>×</button>
         <h2>江湖志</h2>
+        <div className="odyssey-links">
+          {sim.crossing ? <>
+            <button onClick={()=>{retry(sim);onClose();}}>重走此境 <small>重新计时</small></button>
+            <button onClick={()=>{sim.leaveRoom();onClose();}}>归返江湖 <small>回到出发处</small></button>
+          </> : (['peak','tide'] as const).map(id=>{
+            const best=sim.progress.done?.[bestKey(id)];
+            return <button key={id} onClick={()=>{if(depart(sim,id))onClose();}}>
+              {id==='peak'?'天衡云阙':'镜月灯洲'} <span>›</span>
+              <small>{id==='peak'?'穿越八道风门':'唤醒五盏莲灯'} · {best?(best/100).toFixed(2)+' 秒':'首通 180 文'}</small>
+            </button>;
+          })}
+        </div>
+        {!sim.crossing && <p className="odyssey-note">单人秘境 · 在户外下马、下船后点选出发，按 J 可随时返回。</p>}
         <section aria-label="今日游历">
           <header className="journey-head">
             <h3>今日游历</h3>

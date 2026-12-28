@@ -83,6 +83,7 @@ export interface Room {
   walls?: { x: number; z: number; hx: number; hz: number; h: number; rot?: number }[];
   /** 首领巢穴 (lairs.ts): which lair this room is */
   lair?: string;
+  vista?: import('./odyssey').Vista;
 }
 
 export const ROOM_Y = 0;
@@ -357,6 +358,12 @@ export const ROOMS: Room[] = (() => {
     const [ox, oz] = LAIR_AT(k), w = lairRoomW(L), dr = lairDoor(L);
     out.push({ id: out.length, name: L.name, theme: 'lair', ox, oz, w, d: w, h: lairRoomH(L), door: [dr.x, dr.z], doorYaw: dr.yaw, furn: [], floor: 'stone', wall: 'wall', walls: lairSolids(L), lair: L.id });
   });
+  // Journal entrances have no physical door in the overworld. Keep older room IDs stable.
+  for (const vista of ['peak','tide'] as const) {
+    const peak = vista === 'peak';
+    out.push({id:out.length, name: peak?'天衡云阙':'镜月灯洲', theme:'realm', vista, ox:peak?10900:13900,oz:10900,
+      w:peak?48:132,d:peak?176:132,h:130,door:[0,0],doorYaw:0,furn:[],floor:'stone',wall:'wall'});
+  }
   return out;
 })();
 
@@ -370,6 +377,7 @@ export function roomAt(x: number, z: number): Room | null {
 export const inRoom = (r: Room, lx: number, lz: number): [number, number] => [r.ox + lx, r.oz + lz];
 /** where you stand when you come in (just inside the door) and where the way out is */
 export const roomSpawn = (r: Room): [number, number] => {
+  if (r.vista) return inRoom(r,0,r.vista==='peak'?78:56);
   const L = lairById(r.lair);
   if (L) return inRoom(r, ...lairSpawn(L));
   const R = realmById(r.realm);

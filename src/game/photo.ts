@@ -24,6 +24,7 @@ export function photoPlace(s: Sim): PhotoPlace {
   const p = s.player.pos;
   if (s.indoor >= 0) {
     const r = ROOMS[s.indoor];
+    if (r?.vista) return { id: null, name: r.name, sub: r.vista === 'peak' ? '流云渡八门' : '五灯照一月' };
     return { id: null, name: r?.name ?? '屋里', sub: ZONE_NAME[zoneAt(r?.door[0] ?? 0, r?.door[1] ?? 0)] };
   }
   let best: (ReturnType<typeof placed>['sites'][number]) | null = null, bd = Infinity;
