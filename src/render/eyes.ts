@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { irisFit, irisSurface, irisReflection } from './iris';
 import { eyeLandmarks } from './eyeLandmarks';
 
 /** The original eyes are painted into a single skinned surface. Prepare
@@ -59,13 +60,20 @@ export function prepareEyes(root: T.Object3D, file: string, height: number) {
 
 // Extend the existing material, with no extra draw calls,
 // atlas samples, time loop, or emissive layer. Keep skin and hair untouched.
-export function shadeEyes(mat: T.MeshStandardMaterial, amount = { value: 1 }) {
+export function shadeEyes(mat: T.MeshStandardMaterial, file: string, amount = { value: 1 }) {
   const compile = mat.onBeforeCompile;
   const key = mat.customProgramCacheKey();
-  mat.customProgramCacheKey = () => key + '|eyes1';
+  const fit = irisFit(file);
+  mat.customProgramCacheKey = () => key + (fit ? '|iris2' : '|eyes1');
   mat.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer);
     shader.uniforms.tqEyeAmount = amount;
+    if (fit) {
+      shader.uniforms.tqEyeLeft = { value: fit[0] };
+      shader.uniforms.tqEyeRight = { value: fit[1] };
+      shader.uniforms.tqIris = { value: fit[2] };
+      shader.fragmentShader = 'uniform vec4 tqEyeLeft,tqEyeRight,tqIris;\n' + shader.fragmentShader;
+    }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 tqOrbit;\nvarying vec3 tqEyePos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntqEyePos = tqOrbit * 0.125;');
@@ -80,16 +88,23 @@ export function shadeEyes(mat: T.MeshStandardMaterial, amount = { value: 1 }) {
         float footprint = max(fwidth(ep.x),fwidth(ep.y));
         float closeEye = tqEyeAmount * (1.-smoothstep(1.4,4.,footprint));
         float tqOrbitMask = 0.;
-        if (closeEye>0. && abs(ep.x)<21. && abs(ep.y)<10. && abs(tqEyePos.z)<15.) {
-          float side = smoothstep(.19,.68,dot(tqSmoothNormal,normalize(vViewPosition)));
+        ${fit ? 'float tqDetail=0.; float falloffEye=0.; vec3 tqWet=vec3(0.);' : ''}
+        if (closeEye>0. && abs(ep.x)<21. && abs(ep.y)<${fit ? '15.' : '10.'} && abs(tqEyePos.z)<${fit ? '24.' : '15.'}) {
+          float side = smoothstep(${fit ? '.05,.41' : '.19,.68'},dot(tqSmoothNormal,normalize(vViewPosition)));
           float mask = closeEye * side * (1.-smoothstep(7.,15.,abs(tqEyePos.z)));
-          vec2 socket = ep / vec2(19.,8.);
+          vec2 socket = ep / ${fit ? 'vec2(20.,10.)' : 'vec2(19.,8.)'};
           mask *= 1.-smoothstep(.45,1.,dot(socket,socket));
+          ${fit ? `
+          // The inner lower lid turns towards the nose, outside the iris depth band.
+          vec2 duct = (ep-vec2(-9.,-6.5))/vec2(11.,8.);
+          falloffEye = 1.-smoothstep(.28,1.,dot(duct,duct));
+          mask = max(mask,closeEye*falloffEye*(1.-smoothstep(14.,24.,abs(tqEyePos.z))));` : ''}
           // Suppress the bright spots from creases in the baked normal map.
           tqOrbitMask = mask;
           normal = normalize(mix(normal,tqSmoothNormal,.78*mask));
           metalnessFactor *= 1.-mask;
           roughnessFactor = mix(roughnessFactor,.64,mask);
+          ${fit ? irisSurface : ''}
         }`,
       )
       .replace(
@@ -102,7 +117,7 @@ export function shadeEyes(mat: T.MeshStandardMaterial, amount = { value: 1 }) {
           float white = smoothstep(.20,.53,base)*(1.-smoothstep(.08,.38,diffuseColor.r-diffuseColor.b));
           float lid = smoothstep(-2.,5.,ep.y);
           // Reduce harsh whites and preserve the shadow cast by the upper lid.
-          vec3 result = outgoingLight - .68*totalSpecular;
+          vec3 result = outgoingLight - ${fit ? '(.68+.30*falloffEye)' : '.68'}*totalSpecular;
           result *= 1.-.27*white-.14*lid;
           result += totalDiffuse*.08*(1.-lid)*(1.-white);
           float lightLevel = clamp(lit/max(base,.015),0.,1.35);
@@ -117,6 +132,7 @@ export function shadeEyes(mat: T.MeshStandardMaterial, amount = { value: 1 }) {
           vec2 delta = vec2(sign(tqEyePos.x)*ep.x,ep.y)-source*2.35;
           float gloss = exp(-dot(delta,delta)/2.2);
           result += vec3(.145,.14,.13)*gloss*iris*lightLevel;
+          ${fit ? irisReflection : ''}
           outgoingLight = mix(outgoingLight,result,tqOrbitMask);
         }
         #include <opaque_fragment>`,

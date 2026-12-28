@@ -35,9 +35,9 @@ let mode = false,
   light = 0,
   auto = false,
   drag = null,
-  yaw = -0.36,
+  yaw = -0.12,
   pitch = 0.055,
-  dist = 1.06,
+  dist = .84,
   current = null,
   target = new T.Vector3(),
   serial = 0;
@@ -62,7 +62,7 @@ async function show(index) {
       scale = 1.8 / (box.max.y - box.min.y);
     prepareEyes(o, name, box.max.y - box.min.y);
     o.traverse((mesh) => {
-      if (mesh.isSkinnedMesh && mesh.geometry.hasAttribute('tqOrbit')) shadeEyes(mesh.material, eyeLight);
+      if (mesh.isSkinnedMesh && mesh.geometry.hasAttribute('tqOrbit')) shadeEyes(mesh.material, name, eyeLight);
     });
     o.scale.setScalar(scale);
     o.rotation.y = index === 3 ? 0 : -Math.PI / 2;
@@ -118,11 +118,16 @@ id('motion').onclick = () => {
   id('motion').textContent = move ? '站定' : '行走';
   id('motion').setAttribute('aria-pressed', String(move));
 };
-let last = 0;
+let last = 0, paused = false;
+id('pause').onclick = () => {
+  paused = !paused;
+  id('pause').textContent = paused ? '继续' : '暂停';
+  id('pause').setAttribute('aria-pressed',String(paused));
+};
 function animate(t) {
   if (current) {
-    if (auto) yaw += Math.min(0.028, (t - last) * 0.00048);
-    motion.get(current)?.mixer.update(Math.min(0.05, (t - last) / 1000));
+    if (!paused && auto) yaw += Math.min(0.028, (t - last) * 0.00048);
+    if (!paused) motion.get(current)?.mixer.update(Math.min(0.05, (t - last) / 1000));
     last = t;
     const radius = dist * Math.max(1, 0.91 / c.aspect);
     c.position
@@ -158,7 +163,7 @@ id('clay').onclick = () => {
 };
 id('eyes').onclick = () => {
   eyeLight.value = 1 - eyeLight.value;
-  id('eyes').textContent = eyeLight.value ? '眼神光 · 开' : '眼神光 · 关';
+  id('eyes').textContent = eyeLight.value ? '眼部 · 优化' : '眼部 · 原版';
   id('eyes').setAttribute('aria-pressed', String(!!eyeLight.value));
 };
 id('lamp').onclick = () => {
@@ -188,5 +193,5 @@ function config(i) {
     console.error(e);
   });
 }
-config(0);
+config(1);
 requestAnimationFrame(animate);

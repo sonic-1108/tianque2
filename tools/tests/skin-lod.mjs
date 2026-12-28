@@ -55,11 +55,13 @@ function verifyEyes(scene, path) {
 for (const player of [true, false]) {
   const mat = new MeshStandardMaterial();
   applyCharacterShading(mat, player, false, { x: 0, y: 1 });
-  shadeEyes(mat);
+  shadeEyes(mat, player ? 'hero-jianke.glb' : 'npc-elder.glb');
   const shader = { ...ShaderLib.standard, uniforms: {} };
   mat.onBeforeCompile(shader);
   assert.ok(shader.fragmentShader.includes('tqSkinMask') && shader.fragmentShader.includes('tqEyeAmount'));
   assert.ok(shader.vertexShader.includes('tqOrbit'));
+  assert.equal(shader.fragmentShader.includes('tqEyeLeft'), player);
+  assert.equal(!!shader.uniforms.tqIris, player);
 }
 
 const loader = new GLTFLoader().setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? MeshoptDecoder() : MeshoptDecoder);

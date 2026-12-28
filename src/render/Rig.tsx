@@ -477,7 +477,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
           }
           const joints = o.isSkinnedMesh ? headJoints(o) : new THREE.Vector2(-1, -1);
           applyCharacterShading(mat, f.team === 'player', (BODY_AS[file] ?? file) === 'monk.glb', joints);
-          if (o.geometry.hasAttribute('tqOrbit')) shadeEyes(mat);
+          if (o.geometry.hasAttribute('tqOrbit')) shadeEyes(mat, file);
           o.material = mat;
           ((obj as any).userData.mats ||= []).push(mat);
         });
