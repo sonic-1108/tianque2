@@ -48,8 +48,6 @@ const boomGoal = new THREE.Vector3();
 function headOf(sim: Sim, id: number, out: THREE.Vector3) {
   const f = sim.fighters[id];
   const obj = (globalThis as any).__T2_OBJ?.[id] as THREE.Object3D | undefined;
-  const portrait = obj?.userData.portrait as THREE.Group | undefined;
-  if (portrait?.userData.focus) return portrait.localToWorld(out.copy(portrait.userData.focus));
   let b = obj && heads.get(obj);
   if (obj && (b === undefined || (b && !b.parent))) {
     b = null;

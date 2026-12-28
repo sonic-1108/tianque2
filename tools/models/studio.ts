@@ -1,9 +1,6 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { tailor, fitPortrait } from '../../src/render/cast';
-import { portraitReady } from '../../src/render/sculpt';
-
 import names from './cast.json';
 const titles = ['雪岭散人', '白羽', '苏婉', '青石散人', '赵擎', '阿岚', '石伯'];
 const source = window['sources'];
@@ -36,9 +33,9 @@ let mode = false,
   light = 0,
   auto = false,
   drag = null,
-  yaw = -0.51,
+  yaw = -0.36,
   pitch = 0.055,
-  dist = 1.12,
+  dist = 1.48,
   current = null,
   target = new T.Vector3(),
   serial = 0;
@@ -55,15 +52,12 @@ async function show(index) {
   id('busy').hidden = false;
   const name = names[index] + '.glb';
   if (!cache.has(name)) {
-    if (!(await portraitReady())) throw Error('皮肤载入失败');
     const bytes = Uint8Array.from(atob(source[name]), (v) => v.charCodeAt(0));
     const g = await loader.parseAsync(bytes.buffer, '');
     const o = g.scene;
     o.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(o),
       scale = 1.8 / (box.max.y - box.min.y);
-    tailor(o, name, scale);
-    fitPortrait(o, name, scale);
     o.scale.setScalar(scale);
     o.rotation.y = index === 3 ? 0 : -Math.PI / 2;
     if (g.animations.length) {
@@ -95,10 +89,14 @@ async function show(index) {
   id('motion').setAttribute('aria-pressed', 'false');
   move = false;
   current.updateMatrixWorld(true);
-  const head = current.userData.portrait;
-  target.copy(head.userData.focus);
-  head.localToWorld(target);
-  target.y -= 0.044;
+  // Frame the existing head joint, leaving the source mesh and materials intact.
+  let joint;
+  current.traverse((obj) => {
+    if (obj.isBone && /head$/i.test(obj.name)) joint = obj;
+  });
+  if (joint) joint.getWorldPosition(target);
+  else new T.Box3().setFromObject(current).getCenter(target);
+  target.y -= 0.04;
   id('role').textContent = titles[index];
   for (const [j, b] of Array.from(id('menu').children).entries()) b.setAttribute('aria-pressed', String(j === index));
   id('busy').hidden = true;
@@ -120,7 +118,6 @@ function animate(t) {
     if (auto) yaw += Math.min(0.028, (t - last) * 0.00048);
     motion.get(current)?.mixer.update(Math.min(0.05, (t - last) / 1000));
     last = t;
-    current.userData.portraitDetail(0, t / 1000);
     const radius = dist * Math.max(1, 0.91 / c.aspect);
     c.position
       .set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
@@ -144,7 +141,7 @@ for (const [i, name] of titles.entries()) {
 id('reset').onclick = () => {
   yaw = 0;
   pitch = 0.035;
-  dist = 1.17;
+  dist = 1.48;
   turn(false);
 };
 id('spin').onclick = () => turn(!auto);

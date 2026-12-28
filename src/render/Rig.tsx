@@ -7,8 +7,6 @@ import { useFrame } from '@react-three/fiber';
 import { photo } from './photo';
 import { capTextures, texCap } from './texcap';
 import { GFX, gfxLevel, strongGpu } from './gfx';
-import { design, portraitReady } from './sculpt';
-import { fitPortrait, tailor } from './cast';
 import { ClipBlend } from './clipBlend';
 import { headJoints, PortraitPose, refineHead } from './portrait';
 import { GLTFLoader, SkeletonUtils, MeshoptDecoder } from 'three-stdlib';
@@ -228,8 +226,7 @@ const cache = new Map<string, Promise<Loaded>>();
 const CORE_CLIPS = 'core-wanderer.glb';
 /** one try at a body file (a slow or broken line to GitHub Pages from China drops some of them) */
 function loadOnce(url: string, file: string, prio: () => number): Promise<Loaded> {
-  const skin = design(file) && !url.includes('/anim/') ? portraitReady() : false;
-  return Promise.all([fetchBytes(url, prio), skin]).then(([buf, ready]) => new Promise<Loaded>((res, rej) =>
+  return fetchBytes(url, prio).then((buf) => new Promise<Loaded>((res, rej) =>
     loader.parse(
       buf,
       '',
@@ -250,7 +247,6 @@ function loadOnce(url: string, file: string, prio: () => number): Promise<Loaded
         });
         // (video memory) textures down to what the quality level allows: the player's own kinds of body keep more
         capTextures(g.scene, texCap(/^(hero-|wanderer|berserker|ranger|monk|shadowblade|emperor|trader|dixian)/.test(file) ? 'me' : 'body'));
-        if (ready) tailor(g.scene, file, scale);
         res({ scene: g.scene, clips: g.animations ?? [], scale, floor: -box.min.y * scale });
       },
       rej,
@@ -482,7 +478,6 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
           o.material = mat;
           ((obj as any).userData.mats ||= []).push(mat);
         });
-        fitPortrait(obj,file,m.scale,f.id===sim.player.id);
         ((globalThis as any).__T2_OBJ ??= {})[f.id] = obj; // headless tests read bone positions
         // (speed) a body's clips are the same for every body of its file: built once and shared (every bandit used to clone
         // and cut its whole clip library again as it came into view: a second of the main thread when a den woke)
@@ -537,7 +532,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
         const near = me() || !!giantOf(f) || d < (mesh.geometry === high ? 21 : 15);
         const close = near && gfxLevel() !== 'low';
         setMeshDetail(mesh, close ? high : low);
-        if (close && !high.userData.tailored && high !== low && mesh instanceof THREE.SkinnedMesh && !high.userData.portrait) refineHead(mesh);
+        if (close && high !== low && mesh instanceof THREE.SkinnedMesh && !high.userData.portrait) refineHead(mesh);
       }
     };
     const prio = () => (me() ? 50 - HI_TIER : near(f.pos[0], f.pos[2]) + 200 - HI_TIER);
@@ -725,7 +720,6 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       body.flash *= Math.exp(-frameDt * 15);
     }
     if (!mixer || !model) return;
-    model.obj.userData.portraitDetail?.(d,sim.time);
     const clips = model.clips;
     const held: THREE.Object3D[] | undefined = model.obj.userData.held;
     if (held?.length && !model.obj.userData.scaled) {
