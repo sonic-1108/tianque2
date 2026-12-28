@@ -27,6 +27,7 @@ import { dressWeapon, forgedKey } from './forgedLook';
 import { sigFlare, sigHalo, sigOf, signHeld } from './weaponLook';
 import { buildUmbrella, type Umbrella } from './umbrella';
 import { applyGlidePose, collectLimbs, fistCentre, type Limbs } from './climbPose';
+import { prepareEyes, shadeEyes } from './eyes';
 import { applyCharacterShading } from './characterShading';
 import { SPEAKER_H } from './Calls';
 
@@ -235,6 +236,7 @@ function loadOnce(url: string, file: string, prio: () => number): Promise<Loaded
         const box = new THREE.Box3().setFromObject(g.scene);
         const h = Math.max(0.1, box.max.y - box.min.y);
         const scale = (SPEAKER_H[file] ?? TARGET_H) / h;
+        if (!url.includes('/anim/')) prepareEyes(g.scene, file, h);
         g.scene.traverse((o: any) => {
           if (o.isMesh) {
             // These textures replace the originals during streaming after shader setup.
@@ -475,6 +477,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
           }
           const joints = o.isSkinnedMesh ? headJoints(o) : new THREE.Vector2(-1, -1);
           applyCharacterShading(mat, f.team === 'player', (BODY_AS[file] ?? file) === 'monk.glb', joints);
+          if (o.geometry.hasAttribute('tqOrbit')) shadeEyes(mat);
           o.material = mat;
           ((obj as any).userData.mats ||= []).push(mat);
         });

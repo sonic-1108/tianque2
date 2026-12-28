@@ -1,8 +1,10 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { prepareEyes, shadeEyes } from '../../src/render/eyes';
 import names from './cast.json';
 const titles = ['雪岭散人', '白羽', '苏婉', '青石散人', '赵擎', '阿岚', '石伯'];
+const eyeLight = { value: 1 };
 const source = window['sources'];
 const id = (s) => document.getElementById(s);
 const view = id('stage');
@@ -35,7 +37,7 @@ let mode = false,
   drag = null,
   yaw = -0.36,
   pitch = 0.055,
-  dist = 1.48,
+  dist = 1.06,
   current = null,
   target = new T.Vector3(),
   serial = 0;
@@ -58,6 +60,10 @@ async function show(index) {
     o.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(o),
       scale = 1.8 / (box.max.y - box.min.y);
+    prepareEyes(o, name, box.max.y - box.min.y);
+    o.traverse((mesh) => {
+      if (mesh.isSkinnedMesh && mesh.geometry.hasAttribute('tqOrbit')) shadeEyes(mesh.material, eyeLight);
+    });
     o.scale.setScalar(scale);
     o.rotation.y = index === 3 ? 0 : -Math.PI / 2;
     if (g.animations.length) {
@@ -96,7 +102,7 @@ async function show(index) {
   });
   if (joint) joint.getWorldPosition(target);
   else new T.Box3().setFromObject(current).getCenter(target);
-  target.y -= 0.04;
+  target.y += 0.01;
   id('role').textContent = titles[index];
   for (const [j, b] of Array.from(id('menu').children).entries()) b.setAttribute('aria-pressed', String(j === index));
   id('busy').hidden = true;
@@ -141,13 +147,19 @@ for (const [i, name] of titles.entries()) {
 id('reset').onclick = () => {
   yaw = 0;
   pitch = 0.035;
-  dist = 1.48;
+  dist = 1.06;
   turn(false);
 };
 id('spin').onclick = () => turn(!auto);
 id('clay').onclick = () => {
   mode = !mode;
+  id('eyes').disabled = mode;
   surface();
+};
+id('eyes').onclick = () => {
+  eyeLight.value = 1 - eyeLight.value;
+  id('eyes').textContent = eyeLight.value ? '眼神光 · 开' : '眼神光 · 关';
+  id('eyes').setAttribute('aria-pressed', String(!!eyeLight.value));
 };
 id('lamp').onclick = () => {
   light = (light + 1) % 3;

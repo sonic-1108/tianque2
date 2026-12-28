@@ -14,7 +14,7 @@ const code = require('esbuild')
     plugins: [],
   })
   .outputFiles[0].text;
-const html = `<!doctype html><html lang="zh"><meta charset=utf-8><title>天阙 · 原版人物</title><meta name=viewport content="width=device-width,initial-scale=1">
+const html = `<!doctype html><html lang="zh"><meta charset=utf-8><title>天阙 · 原模 · 眼神光</title><meta name=viewport content="width=device-width,initial-scale=1">
 <style>
 body{margin:0;color:#f5ead4;background:#101c22 radial-gradient(ellipse at 47% 40%,#738886,#344549 38%,#121d22 80%);font:15px "Songti SC",serif;overflow:hidden}
 canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
@@ -23,9 +23,9 @@ small{letter-spacing:.45em;color:#edc483}h1{font-weight:400;letter-spacing:.16em
 button{font:16px "Songti SC",serif;padding:10px 16px;cursor:pointer;background:#122026cd;color:#ece6d9;border:1px solid #c9b88955;border-radius:5px;transition:.2s;margin:2px}
 button:hover,button[aria-pressed=true]{background:#ecd09c;color:#1d2729;border-color:#ffdfb0}
 nav{display:flex;right:3%;top:33%;flex-direction:column}#busy{left:50%;top:48%;transform:translateX(-50%)}#menu{margin-top:12px}
-@media(max-width:780px){button{font-size:13px;padding:7px 9px}nav{flex-direction:row;top:3%}header{top:10%}}
+@media(max-width:780px){button{font-size:13px;padding:7px 9px}nav{flex-direction:row;top:2%;flex-wrap:wrap;justify-content:flex-end}header{top:13%}}
 </style>
-<canvas id=stage></canvas><header><small>天阙 · 原版人物</small><h1 id=role></h1></header><div id=busy>正在载入人物…</div>
-<nav><button id=reset>正面</button><button id=spin>环看</button><button id=lamp>柔光</button><button id=clay>素模</button><button id=motion hidden>行走</button></nav>
+<canvas id=stage></canvas><header><small>天阙 · 原模 · 眼神光</small><h1 id=role></h1></header><div id=busy>正在载入人物…</div>
+<nav><button id=reset>正面</button><button id=spin>环看</button><button id=lamp>柔光</button><button id=eyes aria-pressed=true>眼神光 · 开</button><button id=clay>素模</button><button id=motion hidden>行走</button></nav>
 <footer>拖动旋转　·　滚轮缩放　·　点击光照切换方向<div id=menu></div></footer><script>window.sources=${JSON.stringify(files)};${code}</script></html>`;
 fs.writeFileSync(process.argv[2] || '观人.html', html);
