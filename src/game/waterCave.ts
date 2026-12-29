@@ -41,6 +41,8 @@ export function caveGround(x: number, z: number, h: number) {
   return h + (target - h) * smooth((z - 216) / 11) * (1 - smooth((u - 32) / 14)) * exit;
 }
 export const caveSolids = [
+  ...[-1, 1].map((sign) => ({ x: caveX + sign * 7.65, z: 255.5, hx: 0.47, hz: 8.89, h: 9 })),
+  { x: caveX + 21, z: 223, hx: 5, hz: 4.2, h: 20 },
   { x: caveX, z: 280, hx: 4.25, hz: 4.25, h: 14, posts: [[0, 0, 4.2]] as [number, number, number][] },
   ...causeway.map(({ x, y, z }) => ({ x, z, y0: y - 0.68, underside: y - 0.68, hx: 2.55, hz: 0.51, h: 0.68 })),
   { x: caveX, z: 276, hx: 21, hz: 30, y0: 14, underside: 14, h: 23 },

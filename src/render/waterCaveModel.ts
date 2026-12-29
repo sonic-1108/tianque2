@@ -4,6 +4,8 @@ import { Batch, V } from './landmarkBatch';
 import { cataracts } from './fallsModel';
 import { landDetail } from './landDetail';
 import { groundHeight } from '../game/world';
+import { monkeyKing } from './monkeyKing';
+import { gorge, limestone, rainCourt, sprayCloud } from './karst';
 import { noise } from '../game/noise';
 const { cos, sin, PI } = Math;
 const P = (u: number, y: number, z: number) => V(X + u, y, z);
@@ -38,11 +40,11 @@ function stonePath(b: Batch) {
     );
   }
   for (let z = 246; z < 265; z += 1.5)
-    b.block(X + 0.4 * sin(z), 1.12, z, 4 + 0.34 * sin(3 * z), 0.125, 1.42, '#7d8b8a');
+    if (z < 249 || z > 261.9) b.block(X + 0.4 * sin(z), 1.12, z, 4 + 0.34 * sin(3 * z), 0.125, 1.42, '#7d8b8a');
   const rock = new T.DodecahedronGeometry(1);
   for (let j = 0; j < 24; j++) {
     const a = j * 0.52;
-    b.put(rock, P(18 * cos(a), 5 + 4 * sin(j), 300 + sin(a) * 2), V(4, 8, 4), '#31505b');
+    b.put(rock, P(18 * cos(a), 5 + 4 * sin(j), 303 + sin(a) * 1.3), V(3, 8, 2.2), '#31505b');
   }
 }
 function vault(b: Batch) {
@@ -65,15 +67,15 @@ function vault(b: Batch) {
   shell.setIndex(index);
   shell.computeVertexNormals();
   b.put(shell, zero, unit, '#345362');
-  b.block(X, 33, 278, 46, 9, 64, '#37505a');
+  b.block(X, 33, 285, 46, 9, 50, '#37505a');
   const rock = new T.DodecahedronGeometry(1, 1);
   for (let k = -14; k <= 14; k++) {
     const x = k * 1.72,
       h = 11 + 5 * cos(k * 0.22) + sin(k * 2.31);
-    const top = 38 + Math.max(0, Math.abs(x) - 9) * (0.66 + 0.28 * cos(k));
+    const top = 24 + Math.max(0, Math.abs(x) - 5) * (1.55 + 0.28 * cos(k));
     b.put(
       rock,
-      P(x, (h + top) / 2, 248 + sin(k)),
+      P(x, (h + top) / 2, 250 + sin(k)),
       V(3.5, (top - h) * 0.62, 3.3 + sin(4 * k)),
       k % 2 ? '#566965' : '#445a5a',
     );
@@ -84,17 +86,17 @@ function vault(b: Batch) {
       z = 250 + ((k * 13.98) % 51),
       w = Math.min(1, (z - 248) / 23);
     const sign = k % 2 ? 1 : -1;
-    b.put(rock, P(sign * (11 + w * 10), 2 + 1.7 * sin(a), z), V(2.3, 4 + 2.5 * sin(a), 3.7), '#385763');
+    b.put(rock, P(sign * (11 + w * 11.5), 2 + 1.7 * sin(a), z), V(2.3, 4 + 2.5 * sin(a), 3.7), '#385763');
   }
   // Jointed mineral pillars and hanging limestone needles.
   for (const sign of [-1, 1])
     for (const z of [252, 260, 270, 280, 290, 298]) {
       const x = sign * (z < 265 ? 11 : 20);
       for (let i = 0; i < 6; i++)
-        b.put(rock, P(x + sin(i), 2 + i * 3.4, z + cos(i)), V(2.25, 3.5, 2.1), i % 2 ? '#295164' : '#39606a');
+        b.put(rock, P(x + sin(i), 2 + i * 3.4, z + cos(i)), V(1.65, 3.5, 1.61), i % 2 ? '#295164' : '#39606a');
     }
   for (let k = 0; k < 167; k++) {
-    const z = 247 + ((k * 23.495) % 60),
+    const z = 264 + ((k * 23.495) % 43),
       a = 0.58 + ((k * 1.751) % 1.98),
       r = 12 + 11 * Math.min(1, Math.max(0, (z - 250) / 18));
     const height = 3 + 6 * (0.5 + 0.5 * sin(k * 4.64)),
@@ -107,63 +109,48 @@ function vault(b: Batch) {
     );
   }
 }
-function crystalTree(b: Batch, l: Batch) {
+function shrine(b: Batch, l: Batch) {
   const rock = new T.IcosahedronGeometry(1, 1);
-  b.put(rock, P(0, -2.5, 280), V(4.5, 4.3, 4.4), '#1e4754');
-  const branch = (points: T.Vector3[], radius: number, c: string) => {
-    const curve = new T.CatmullRomCurve3(points);
-    const geo = new T.TubeGeometry(curve, 18, radius, 8);
-    const attr = geo.attributes.position;
-    for (let i = 0; i <= 18; i++) {
-      const center = curve.getPointAt(i / 18);
-      for (let j = 0; j < 9; j++) {
-        const n = i * 9 + j,
-          p = new T.Vector3().fromBufferAttribute(attr, n).lerp(center, (0.88 * i) / 18);
-        attr.setXYZ(n, p.x, p.y, p.z);
-      }
-    }
-    geo.computeVertexNormals();
-    b.put(geo, zero, unit, c);
-  };
-  const leaves = new T.IcosahedronGeometry(1, 0);
-  const pearl = new T.SphereGeometry(1, 8, 6);
-  for (let i = 0; i < 18; i++) {
-    const a = i * 2.4,
-      r = 6.4 + 4.4 * sin(i * 3.24),
-      h = 12.4 + 3.2 * cos(a);
-    const at = (d: number, y: number, u = a) => P(cos(u) * d, y, 280 + sin(u) * d);
-    branch(
-      [at(3, 0.5), at(1, 3, a - 0.7), at(0.95, 6, a - 1.6), at(r * 0.44, h - 2.6), at(r, h, a + 0.22)],
-      i % 3 ? 0.68 : 1.24,
-      i % 2 ? '#dbbd84' : '#a98258',
+  b.put(rock, P(0, -2.5, 280), V(4.5, 3.7, 4.4), '#1e4754');
+  b.turned(
+    X,
+    0,
+    280,
+    [
+      [0, 0],
+      [4, 0],
+      [4, 0.55],
+      [3.75, 0.6],
+      [3.6, 1],
+      [3.82, 1.19],
+      [3.82, 1.55],
+      [3.61, 1.68],
+      [0, 1.68],
+    ],
+    '#36363a',
+  );
+  b.put(rock, P(-2.8, 1.57, 281), V(1.65, 1.21, 1.35), '#464441');
+  for (const h of [0.6, 1.4])
+    l.turned(
+      X,
+      h,
+      280,
+      [
+        [3.84, 0],
+        [3.84, 0.059],
+      ],
+      '#de9f42',
     );
-    for (let j = 0; j < 5; j++) {
-      const t = a + 0.27 * j - 0.26,
-        end = at(r * 0.74 + 1 + 0.65 * j, h + 2 * sin(j * 5 + i), t);
-      branch([at(r * 0.44, h - 2.6), at(r * 0.62, h - 1, t), end], 0.27, '#deb878');
-      for (let k = 0; k < 12; k++) {
-        const a = k * 2.4 + j,
-          d = Math.sqrt(k) * 0.53;
-        const tip = end.clone().add(V(d * cos(a), 0.34 * cos(i + 3 * k) - 0.13 * d, d * sin(a)));
-        const tint = ['#107578', '#20767d', '#4eb4ae', '#349e91', '#68ccb4'][(k + j) % 5];
-        l.put(
-          leaves,
-          tip,
-          V(0.77 + 0.28 * sin(k), 0.4, 0.68),
-          tint,
-          new T.Quaternion().setFromAxisAngle(V(0, 0, 1), 0.32 * cos(a)),
-        );
-      }
-      if (j % 2 === 0) {
-        const low = end.clone().add(V(0, -2.7 + 1.4 * sin(i + j), 0));
-        l.rod(end, low, 0.024, '#96e8e4');
-        l.put(pearl, low, V(0.13, 0.28, 0.13), '#ffed91');
-      }
-    }
+  for (let i = 0; i < 32; i++) {
+    const a = (i * PI) / 16;
+    const center = P(3.7 * sin(a), 0.92, 280 + 3.7 * cos(a));
+    const q = new T.Quaternion().setFromAxisAngle(V(0, 1, 0), a);
+    b.put(rock, center, V(0.39, 0.33, 0.18), '#b87937', q);
+    l.put(rock, P(3.86 * sin(a), 0.92, 280 + 3.86 * cos(a)), V(0.074, 0.112, 0.055), '#ffe090', q);
   }
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 13; i++) {
     const a = i * 2.4;
-    const x = 13 + 4 * sin(i * 3.74),
+    const x = 14 + 1.15 * sin(i * 3.74),
       z = 269 + 27 * (0.5 + 0.5 * cos(a));
     for (let k = -2; k <= 2; k++) {
       const h = 1.15 + (2 + sin(i * 6.97)) * (1 - 0.28 * Math.abs(k));
@@ -186,7 +173,7 @@ export function waterCave() {
     l = new Batch();
   stonePath(b);
   vault(b);
-  crystalTree(b, l);
+  gorge(b, root);
   for (const [i, q] of causeway.entries()) {
     b.block(X, q.y - 0.35, q.z, 5.12, 0.7, 0.993, i % 3 ? '#627579' : '#84918c');
     if (i % 6 === 0)
@@ -197,6 +184,14 @@ export function waterCave() {
         b.block(x, q.y + 1.42, q.z, 0.82, 0.15, 0.82, '#28474b');
       }
   }
+  const exterior = b.indices.length;
+  limestone(b);
+  const { rain, mirror } = rainCourt(b, l, root);
+  const cloud = sprayCloud();
+  root.add(cloud);
+  shrine(b, l);
+  const king = monkeyKing();
+  root.add(king);
   const stone = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.66 });
   stone.onBeforeCompile = (sh) => {
     sh.uniforms.grit = { value: landDetail() };
@@ -220,7 +215,15 @@ export function waterCave() {
           `
  #include <emissivemap_fragment>
  float wet=smoothstep(241.,264.,grotto.z);
- totalEmissiveRadiance+=wet*diffuseColor.rgb*vec3(.2,.38,.48);
+ float side=abs(grotto.x-784.);
+ float hall=1.-smoothstep(5.5,9.,abs(grotto.z-255.5));
+ float lamps=hall*exp(-.38*abs(side-7.35)-.35*abs(grotto.y-1.));
+ float shaft=hall*(1.-smoothstep(1.5,6.,side));
+ float calcite=smoothstep(263.,270.,grotto.z)*smoothstep(14.,18.,side);
+ float beams=.6+.4*sin(grotto.z*1.54+grotto.y*.22);
+ totalEmissiveRadiance+=wet*diffuseColor.rgb*vec3(.2,.38,.48)
+   +vec3(1.,.34,.043)*lamps*.86+vec3(.14,.26,.36)*shaft
+   +calcite*diffuseColor.rgb*(.22+beams*1.42)*(.6+grain);
  `,
         );
   };
@@ -262,11 +265,15 @@ export function waterCave() {
     const d = Math.hypot(x - X, z - 265);
     root.visible = d < 330;
     if (!root.visible) return;
+    rain.visible = mirror.visible = d < 56;
+    cloud.visible = d < 175;
+    king.visible = d < 74;
+    rock.geometry.setDrawRange(0, king.visible ? Infinity : exterior);
     rock.castShadow = d < 170;
     mist.visible = d < 126;
     blue.intensity = d < 102 ? 105 + 14 * sin(2 * t) : 0;
     glow.material.color.setScalar(1.15 + 0.14 * sin(t * 1.8));
-    water.material.opacity = 0.2 + 0.8 * T.MathUtils.smoothstep(Math.hypot(x - X, z - 240), 4, 13);
+    water.material.opacity = 0.16 + 0.84 * T.MathUtils.smoothstep(Math.hypot(x - X, z - 240), 5, 18);
     if (!mist.visible) return;
     for (let i = 0; i < dust.count; i++) {
       const u = (i * 0.618 + t * 0.6) % 1;

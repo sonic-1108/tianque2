@@ -1,4 +1,5 @@
-import { caveRoute } from '../../src/game/waterCave';
+import { Box3, Mesh } from 'three';
+import { caveRoute, caveX } from '../../src/game/waterCave';
 import { lakeRoute } from '../../src/game/craneLake';
 import assert from 'node:assert/strict';
 import { Sim } from '../../src/game/sim';
@@ -6,7 +7,18 @@ import { fresh } from '../../src/game/progress';
 import { groundHeight } from '../../src/game/world';
 import { eastScene } from '../../src/render/jiangnanModel';
 const model = eastScene();
-model.update(1, 784, 156);
+model.update(1, caveX, 156);
+const king = model.root.getObjectByName('skytrail-monkey-king');
+assert.ok(king instanceof Mesh);
+assert.equal(king.visible, false, 'skip the detailed sculpture on the far causeway');
+model.update(2, caveX, 256);
+assert.equal(king.visible, true, 'the king must be visible through the rain court');
+const bounds = new Box3().setFromObject(king);
+assert.ok(bounds.min.y > 1 && bounds.max.y < 20, 'statue above the water and clear of the vault');
+assert.ok(
+  bounds.min.z > 270 && bounds.max.z < 290 && bounds.min.x > caveX - 11 && bounds.max.x < caveX + 11,
+  'leave the circular route clear',
+);
 model.root.traverse((o) => {
   if ('geometry' in o)
     for (const a of Object.values((o as import('three').Mesh).geometry.attributes))
