@@ -1121,7 +1121,7 @@ function guestFolk(s: Sim, interact: boolean) {
     S.faceTo(me, t.pos[0], t.pos[2]);
     s.talk(t.role, t.folk !== undefined ? t.name : undefined);
   } else if (s.touch?.kind === 'furn') doFurn(s, s.touch);
-  else if (s.touch?.kind === 'falls' || s.touch?.kind==='courier' || s.touch?.kind==='kite') doTouch(s, s.touch);
+  else if (s.touch?.kind === 'falls' || s.touch?.kind==='courier' || s.touch?.kind==='riteTrial' || s.touch?.kind==='kite') doTouch(s, s.touch);
 }
 
 /** the guest's frame in place of the sim's step: my own walking at once, everyone else eased toward the host's word */

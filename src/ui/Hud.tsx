@@ -1,3 +1,4 @@
+import {ascent,sites,stars,riteText,beats,beatPosition,pointer,orbitWindow,beatWindow} from '../game/lanternCourt';
 // On-screen: health and inner strength, level and experience, the six-slot bar with cooldowns, the target, messages,
 // a minimap. Reads the sim ten times a second.
 import { hansiLine } from '../game/hansi';
@@ -87,6 +88,92 @@ function BellMeter({ sim, bell }: { sim: Sim; bell: number }) {
 function FallsGuide({ sim }: { sim: Sim }) {
   const [x, , z] = sim.player.pos;
   if (sim.indoor >= 0 || sim.dialog >= 0 || sim.game) return null;
+  const r = sim.riteTrial,
+    seals = sim.progress.done?.courtSeals ?? 0;
+  if (r || (!sim.lightRun && z > 280 && z < 381 && Math.abs(x + 176) < 65)) {
+    const h = r?.site === 2 ? stars[r.hits] : null;
+    const width = r?.site === 0 ? beatWindow * 32 : (orbitWindow * 50) / Math.PI,
+      center = r?.site === 0 ? 32 : 50;
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          top: '14%',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          background: '#0c1c25df',
+          padding: '12px 18px',
+          border: '1px solid #ad8851',
+          borderRadius: 8,
+          textAlign: 'center',
+          color: '#ffe3a1',
+        }}
+      >
+        {r
+          ? riteText(r)
+          : sim.time - sim.finaleAt < 28
+            ? '凤舞九霄 · 朝' + dirWord(-176 - x, 381 - z) + '方抬头看烟花'
+            : '九霄灯阙 · 集齐三印，燃放凤凰烟花'}
+        {h && (
+          <div>
+            {dirWord(h.x - x, h.z - z)} · {Math.round(Math.hypot(h.x - x, h.z - z))} 米
+          </div>
+        )}
+        {!r && (
+          <div style={{ fontSize: 14, marginTop: 5 }}>
+            {sites.map((s, i) => (
+              <span key={i} style={{ margin: '0 8px', color: seals & (1 << i) ? '#6cf6d0' : '#ffe9cc' }}>
+                {seals & (1 << i) ? '✓ ' : ''}
+                {s.name} {dirWord(s.x - x, s.z - z)} {Math.round(Math.hypot(s.x - x, s.z - z))}米
+              </span>
+            ))}
+          </div>
+        )}
+        {r && r.site !== 2 && (
+          <div
+            style={{
+              position: 'relative',
+              overflow: 'hidden',
+              width: 320,
+              height: 16,
+              background: '#485052',
+              marginTop: 10,
+              borderRadius: 10,
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                height: '100%',
+                left: center - width + '%',
+                width: 2 * width + '%',
+                background: r.flash < 0 ? '#c44432' : '#329d8d',
+              }}
+            />
+            {r.site === 0 &&
+              beats.map((beat, i) => (
+                <span
+                  key={i}
+                  style={{
+                    position: 'absolute',
+                    top: 2,
+                    left: beatPosition(r.time, beat) + '%',
+                    marginLeft: -6,
+                    width: 12,
+                    height: 12,
+                    borderRadius: 9,
+                    background: r.used & (1 << i) ? '#85ffae' : '#ffbf44',
+                  }}
+                />
+              ))}
+            <span
+              style={{ position: 'absolute', height: '100%', width: 3, background: 'white', left: pointer(r) + '%' }}
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
   if (sim.kite) {
     const k = sim.kite;
     return (
@@ -313,6 +400,12 @@ function Minimap({ sim }: { sim: Sim }) {
         g.beginPath();
         for(const [x,z] of courierPath)g.lineTo(X(x),Z(z));
         g.stroke();
+        g.strokeStyle='#ffb56b';
+        for(const path of ascent){g.beginPath();for(const [x,z] of path)g.lineTo(X(x),Z(z));g.lineTo(X(-176),Z(335));g.stroke()}
+        for(const [i,a] of sites.entries()){
+          g.beginPath();g.arc(X(a.x),Z(a.z),3,0,Math.PI*2);
+          g.fillStyle=(sim.progress.done?.courtSeals??0)&(1<<i)?'#66efdf':'#ffcf60';g.fill();
+        }
         const next=runTarget(sim);
         for(const station of next?[next]:[stations[0],stations[lastStation]]){
           g.beginPath();g.arc(X(station.x),Z(station.z),next?5:3,0,2*Math.PI);

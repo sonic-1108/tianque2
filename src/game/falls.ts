@@ -1,4 +1,5 @@
 // 听瀑谷. Coordinates in the main world, metres. Shared by terrain, collision, navigation and art.
+import { courtRoad } from './lanternCourt';
 import { highTrailDist } from './skytrail';
 import { nearOnLine } from './snowmap';
 import { noise } from './noise';
@@ -112,7 +113,7 @@ function closest(x: number, z: number) {
     b = nearOnLine(east, x, z);
   return a.d < b.d ? a : b;
 }
-export const trailDist = (x: number, z: number) => Math.min(highTrailDist(x, z), inTrail(x, z) ? closest(x, z).d : Infinity);
+export const trailDist = (x: number, z: number) => Math.min(courtRoad(x,z),highTrailDist(x, z), inTrail(x, z) ? closest(x, z).d : Infinity);
 export const inPool = (x: number, z: number) => Math.abs(x - CX) < 32 && z > 148 && z < 220;
 export const bridge = Array.from({ length: 48 }, (_, i) => {
   const t = i - 23.5;

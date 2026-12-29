@@ -20,6 +20,10 @@ export function Falls({ sim }: { sim: Sim }) {
         sim.progress.done?.cloudDay === sim.clock.day,
         sim.kite,
         !!sim.progress.done?.kiteFlights,
+        sim.riteTrial,
+        sim.progress.done?.courtSeals ?? 0,
+        sim.time - sim.finaleAt,
+        Math.hypot(x+176,z-335),
       );
   });
   useEffect(

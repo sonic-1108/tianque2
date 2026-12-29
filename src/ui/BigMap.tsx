@@ -1,3 +1,4 @@
+import {ascent} from '../game/lanternCourt';
 // The whole map (M): the land, the seven roads, 青石村, every den with its level (grey once cleared), the
 // waystations and story places, 天阙, where the quest wants you and where you are. Click or M / Esc to close.
 import { storyDone, tianmoBeaten } from '../game/endgame';
@@ -171,7 +172,11 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       g.strokeStyle='#87f0db';g.lineWidth=1.5*u;g.beginPath();
       for(const [x,z] of courierPath)g.lineTo(X(x),Z(z));
       g.stroke();g.restore();
+      g.save();g.strokeStyle='#ffb56b';g.lineWidth=1.6*u;
+      for(const path of ascent){g.beginPath();for(const [x,z] of path)g.lineTo(X(x),Z(z));g.lineTo(X(-176),Z(335));g.stroke()}
+      g.restore();
       const marks: [number, number, string, string][] = [
+        [-176,335,'阙','九霄灯阙 · 鼓、星、阵'],
         [tower.x,tower.z,'渡','云渡古道 · 两端送灯'],
         [bells[0].x, bells[0].z, '瀑', '听瀑谷 · 三钟'],
         [HOME.door[0], HOME.door[1], '家', sim.progress.home ? '你的家' : '空宅出售'],

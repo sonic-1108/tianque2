@@ -452,6 +452,10 @@ export class WuxiaSound {
     this.thump(b, at, 110, 52, 0.55, gain, 0.35);
     this.burst(b, at, 0.06, 'bandpass', 700, gain * 0.35, 0.2);
   }
+  courtDrum(){
+    const b=this.bus();
+    if(b)this.taiko(b,b.now,.9);
+  }
   private gongAt(b: Bus, at: number, gain: number) {
     this.metal(b, at, 98, gain, 4.5, [1, 1.47, 2.06, 2.83, 3.6, 4.4], 0.8);
   }

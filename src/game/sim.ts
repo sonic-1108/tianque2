@@ -258,6 +258,8 @@ export class Sim {
   wolfSeen = false;
   gateT = 0;
   lightRun: LightRun | null = null;
+  riteTrial: import('./lanternCourt').Rite | null = null;
+  finaleAt = -Infinity;
   kite: KiteFlight | null = null;
   touch: Touch | null = null;
   bubbles: { x: number; y: number; z: number; text: string; t: number }[] = [];

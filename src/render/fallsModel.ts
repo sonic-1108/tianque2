@@ -7,6 +7,8 @@ import { landDetail } from './landDetail';
 import { WATER_U, withSnow } from './season';
 
 import { Batch, V } from './landmarkBatch';
+import { lanternCourt } from './lanternCourtModel';
+import type { Rite } from '../game/lanternCourt';
 import { skyTrailScene } from './skyTrailModel';
 const { sin, cos, PI } = Math;
 const gold = '#dca255',
@@ -425,7 +427,8 @@ export function valleyScene() {
   root.add(mist);
   const transform = new T.Matrix4();
   const high = skyTrailScene();
-  root.add(high.root);
+  const court=lanternCourt();
+  root.add(high.root,court.root);
   function update(
     t: number,
     mask: number,
@@ -434,7 +437,13 @@ export function valleyScene() {
     festival = false,
     flight: KiteFlight | null = null,
     won = false,
+    rite:Rite|null=null,
+    seals=0,
+    elapsed=Infinity,
+    courtDistance=0,
   ) {
+    court.root.visible=courtDistance<390;
+    if(court.root.visible) court.update(t,courtDistance<165,rite,seals,elapsed);
     high.update(t, next, festival, near, flight, won);
     stonework.geometry.setDrawRange(0, near ? Infinity : stonework.geometry.userData.farCount);
     stonework.castShadow = near;

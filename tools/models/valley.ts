@@ -8,6 +8,20 @@ import { WATER_U, SEASON_U } from '../../src/render/season';
 import { KINDS, kindOf, matrixOf, FLORA_U, leafMat, barkMat, leafDepth } from '../../src/render/Flora';
 import { TREES, WATER_Y } from '../../src/game/world';
 import { advanceKite, kiteGoal, newKite, type KiteFlight } from '../../src/game/skytrail';
+import {
+  advanceRite,
+  beginRite,
+  beats,
+  beatWindow,
+  beatPosition,
+  orbitWindow,
+  pointer,
+  riteText,
+  sites,
+  strike,
+  type Rite,
+} from '../../src/game/lanternCourt';
+import { WuxiaSound } from '../../src/audio/wuxiaSound';
 import { CX } from '../../src/game/falls';
 const views = [
   [-119, 39, 106, CX, 16, 186],
@@ -20,6 +34,12 @@ const views = [
   [-160, 112, 283, -160, 56, 191],
   [-231, 23, 191, -247, 19, 217],
   [-118, 87, 247, -127, 97, 220],
+  [-195, 114, 239, -175, 113, 354],
+  [-176, 85, 283, -176, 90, 322],
+  [-210, 84, 322, -216, 83, 334],
+  [-145, 88, 321, -136, 87, 335],
+  [-176, 119, 324, -176, 80, 335],
+  [-176, 87, 316, -176, 118, 372],
 ];
 export function landscape(software = false) {
   const scene = new T.Scene(),
@@ -41,7 +61,7 @@ export function landscape(software = false) {
   river.renderOrder = 1;
   scene.add(river);
   FLORA_U.uNearR.value = 450;
-  const trees = TREES.filter((t) => Math.hypot(t.x - CX, t.z - 212) < 144);
+  const trees = TREES.filter((t) => Math.hypot(t.x - CX, t.z - 267) < 164);
   for (const k of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
     const set = trees.filter((t) => ('pk' in t ? t.pk : kindOf(t)) === k);
     if (!set.length) continue;
@@ -79,11 +99,11 @@ if (typeof document !== 'undefined') {
   const sun = new T.DirectionalLight(0xffecd1, 2.65),
     sky = new T.HemisphereLight(0xd9eeff, 0xb7a88a, 1.55);
   scene.add(sun, sky, sun.target);
-  sun.target.position.set(CX, 45, 211);
+  sun.target.position.set(CX, 56, 266);
   sun.position.copy(sun.target.position).add(new T.Vector3(84, 123, -54));
   sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -125, right: 125, top: 125, bottom: -125, near: 1, far: 370 });
-  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -176, right: 176, top: 176, bottom: -176, near: 1, far: 370 });
+  sun.shadow.mapSize.set(innerWidth > 1800 ? 4096 : 2048, innerWidth > 1800 ? 4096 : 2048);
   sun.shadow.normalBias = 0.075;
   WATER_U.uSunDir.value.subVectors(sun.position, sun.target.position).normalize();
   renderer.shadowMap.enabled = true;
@@ -100,7 +120,7 @@ if (typeof document !== 'undefined') {
   resize();
   addEventListener('resize', resize);
   let mask = 7,
-    current = 4,
+    current = 10,
     won = true,
     flight: KiteFlight | null = null,
     last = 0;
@@ -111,7 +131,49 @@ if (typeof document !== 'undefined') {
     thumb = el('thumb'),
     toggle = el('launch');
   const select = (btn: HTMLElement, on: boolean) => btn.setAttribute('aria-pressed', String(on));
+  const fx = new WuxiaSound();
+  function sound(drum = false) {
+    if (typeof AudioContext === 'undefined' || new URLSearchParams(location.search).get('silent') === '1') return;
+    try {
+      if (!fx.ctx) {
+        const ctx = new AudioContext();
+        fx.attach(ctx, ctx.destination, ctx.destination);
+      }
+      if (drum) fx.courtDrum();
+      else fx.chime();
+    } catch {
+      /* audio may be unavailable in a local viewer */
+    }
+  }
+  let rite: Rite | null = null,
+    seals = 0,
+    showAt = 0;
+  const track = el('track'),
+    zone = el('zone'),
+    needle = el('needle');
+  const dots = beats.map(() => track.appendChild(document.createElement('i')));
+  const floor = new T.Plane(new T.Vector3(0, 1, 0), -80.2),
+    ray = new T.Raycaster(),
+    tap = new T.Vector3();
+  const cursor = new T.Vector2();
+  let downX = 0,
+    downY = 0;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    downX = e.clientX;
+    downY = e.clientY;
+  });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (rite?.site !== 2 || Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+    cursor.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+    ray.setFromCamera(cursor, camera);
+    if (ray.ray.intersectPlane(floor, tap)) {
+      const hits = rite.hits;
+      advanceRite(rite, 0, tap.x, tap.z);
+      if (hits !== rite.hits) sound();
+    }
+  });
   function show(n: number) {
+    if (n === 15 || n === 10) showAt = last;
     current = n;
     const v = views[n];
     controls.enableDamping = false;
@@ -123,7 +185,17 @@ if (typeof document !== 'undefined') {
     el('view').textContent = spots.find((b) => Number(b.dataset.view) === n)!.textContent;
     for (const b of spots) select(b, Number(b.dataset.view) === n);
     if (n !== 9) flight = null;
-    el('play').hidden = n !== 9;
+    const activity = n >= 12 && n <= 14;
+    el('play').hidden = n !== 9 && !activity;
+    el('play').classList.toggle('top', n === 14);
+    track.hidden = true;
+    rite = null;
+    if (activity) {
+      guide.textContent = ['跟着金点，八拍中六拍', '将三层星环依次锁定', '点亮金色星位，连成北斗'][n - 12];
+      toggle.textContent = sites[n - 12].action;
+      meter.hidden = true;
+      return;
+    }
     meter.hidden = !flight;
     if (!flight) {
       guide.textContent = '按 F 或点下方按钮放纸鸢';
@@ -132,6 +204,16 @@ if (typeof document !== 'undefined') {
   }
   for (const b of spots) b.onclick = () => show(Number(b.dataset.view));
   function act() {
+    if (current >= 12 && current <= 14) {
+      if (!rite) {
+        rite = beginRite(current - 12);
+        sound();
+        track.hidden = rite.site === 2;
+        toggle.textContent = ['F　击鼓', 'F　锁定', '重新开始'][rite.site];
+      } else if (rite.site === 2) rite = beginRite(2);
+      else if (strike(rite)) sound(rite.site === 0);
+      return;
+    }
     if (current !== 9) return;
     if (flight) flight.pull = !flight.pull;
     else {
@@ -178,23 +260,27 @@ if (typeof document !== 'undefined') {
   );
   dome.renderOrder = -10;
   scene.add(dome);
-  switcher('evening', (on) => {
-    sun.color.set(on ? 0xffac6c : 0xffebcf);
-    sun.intensity = on ? 1.35 : 2.75;
-    sky.color.set(on ? 0x92aeff : 0xdaf0ff);
-    sky.groundColor.set(on ? 0x705f79 : 0xbaaa8a);
-    sky.intensity = on ? 0.74 : 1.52;
-    horizon.set(on ? 0xd68a71 : 0xc6e3ec);
-    zenith.set(on ? 0x1f3359 : 0x498fc8);
-    sun.position.copy(sun.target.position).add(on ? new T.Vector3(-125, 46, -77) : new T.Vector3(84, 123, -54));
-    WATER_U.uSunDir.value.subVectors(sun.position, sun.target.position).normalize();
-    WATER_U.uHorizon.value.copy(horizon);
-    WATER_U.uZenith.value.copy(zenith);
-    WATER_U.uDay.value = on ? 0.33 : 1;
-    WATER_U.uNight.value = on ? 0.57 : 0;
-    scene.fog = new T.FogExp2(on ? 0x987477 : 0xb8d3dd, on ? 0.0046 : 0.0041);
-  });
-  show(4);
+  switcher(
+    'evening',
+    (on) => {
+      sun.color.set(on ? 0xffac6c : 0xffebcf);
+      sun.intensity = on ? 1.35 : 2.75;
+      sky.color.set(on ? 0x92aeff : 0xdaf0ff);
+      sky.groundColor.set(on ? 0x705f79 : 0xbaaa8a);
+      sky.intensity = on ? 0.74 : 1.52;
+      horizon.set(on ? 0x985b61 : 0xc6e3ec);
+      zenith.set(on ? 0x101734 : 0x498fc8);
+      sun.position.copy(sun.target.position).add(on ? new T.Vector3(-125, 46, -77) : new T.Vector3(84, 123, -54));
+      WATER_U.uSunDir.value.subVectors(sun.position, sun.target.position).normalize();
+      WATER_U.uHorizon.value.copy(horizon);
+      WATER_U.uZenith.value.copy(zenith);
+      WATER_U.uDay.value = on ? 0.33 : 1;
+      WATER_U.uNight.value = on ? 0.57 : 0;
+      scene.fog = new T.FogExp2(on ? 0x836179 : 0xb8d3dd, on ? 0.0029 : 0.0035);
+    },
+    true,
+  );
+  show(10);
   renderer.setAnimationLoop((ms) => {
     const t = ms * 0.001,
       dt = Math.min(0.05, t - last);
@@ -217,7 +303,48 @@ if (typeof document !== 'undefined') {
       }
     }
     WATER_U.uTime.value = FLORA_U.uTime.value = t;
-    valley.update(t, mask, true, -1, !!mask, flight, won);
+    if (rite) {
+      const r = rite;
+      const outcome = advanceRite(r, dt, Infinity, Infinity);
+      guide.textContent = r.site === 2 ? '点击金色星位 · ' + riteText(r) : riteText(r);
+      if (r.site !== 2) {
+        const center = r.site === 0 ? 32 : 50,
+          w = r.site === 0 ? beatWindow * 32 : (orbitWindow * 50) / Math.PI;
+        zone.style.left = center - w + '%';
+        zone.style.width = 2 * w + '%';
+        zone.style.background = r.flash < 0 ? '#bb4329' : r.flash > 0 ? '#f7c456' : '#329d8d';
+        needle.style.left = pointer(r) + '%';
+        dots.forEach((dot, i) => {
+          dot.hidden = r.site !== 0;
+          dot.style.left = beatPosition(r.time, beats[i]) + '%';
+          dot.style.background = r.used & (1 << i) ? '#8dffd8' : '#ffbd4b';
+        });
+      }
+      if (outcome !== 'playing') {
+        if (outcome === 'won') seals |= 1 << r.site;
+        el('seals').textContent = '集印　' + sites.map((p, i) => (seals & (1 << i) ? '◆' : '◇')).join(' ');
+        guide.textContent =
+          outcome === 'won'
+            ? sites[r.site].name + '已点亮 · ' + (sites.find((_, i) => !(seals & (1 << i)))?.name ?? '三印齐聚')
+            : '错过了，试试再来一次';
+        toggle.textContent = '再来一次';
+        rite = null;
+        track.hidden = true;
+        if (outcome === 'won' && seals === 7) show(15);
+      }
+    }
+    valley.update(
+      t,
+      mask,
+      true,
+      -1,
+      !!mask,
+      flight,
+      won,
+      rite,
+      seals,
+      current === 15 || current === 10 ? (t - showAt + 4) % 28 : Infinity,
+    );
     controls.update();
     dome.position.copy(camera.position);
     renderer.render(scene, camera);

@@ -2,6 +2,7 @@
 // gifts for folk who wish for them (委托), catching a hen, picking herbs, riding the waystation horses, the notice
 // boards, the drum tower, sparring with the general's guards (演武), the morning court's counsel (朝议), and the
 // results of the little games (fishing, riddles, the exam, the cases, dice, pot throwing) the UI runs.
+import { advanceRite,beginRite,courtSite,sites,strike } from './lanternCourt';
 import { atReel, newKite, advanceKite, startStation, stations, lastStation, withinStation, bestTime, runLimit } from './skytrail';
 import { bellMask, bells, hitZone, nearBell, pulse } from './falls';
 import { dgDo, dgTouch } from './dungeon';
@@ -326,8 +327,17 @@ export function makeHerbs(): Herb[] {
 }
 export { BOARDS, DRUM };
 
-export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn' | 'twmirror' | 'twwinch' | 'twcore' | 'twchest' | 'twexit' | 'bell' | 'rite' | 'hansi' | 'falls' | 'courier' | 'kite'; id: number; label: string };
+export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn' | 'twmirror' | 'twwinch' | 'twcore' | 'twchest' | 'twexit' | 'bell' | 'rite' | 'hansi' | 'falls' | 'courier' | 'kite' | 'riteTrial'; id: number; label: string };
 export function fallsTouch(s: Sim): Touch | null {
+  const site = courtSite(s);
+  if (site >= 0 && !sailing(s)) {
+    const p = sites[site];
+    return {
+      kind: 'riteTrial',
+      id: site,
+      label: p.name + ' · ' + (s.riteTrial ? ['击鼓', '锁定星环', '退出踏阵'][site] : p.action),
+    };
+  }
   if (atReel(s) && !s.game && s.dialog < 0)
     return { kind: 'kite', id: 0, label: s.kite ? (s.kite.pull ? '放线' : '收线') : '云渡阁 · 放燕子纸鸢' };
   const id = startStation(s);
@@ -421,6 +431,15 @@ export function touchable(s: Sim): Touch | null {
 export function doTouch(s: Sim, t: Touch) {
   const P = s.progress, B = bag(P), p = s.player;
   switch (t.kind) {
+    case 'riteTrial': {
+      if (t.id < 0 || t.id !== courtSite(s) || sailing(s)) return;
+      if (!s.riteTrial) s.riteTrial = beginRite(t.id);
+      else if (s.riteTrial.site === t.id) {
+        if (t.id === 2) s.riteTrial = null;
+        else if (strike(s.riteTrial)) s.vfx('sound', t.id === 0 ? 'courtDrum' : 'chime');
+      }
+      return;
+    }
     case 'kite': {
       if (!atReel(s) || s.game || s.dialog >= 0) return;
       if (s.kite) s.kite.pull = !s.kite.pull;
@@ -684,6 +703,38 @@ export function stepSpar(s: Sim, dt: number) {
 
 // The stopwatch belongs to the current excursion. Only completed records persist.
 export function stepLightRun(s: Sim, dt: number) {
+  const rite = s.riteTrial;
+  if (rite) {
+    if (courtSite(s) !== rite.site || sailing(s)) s.riteTrial = null;
+    else {
+      const before = rite.hits;
+      const result = advanceRite(rite, dt, s.player.pos[0], s.player.pos[2]);
+      if (rite.hits > before) s.vfx('sound', 'chime');
+      if (result !== 'playing') s.riteTrial = null;
+      if (result === 'lost') s.toast('再来一次吧，回到' + sites[rite.site].name + '中央按 F。');
+      if (result === 'won') {
+        const d = done(s.progress),
+          key = 'courtPaid' + rite.site;
+        const paid = d[key] === s.clock.day;
+        d[key] = s.clock.day;
+        d.courtSeals = (d.courtSeals ?? 0) | (1 << rite.site);
+        const all = d.courtSeals === 7;
+        if (all) {
+          s.finaleAt = s.time;
+          addTitle(s, '九霄燃灯使');
+        }
+        const msg =
+          sites[rite.site].name +
+          '已点亮 · ' +
+          (all ? '抬头看，凤舞九霄！' : '下一站 ' + sites.find((_, i) => !(d.courtSeals! & (1 << i)))!.name);
+        if (!paid) earn(s, 45, msg);
+        else {
+          save(s.progress);
+          s.toast(msg);
+        }
+      }
+    }
+  }
   if (s.kite) {
     if (!atReel(s)) s.kite = null;
     else {
