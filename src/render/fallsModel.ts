@@ -1,73 +1,14 @@
 // 听瀑谷. Bake the masonry, turned bronze, carved eaves and railings into one static mesh.
 import * as T from 'three';
+import type { KiteFlight } from '../game/skytrail';
 import { bells, bridge, BRIDGE_Z, CX, trail, east } from '../game/falls';
 import { groundHeight, WATER_Y } from '../game/world';
 import { landDetail } from './landDetail';
 import { WATER_U, withSnow } from './season';
 
-const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+import { Batch, V } from './landmarkBatch';
+import { skyTrailScene } from './skyTrailModel';
 const { sin, cos, PI } = Math;
-const up = V(0, 1, 0);
-const box = new T.BoxGeometry(),
-  post = new T.CylinderGeometry(1, 1, 1, 10),
-  roll = new T.CylinderGeometry(1, 1, 1, 5, 1, true);
-class Batch {
-  pos: number[] = [];
-  normals: number[] = [];
-  colors: number[] = [];
-  indices: number[] = [];
-  put(g: T.BufferGeometry, p: T.Vector3, s: T.Vector3, col: string, q = new T.Quaternion()) {
-    const base = this.pos.length / 3,
-      c = new T.Color(col);
-    const v = new T.Vector3(),
-      a = g.attributes;
-    for (let i = 0; i < a.position.count; i++) {
-      v.fromBufferAttribute(a.position, i).multiply(s).applyQuaternion(q).add(p);
-      this.pos.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(a.normal, i).divide(s).applyQuaternion(q).normalize();
-      this.normals.push(v.x, v.y, v.z);
-      const ao = a.shade?.getX(i) ?? 1;
-      this.colors.push(c.r * ao, c.g * ao, c.b * ao);
-    }
-    for (let k = 0; k < (g.index?.count ?? a.position.count); k++) this.indices.push(base + (g.index?.getX(k) ?? k));
-  }
-  block(x: number, y: number, z: number, w: number, h: number, d: number, c: string) {
-    this.put(box, V(x, y, z), V(w, h, d), c);
-  }
-  rod(a: T.Vector3, b: T.Vector3, r: number, c: string) {
-    const dir = b.clone().sub(a);
-    this.put(
-      r < 0.1 ? roll : post,
-      a.clone().lerp(b, 0.5),
-      V(r, dir.length(), r),
-      c,
-      new T.Quaternion().setFromUnitVectors(up, dir.normalize()),
-    );
-  }
-  turned(x: number, y: number, z: number, profile: number[][], col: string) {
-    this.put(
-      new T.LatheGeometry(
-        profile.map(([r, h]) => new T.Vector2(r, h)),
-        32,
-      ),
-      V(x, y, z),
-      V(1, 1, 1),
-      col,
-    );
-  }
-  bake() {
-    const g = new T.BufferGeometry();
-    for (const [name, data] of [
-      ['position', this.pos],
-      ['color', this.colors],
-      ['normal', this.normals],
-    ] as const)
-      g.setAttribute(name, new T.Float32BufferAttribute(data, 3));
-    g.setIndex(this.indices);
-    g.computeBoundingSphere();
-    return g;
-  }
-}
 const gold = '#dca255',
   red = '#8c3020',
   ink = '#263739',
@@ -440,9 +381,6 @@ export function valleyScene() {
   shelf.rotation.x = -PI / 2;
   shelf.position.set(CX, 17.86, 224.45);
   root.add(shelf);
-  const head = new T.Mesh(new T.PlaneGeometry(13, 6), shelf.material);
-  head.rotation.x = -PI / 2;
-  head.position.set(CX, 55.8, 235.05);
   const drops = new Float32Array(3 * 400);
   const g = new T.BufferGeometry(),
     attr = new T.BufferAttribute(drops, 3).setUsage(T.DynamicDrawUsage);
@@ -467,7 +405,7 @@ export function valleyScene() {
   const lamps = new T.InstancedMesh(lantern, new T.MeshBasicMaterial({ color: '#ffca63' }), 27);
   lamps.boundingSphere = new T.Sphere(V(CX, 0, 176), 60);
   root.add(lamps);
-  root.add(head);
+
   const hazeGeo = new T.BufferGeometry();
   const hazePos = new T.BufferAttribute(new Float32Array(48 * 3), 3).setUsage(T.DynamicDrawUsage);
   hazeGeo.setAttribute('position', hazePos);
@@ -486,7 +424,18 @@ export function valleyScene() {
   mist.renderOrder = 4;
   root.add(mist);
   const transform = new T.Matrix4();
-  function update(t: number, mask: number, near = true) {
+  const high = skyTrailScene();
+  root.add(high.root);
+  function update(
+    t: number,
+    mask: number,
+    near = true,
+    next = -1,
+    festival = false,
+    flight: KiteFlight | null = null,
+    won = false,
+  ) {
+    high.update(t, next, festival, near, flight, won);
     stonework.geometry.setDrawRange(0, near ? Infinity : stonework.geometry.userData.farCount);
     stonework.castShadow = near;
     lamps.visible = spray.visible = mist.visible = near;

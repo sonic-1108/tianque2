@@ -2,6 +2,7 @@
 // gifts for folk who wish for them (委托), catching a hen, picking herbs, riding the waystation horses, the notice
 // boards, the drum tower, sparring with the general's guards (演武), the morning court's counsel (朝议), and the
 // results of the little games (fishing, riddles, the exam, the cases, dice, pot throwing) the UI runs.
+import { atReel, newKite, advanceKite, startStation, stations, lastStation, withinStation, bestTime, runLimit } from './skytrail';
 import { bellMask, bells, hitZone, nearBell, pulse } from './falls';
 import { dgDo, dgTouch } from './dungeon';
 import { twDo, twTouch } from './twin';
@@ -325,8 +326,23 @@ export function makeHerbs(): Herb[] {
 }
 export { BOARDS, DRUM };
 
-export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn' | 'twmirror' | 'twwinch' | 'twcore' | 'twchest' | 'twexit' | 'bell' | 'rite' | 'hansi' | 'falls'; id: number; label: string };
+export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn' | 'twmirror' | 'twwinch' | 'twcore' | 'twchest' | 'twexit' | 'bell' | 'rite' | 'hansi' | 'falls' | 'courier' | 'kite'; id: number; label: string };
 export function fallsTouch(s: Sim): Touch | null {
+  if (atReel(s) && !s.game && s.dialog < 0)
+    return { kind: 'kite', id: 0, label: s.kite ? (s.kite.pull ? '放线' : '收线') : '云渡阁 · 放燕子纸鸢' };
+  const id = startStation(s);
+  if (id >= 0 && !sailing(s)) {
+    const best = bestTime(s, id === 0 ? 1 : -1);
+    return {
+      kind: 'courier',
+      id,
+      label: s.lightRun
+        ? '收回灯火 · 结束送灯'
+        : '云渡送灯 · 跑向' +
+          stations[lastStation - id].name +
+          (best ? ' · 最快 ' + (best / 10).toFixed(1) + ' 秒' : ' · 限时 ' + runLimit + ' 秒'),
+    };
+  }
   const bell = nearBell(s);
   if (bell < 0 || s.riding >= 0 || sailing(s) || s.player.hp <= 0) return null;
   return {
@@ -405,8 +421,26 @@ export function touchable(s: Sim): Touch | null {
 export function doTouch(s: Sim, t: Touch) {
   const P = s.progress, B = bag(P), p = s.player;
   switch (t.kind) {
+    case 'kite': {
+      if (!atReel(s) || s.game || s.dialog >= 0) return;
+      if (s.kite) s.kite.pull = !s.kite.pull;
+      else s.kite = newKite();
+      return;
+    }
+    case 'courier': {
+      if (startStation(s) !== t.id || t.id < 0 || sailing(s)) return;
+      if (s.lightRun) {
+        s.lightRun = null;
+        return s.toast('已收灯，随时可以再出发。');
+      }
+      const dir = t.id === 0 ? 1 : -1;
+      s.lightRun = { dir, start: s.time, next: t.id + dir };
+      s.toast('沿山路依次穿过金灯，过桥后下山交灯。');
+      s.vfx('sound', 'chime');
+      return;
+    }
     case 'falls': {
-      if (t.id !== fallsTouch(s)?.id) return;
+      if (t.id !== nearBell(s) || t.id<0 || fallsTouch(s)?.kind!=='falls') return;
       const mask = bellMask(s), bit = 1 << t.id;
       if (mask & bit) return s.vfx('sound', 'templeBell');
       if (Math.abs(pulse(s, t.id) - .5) > hitZone) return s.toast('没对准钟心，再等一拍。');
@@ -646,4 +680,70 @@ export function stepSpar(s: Sim, dt: number) {
   sp.wave++;
   sp.t = 2;
   s.toast(`第${['一', '二', '三'][sp.wave - 1]}阵！`);
+}
+
+// The stopwatch belongs to the current excursion. Only completed records persist.
+export function stepLightRun(s: Sim, dt: number) {
+  if (s.kite) {
+    if (!atReel(s)) s.kite = null;
+    else {
+      const result = advanceKite(s.kite, dt);
+      if (result === 'won') {
+        const D = done(s.progress);
+        if (!D.kiteFlights) addTitle(s, '借风客');
+        D.kiteFlights = (D.kiteFlights ?? 0) + 1;
+        s.vfx('sound', 'chime');
+        s.toast('纸燕乘风而起，留在云渡阁上空。');
+        save(s.progress);
+      }
+      if (result === 'lost') s.toast(s.kite.tension <= 0 ? '线松了，按 F 再试。' : '线太紧了，按 F 再试。');
+      if (result !== 'flying') s.kite = null;
+    }
+  }
+
+  const run = s.lightRun;
+  if (!run) return;
+  const elapsed = s.time - run.start;
+  const [x, , z] = s.player.pos;
+  if (
+    s.indoor >= 0 ||
+    s.player.hp <= 0 ||
+    s.riding >= 0 ||
+    sailing(s) ||
+    elapsed > runLimit ||
+    Math.hypot(x + 160, z - 240) > 155
+  ) {
+    s.lightRun = null;
+    s.toast(elapsed > runLimit ? '时辰已过。两座山驿都能重新出发。' : '送灯中断，可回到任一山驿重试。');
+    return;
+  }
+  if (!withinStation(s, run.next)) return;
+  s.vfx('sound', 'chime');
+  if (run.next !== 0 && run.next !== lastStation) {
+    run.next += run.dir;
+    return;
+  }
+  s.lightRun = null;
+  const D = done(s.progress),
+    key = run.dir === 1 ? 'cloudEast' : 'cloudWest',
+    record = Math.max(1, Math.round(elapsed * 10));
+  const pb = !D[key] || D[key] > record;
+  if (pb) D[key] = record;
+  const first = !D.cloudRuns,
+    paid = D.cloudDay === s.clock.day;
+  D.cloudRuns = (D.cloudRuns ?? 0) + 1;
+  D.cloudDay = s.clock.day;
+  if (D.cloudEast && D.cloudWest) addTitle(s, '云渡传灯人');
+  const msg =
+    '灯抵' +
+    stations[run.next].name +
+    ' · ' +
+    (record / 10).toFixed(1) +
+    ' 秒' +
+    (pb ? ' · 新纪录' : '') +
+    (D.cloudEast && D.cloudWest ? '' : ' · 反向再跑可得称号');
+  if (paid) {
+    save(s.progress);
+    s.toast(msg);
+  } else earn(s, first ? 100 : 36, msg);
 }

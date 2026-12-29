@@ -18,6 +18,7 @@ import { ashore, makeMounts, mountWades, rideMul, sailBlocked, sailFloor, sailin
 import { makeSnow, snowSpeed, stepSnow, type SnowState } from './snow';
 import { makeHanzhong } from './hanzhong';
 import { makeSagas, stepSagas } from './sagas';
+import type {LightRun,KiteFlight} from './skytrail';
 import { gateAt, stepGates } from './gates';
 import { ROAD_N, roadPoint } from './layout';
 import { makeAnimals, stepAnimals, type Animal } from './animals';
@@ -25,7 +26,7 @@ import { CT_POS } from './court';
 import { makePools, newWar, raidOn, marketShut, shiftDread, stepWar, type War } from './conflict';
 import type { VillageGame } from './villagePlay';
 import { journeyVisit } from './journey';
-import { addTitle, bag, doTouch, earn, makeHerbs, policyNow, stepSpar, touchable, type Herb, type Touch } from './play';
+import { stepLightRun, addTitle, bag, doTouch, earn, makeHerbs, policyNow, stepSpar, touchable, type Herb, type Touch } from './play';
 import { folkNotice, stepWay } from './folk';
 import { errandAt, errandPlan, errandWays, stepErrands } from './errands';
 import { doFurn, furnNear, furnTouch } from './furnish';
@@ -256,6 +257,8 @@ export class Sim {
   snow!: SnowState;
   wolfSeen = false;
   gateT = 0;
+  lightRun: LightRun | null = null;
+  kite: KiteFlight | null = null;
   touch: Touch | null = null;
   bubbles: { x: number; y: number; z: number; text: string; t: number }[] = [];
   private sparPool: Fighter[] = [];
@@ -1439,6 +1442,7 @@ export class Sim {
       }
       stepMounts(this, dt);
       stepExplore(this, dt);
+      stepLightRun(this,dt);
       stepLandPlay(this, dt, input);
       stepDungeon(this, dt);
       stepTwin(this, dt);

@@ -2,6 +2,7 @@
 // waystations and story places, 天阙, where the quest wants you and where you are. Click or M / Esc to close.
 import { storyDone, tianmoBeaten } from '../game/endgame';
 import { TOWER, STELE, ABYSS, JIAO_POOL } from '../game/endLayout';
+import { courierPath, tower } from '../game/skytrail';
 import { bells } from '../game/falls';
 import { GATES, lit } from '../game/gates';
 import { ICE_CAVE, SNOW_CAMP, SNOW_TRAIL, SUMMIT } from '../game/snow';
@@ -166,7 +167,12 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         label(pl.kind === 'jianzhong' ? `${pl.name} · 碑后断剑魂` : pl.name, x, y + 21 * u, 11);
       }
       // the 江湖 things you can go and do: your house, the hunter, the ring, fireflies on a summer night
+      g.save();
+      g.strokeStyle='#87f0db';g.lineWidth=1.5*u;g.beginPath();
+      for(const [x,z] of courierPath)g.lineTo(X(x),Z(z));
+      g.stroke();g.restore();
       const marks: [number, number, string, string][] = [
+        [tower.x,tower.z,'渡','云渡古道 · 两端送灯'],
         [bells[0].x, bells[0].z, '瀑', '听瀑谷 · 三钟'],
         [HOME.door[0], HOME.door[1], '家', sim.progress.home ? '你的家' : '空宅出售'],
         [...ROOMS.find((r) => r.theme === 'hunter')!.door, '猎', '猎户韩家'] as [number, number, string, string],

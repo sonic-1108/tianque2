@@ -111,13 +111,13 @@ guestStep(guest, 1 / 60, input(true));
 assert.equal(bellMask(guest), 1);
 console.log('ok: co-op guest local bell');
 const v = valleyScene();
-for (const o of v.root.children) {
+v.root.traverse((o) => {
   if ('geometry' in o) {
     const geo = (o as import('three').Mesh).geometry;
     for (const a of Object.values(geo.attributes)) assert.ok(a.array.every(Number.isFinite));
     if (geo.index) assert.ok(geo.index.array.every((i) => i < geo.attributes.position.count));
   }
-}
+});
 v.update(0.5, 7);
 const lamps = v.root.children.find((o) => 'isInstancedMesh' in o) as import('three').InstancedMesh;
 assert.equal(lamps.count, 27);

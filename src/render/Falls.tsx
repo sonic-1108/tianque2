@@ -11,7 +11,16 @@ export function Falls({ sim }: { sim: Sim }) {
     const [x, , z] = sim.player.pos;
     const d = Math.hypot(x - CX, z - BRIDGE_Z);
     valley.root.visible = sim.indoor < 0 && d < 510;
-    if (valley.root.visible) valley.update(sim.time, bellMask(sim), d < 205);
+    if (valley.root.visible)
+      valley.update(
+        sim.time,
+        bellMask(sim),
+        d < 205,
+        sim.lightRun?.next,
+        sim.progress.done?.cloudDay === sim.clock.day,
+        sim.kite,
+        !!sim.progress.done?.kiteFlights,
+      );
   });
   useEffect(
     () => () =>

@@ -1,4 +1,4 @@
-import { doTouch, fallsTouch } from '../game/play';
+import { doTouch, fallsTouch, stepLightRun } from '../game/play';
 // 联机 (owner: after 伪帝, play together). One player hosts: their world runs as always and is the truth. Up to three
 // others join with a room code through the relay (Cloudflare, relay/): each gets one of the world's three benched
 // 同伴 bodies (makeCoopSlots), walks it with their own keys (moved at once on their screen, checked by the host),
@@ -1121,7 +1121,7 @@ function guestFolk(s: Sim, interact: boolean) {
     S.faceTo(me, t.pos[0], t.pos[2]);
     s.talk(t.role, t.folk !== undefined ? t.name : undefined);
   } else if (s.touch?.kind === 'furn') doFurn(s, s.touch);
-  else if (s.touch?.kind === 'falls') doTouch(s, s.touch);
+  else if (s.touch?.kind === 'falls' || s.touch?.kind==='courier' || s.touch?.kind==='kite') doTouch(s, s.touch);
 }
 
 /** the guest's frame in place of the sim's step: my own walking at once, everyone else eased toward the host's word */
@@ -1165,6 +1165,7 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
   const run = DG(s).run;
   if (run && R && R.id === run.room) pushGates(run, R, me);
   stepExplore(s, dt);
+  stepLightRun(s,dt);
   // F in a dungeon: the lever, crank or brazier by me (done on the host)
   const dt0 = dgTouch(s), tw0 = twTouch(s);
   s.touch = tw0 && tw0.kind !== 'twexit' ? ({ kind: tw0.kind, id: tw0.id, label: tw0.label } as any) : dt0 && (dt0.kind === 'dglever' || dt0.kind === 'dgcrank' || dt0.kind === 'dgfire') ? ({ kind: dt0.kind, id: dt0.id, label: dt0.label } as any) : null;

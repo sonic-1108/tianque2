@@ -1,4 +1,5 @@
 // 听瀑谷. Coordinates in the main world, metres. Shared by terrain, collision, navigation and art.
+import { highTrailDist } from './skytrail';
 import { nearOnLine } from './snowmap';
 import { noise } from './noise';
 import type { Sim } from './sim';
@@ -35,10 +36,56 @@ export const east = [
 // Pines frame the rock walls. Lower trees mark the turns down by the water.
 export const grove = [
   ...[
+    [-251, 202],
+    [-241, 200],
+    [-256, 210],
+    [-230, 218],
+    [-251, 229],
+    [-273, 223],
+    [-236, 244],
+    [-225, 235],
+    [-256, 265],
+    [-242, 277],
+    [-204, 252],
+    [-205, 233],
+    [-179, 269],
+    [-129, 282],
+    [-90, 260],
+    [-76, 244],
+    [-83, 222],
+    [-98, 209],
+  ].map(([x, z]) => ({ x, z, s: 1.08, kind: 1 as const, pk: 'bamboo' as const })),
+  ...[
+    [-254, 239],
+    [-267, 254],
+    [-219, 261],
+    [-211, 242],
+    [-199, 230],
+    [-134, 258],
+    [-112, 255],
+    [-101, 251],
+    [-97, 239],
+    [-107, 269],
+    [-85, 269],
+    [-66, 217],
+    [-120, 221],
+  ].map(([x, z]) => ({ x, z, s: 0.95, kind: 0 as const, pk: 'pine' as const })),
+  ...[
+    [-233, 272],
+    [-218, 285],
+    [-190, 263],
+    [-121, 228],
+    [-103, 257],
+    [-94, 280],
+    [-87, 239],
+    [-66, 256],
+    [-112, 212],
+  ].map(([x, z]) => ({ x, z, s: 1.2, kind: 1 as const, pk: 'maple' as const })),
+  ...[
     [-211, 156, 14],
     [-207, 166, 10],
     [-216, 182, 15],
-    [-210, 201, 12],
+    [-218, 193, 12],
     [-188, 207, 9],
     [-144, 213, 11],
     [-183, 224, 13],
@@ -65,7 +112,7 @@ function closest(x: number, z: number) {
     b = nearOnLine(east, x, z);
   return a.d < b.d ? a : b;
 }
-export const trailDist = (x: number, z: number) => (inTrail(x, z) ? closest(x, z).d : Infinity);
+export const trailDist = (x: number, z: number) => Math.min(highTrailDist(x, z), inTrail(x, z) ? closest(x, z).d : Infinity);
 export const inPool = (x: number, z: number) => Math.abs(x - CX) < 32 && z > 148 && z < 220;
 export const bridge = Array.from({ length: 48 }, (_, i) => {
   const t = i - 23.5;

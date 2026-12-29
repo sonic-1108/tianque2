@@ -8,6 +8,7 @@ import { dgLine } from '../game/dungeon';
 import { twLine } from '../game/twin';
 import { EndBar } from './Endgame';
 import { look } from '../render/Scene';
+import {reel,kiteGoal,safeLine,courierPath, stations, lastStation, runTarget, runLimit, bestTime} from '../game/skytrail';
 import { bells, bellMask, trail, east, pulse, hitZone, CX } from '../game/falls';
 import { GATES, lit } from '../game/gates';
 import { world } from '../net/world';
@@ -85,7 +86,101 @@ function BellMeter({ sim, bell }: { sim: Sim; bell: number }) {
 
 function FallsGuide({ sim }: { sim: Sim }) {
   const [x, , z] = sim.player.pos;
-  if (sim.indoor >= 0 || sim.dialog >= 0 || sim.game || Math.hypot(x - CX, z - 170) > 65) return null;
+  if (sim.indoor >= 0 || sim.dialog >= 0 || sim.game) return null;
+  if (sim.kite) {
+    const k = sim.kite;
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          top: '14%',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          background: '#10252be8',
+          color: '#ffefd5',
+          padding: '12px 19px',
+          borderRadius: 6,
+          textAlign: 'center',
+          fontSize: 15,
+        }}
+      >
+        云渡纸鸢 · 保持在青色区　{k.steady.toFixed(1)} / {kiteGoal} 秒
+        <div
+          style={{
+            position: 'relative',
+            height: 8,
+            margin: '10px 0',
+            background: 'linear-gradient(to right,#795847 28%,#4bb5a2 28% 72%,#795847 72%)',
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              left: k.tension * 100 + '%',
+              height: 16,
+              width: 5,
+              top: -4,
+              background: safeLine(k.tension) ? 'white' : '#ffaf66',
+            }}
+          />
+        </div>
+        {k.pull ? '正在收线 →　按 F 放线' : '← 正在放线　按 F 收线'}
+      </div>
+    );
+  }
+  const run = sim.lightRun,
+    target = runTarget(sim);
+  if (run && target) {
+    const elapsed = sim.time - run.start,
+      left = Math.ceil(runLimit - elapsed);
+    const best = bestTime(sim, run.dir);
+    const dx = target.x - x,
+      dz = target.z - z;
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          top: '14%',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          padding: '10px 20px',
+          background: '#0b2429e8',
+          color: '#ffeaba',
+          borderRadius: 6,
+          fontSize: 16,
+          textAlign: 'center',
+        }}
+      >
+        云渡送灯　{run.dir === 1 ? run.next : lastStation - run.next} / {lastStation}　
+        <span style={{ color: left <= 15 ? '#ff9371' : '#ffda77' }}>{Math.max(left, 0)} 秒</span>
+        <div style={{ marginTop: 5, color: '#c4e8e0', fontSize: 14 }}>
+          {target.name} · {dirWord(dx, dz)} {Math.round(Math.hypot(dx, dz))} 米
+          {best ? '　最佳 ' + (best / 10).toFixed(1) + ' 秒' : ''}
+        </div>
+      </div>
+    );
+  }
+  if (Math.hypot(x - reel.x, z - reel.z) < 28 && sim.player.pos[1] > 68 && !sim.touch) {
+    const dx = reel.x - x,
+      dz = reel.z - z;
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          top: '14%',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          background: '#10252be8',
+          color: '#ffefd5',
+          padding: '9px 16px',
+          borderRadius: 6,
+        }}
+      >
+        云渡阁 · 放纸鸢　{dirWord(dx, dz)} {Math.round(Math.hypot(dx, dz))} 米
+      </div>
+    );
+  }
+  if (Math.hypot(x - CX, z - 170) > 65 || sim.touch?.kind === 'courier') return null;
   const mask = bellMask(sim);
   const active = sim.touch?.kind === 'falls' && !(mask & (1 << sim.touch.id)) ? sim.touch.id : -1;
   return (
@@ -213,6 +308,16 @@ function Minimap({ sim }: { sim: Sim }) {
           g.beginPath();
           for (const [x,z] of path) g.lineTo(X(x),Z(z));
           g.stroke();
+        }
+        g.strokeStyle='#80dfcf';
+        g.beginPath();
+        for(const [x,z] of courierPath)g.lineTo(X(x),Z(z));
+        g.stroke();
+        const next=runTarget(sim);
+        for(const station of next?[next]:[stations[0],stations[lastStation]]){
+          g.beginPath();g.arc(X(station.x),Z(station.z),next?5:3,0,2*Math.PI);
+          g.fillStyle=next?'#ffbf44':'#90ffed';g.fill();
+          g.strokeStyle='#1c3033';g.stroke();
         }
         bells.forEach(({x,z},i)=>{
           g.fillStyle = bellMask(sim)&(1<<i) ? '#87e4df':'#ffd05c';

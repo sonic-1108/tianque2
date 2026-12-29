@@ -1,6 +1,7 @@
 // The big map: 2 km square, laid out by the owner's Gemini maps (src/game/mapdata.ts): mountains and snow in the west,
 // rivers and plains in the east, the village in the middle; noise adds the ridges and cliffs. Height is a pure function, so the sim, the renderer and the camera
 // all agree on where the ground is. Slopes steeper than MAX_SLOPE can't be walked up (the mountains are walls).
+import { reel, carveSkyTrail, inHighlands, skyBridge, tower, stations } from './skytrail';
 import { carveFalls, bridge, bells, grove, trailDist, CX as FALLS_X } from './falls';
 import { STELE, TOWER } from './endLayout';
 import { DENS, DEN_R } from './foes';
@@ -162,7 +163,7 @@ function innerRaw(x: number, z: number): number {
     const dd = Math.hypot(x - CT_POS[0], z - CT_POS[1]);
     if (dd < CT_PAD + 40) h += (CT_Y - h) * (1 - smooth(CT_PAD, CT_PAD + 40, dd));
   }
-  return trail > .94 ? h : carveFalls(x, z, h);
+  return trail > 0.94 ? h : carveSkyTrail(x, z, carveFalls(x, z, h));
 }
 /** what the ground is made of beyond the old map, kept per grid point while the heights are worked out (sand, lush,
  * steppe, beach: 0..255 each), for the ground's shader and the plants */
@@ -355,6 +356,7 @@ const HEIGHT = (() => {
         nearTq(x, z, 260) ||
         nearCourt(x, z, CT_PAD + 40) ||
         (x >= -236 && x <= -84 && z >= 116 && z <= 272) ||
+        inHighlands(x, z) ||
         nearPlace(x, z, 12) ||
         TOWN_PADS.some((t) => Math.hypot(x - t.x, z - t.z) < t.pad + 12) ||
         DENS.some((d) => Math.hypot(x - d.x, z - d.z) < DEN_R + 12)
@@ -842,6 +844,33 @@ export const BUILDINGS: Building[] = (() => {
     const [x, z] = lairDoorAt(L, pc.x, pc.z);
     out.push({ x, z, rot: 0, hx: pc.r, hz: pc.r, h: pc.h, model: '', scale: 1, posts: [[0, 0, pc.r]] });
   }
+  // 悬索桥: walkable deck, low rope rail and open air below.
+  for (const { x, y, z, underside } of skyBridge) {
+    out.push({ x, z, rot: 0, hx: 0.501, hz: 1.91, underside, y0: underside, h: y - underside, model: '', scale: 1 });
+    if (Math.abs(x + 160) > 34) continue;
+    for (const side of [-1, 1])
+      out.push({ x, z: z + 1.78 * side, rot: 0, hx: 0.501, hz: 0.055, underside: y, y0: y, h: 1.05, model: '', scale: 1 });
+  }
+  out.push({ x: reel.x, z: reel.z, rot: 0, hx: 0.8, hz: 0.45, h: 1.3, model: '', scale: 1 });
+  out.push({ x: tower.x, z: tower.z, rot: 0, hx: 5.6, hz: 5.6, h: 28, model: '', scale: 1 });
+  for (const { x, y, z, angle } of stations) {
+    if (x === -160) continue;
+    out.push({
+      x,
+      z,
+      rot: angle,
+      hx: 2.8,
+      hz: 1,
+      h: 5,
+      y0: y,
+      model: '',
+      scale: 1,
+      posts: [
+        [-2.65, 0, 0.18],
+        [2.65, 0, 0.18],
+      ],
+    });
+  }
   for (const { x, y, z, underside } of bridge) {
     out.push({ x, z, rot: 0, hx: 0.501, hz: 2.1, underside, y0: underside, h: y - underside, model: '', scale: 1 });
     for (const side of [-1, 1])
@@ -1051,6 +1080,7 @@ export const TREES: Tree[] = (() => {
     grid.get(k)!.push(t);
   }
   for (const t of grove) {
+    if (trailDist(t.x, t.z) < 4 || (Math.abs(t.x - FALLS_X) < 37 && Math.abs(t.z - 248) < 5)) continue;
     const key = cellKey(Math.floor(t.x / CELL), Math.floor(t.z / CELL));
     if (out.some((other) => Math.abs(other.x - t.x) < 4 && Math.hypot(other.x - t.x, other.z - t.z) < 3.6)) continue;
     if (!grid.has(key)) grid.set(key, []);
