@@ -1,3 +1,4 @@
+import { caveArea, caveGround, caveSolids } from './waterCave';
 import { noise } from './noise';
 export const lotusX = 784,
   lotusZ = 156;
@@ -5,8 +6,9 @@ const fade = (t: number) => {
   t = Math.min(1, Math.max(0, t));
   return t * t * (3 - 2 * t);
 };
-export const lakeZone = (x: number, z: number) => x >= 600 && x <= 948 && z >= 44 && z <= 310;
-export const inLake = (x: number, z: number) => Math.abs(x - lotusX) < 110 && Math.abs(z - lotusZ) < 90;
+export const lakeZone = (x: number, z: number) => x >= 600 && x <= 948 && z >= 44 && z <= 336;
+export const inLake = (x: number, z: number) =>
+  caveArea(x, z) || (Math.abs(x - lotusX) < 110 && Math.abs(z - lotusZ) < 90);
 export const shoreWalk = [680, 808].map((x0) =>
   Array.from({ length: 81 }, (_, k) => {
     const x = x0 + k;
@@ -50,9 +52,10 @@ export function lakeLand(x: number, z: number, h: number) {
     const ridge = Math.sin(((x - 687) / 240) * Math.PI) ** 2 * Math.sin(((z - 229) / 76) * Math.PI) ** 2;
     h += ridge * (48 + 38 * noise(x * 0.05, z * 0.05) + 19 * Math.cos(x * 0.21));
   }
-  return h;
+  return caveGround(x, z, h);
 }
 export const lakeSolids = [
+  ...caveSolids,
   { x: lotusX, z: lotusZ, hx: 12, hz: 12, h: 12, posts: [[0, 0, 12]] as [number, number, number][] },
   ...shoreWalk.flatMap((line) =>
     line.flatMap(({ x, y, z }) => [
@@ -71,4 +74,4 @@ export const lakeTrees = Array.from({ length: 54 }, (_, k) => {
     s: 1.24 + 0.36 * Math.cos(k * 4),
     pk: k % 5 === 0 ? ('willow' as const) : ('blossom' as const),
   };
-}).filter((t) => Math.abs(t.z - lotusZ) > 9);
+}).filter((t) => Math.abs(t.z - lotusZ) > 9 && !caveArea(t.x, t.z));

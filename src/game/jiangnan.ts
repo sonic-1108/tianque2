@@ -1,4 +1,5 @@
 // 江南四景. Use the same banks, roads and bridge courses for the terrain, model and player.
+import { caveRoute } from './waterCave';
 import { inLake, lakeLand, lakeSolids, lakeTrees, lakeRoute, lakeTrail } from './craneLake';
 import { noise } from './noise';
 export const riverZ = 156,
@@ -23,6 +24,7 @@ export const hamlet = [
   [350, 1, 6, 1],
 ].map(([x, s, w, n]) => ({ x, z: riverZ + s * (27 + (x % 3)), s, w, n }));
 export const stops = [
+  { x: 784, z: 280, name: '水帘洞', mark: '帘' },
   { x: 784, z: 156, name: '鹤鸣泽', mark: '鹤' },
   { x: 252, z: 156, name: '烟雨埠', mark: '埠' },
   { x: 342, z: 146, name: '柳溪水坊', mark: '坊' },
@@ -31,6 +33,7 @@ export const stops = [
 ];
 export const avenues = [
   lakeRoute,
+  caveRoute,
   [
     [252, 52],
     [252, 156],

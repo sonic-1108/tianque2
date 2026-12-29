@@ -1,3 +1,4 @@
+import { caveRoute } from '../../src/game/waterCave';
 import { lakeRoute } from '../../src/game/craneLake';
 import assert from 'node:assert/strict';
 import { Sim } from '../../src/game/sim';
@@ -12,6 +13,8 @@ model.root.traverse((o) => {
       assert.ok(a.array.every(Number.isFinite));
 });
 for (const route of [
+  caveRoute,
+  [...caveRoute].reverse(),
   lakeRoute,
   [...lakeRoute].reverse(),
   [

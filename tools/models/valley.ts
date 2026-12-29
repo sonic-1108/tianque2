@@ -50,6 +50,11 @@ const views = [
   [696, 6, 159, 732, 7, 153],
   [748, 48, 132, 778, 39, 157],
   [831, 101, 273, 784, 10, 156],
+  [764, 12, 193, 784, 16, 243],
+  [784, 4.7, 225, 784, 9, 248],
+  [784, 6, 253, 784, 8, 280],
+  [771, 5, 286, 784, 8, 279],
+  [784, 5, 259, 784, 5, 219],
 ];
 export function landscape(software = false) {
   const scene = new T.Scene(),
@@ -192,7 +197,8 @@ if (typeof document !== 'undefined') {
     if (n >= 16) sun.target.position.fromArray(views[n], 3);
     else sun.target.position.set(CX, 56, 266);
     sun.position.copy(sun.target.position).add(offset);
-    el('area').textContent = n >= 21 ? '天阙 · 鹤鸣泽' : n >= 16 ? '天阙 · 江南四景' : '天阙 · 青石村西南';
+    el('area').textContent =
+      n >= 25 ? '天阙 · 水帘洞' : n >= 21 ? '天阙 · 鹤鸣泽' : n >= 16 ? '天阙 · 江南四景' : '天阙 · 青石村西南';
     el('seals').hidden = n >= 16;
     east.root.visible = n >= 16;
     valley.root.visible = n < 16;
@@ -301,7 +307,7 @@ if (typeof document !== 'undefined') {
     },
     true,
   );
-  show(21);
+  show(25);
   renderer.setAnimationLoop((ms) => {
     const t = ms * 0.001,
       dt = Math.min(0.05, t - last);

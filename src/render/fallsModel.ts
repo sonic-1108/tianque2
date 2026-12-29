@@ -1,5 +1,6 @@
 // 听瀑谷. Bake the masonry, turned bronze, carved eaves and railings into one static mesh.
 import * as T from 'three';
+import { caveX } from '../game/waterCave';
 import type { KiteFlight } from '../game/skytrail';
 import { bells, bridge, BRIDGE_Z, CX, trail, east } from '../game/falls';
 import { groundHeight, WATER_Y } from '../game/world';
@@ -59,7 +60,8 @@ function pavilion(b: Batch, x: number, z: number) {
         pts.push(p.x, p.y, p.z);
         const k = i * 9 + j;
         if (i && j) idx.push(k - 10, k - 1, k, k - 10, k, k - 9);
-        if (j && i < 24 && i % 2 === 0) b.rod(at(u, (j - 1) / 8), p, i === 0 ? 0.09 : 0.036, i === 0 ? gold : '#45605e');
+        if (j && i < 24 && i % 2 === 0)
+          b.rod(at(u, (j - 1) / 8), p, i === 0 ? 0.09 : 0.036, i === 0 ? gold : '#45605e');
       }
       if (i) b.rod(at(u - 1 / 12, 0), at(u, 0), 0.085, ink);
     }
@@ -171,7 +173,9 @@ function crags(b: Batch) {
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const variants = Array.from({ length: 8 }, (_, i) => granite(i));
   const slab = (x: number, y: number, z: number, w: number, h: number, d: number, wet = false) => {
-    const q = new T.Quaternion().setFromEuler(new T.Euler(0.13 * random(), 0.45 * random() - 0.23, 0.26 * random() - 0.12));
+    const q = new T.Quaternion().setFromEuler(
+      new T.Euler(0.13 * random(), 0.45 * random() - 0.23, 0.26 * random() - 0.12),
+    );
     const colors = wet ? ['#454e4b', '#465552', '#52635e'] : ['#636862', '#646d62', '#7d8076', '#555f59', '#60645f'];
     b.put(
       variants[Math.abs(Math.floor(x * 4 + y * 7)) % variants.length],
@@ -229,7 +233,8 @@ export function valleyStone() {
     for (const side of [-1, 1]) {
       const r = z + side * 1.94;
       b.block(x, y - 0.95, r, 1, 0.28, 0.32, '#716f60');
-      if (side === 1) b.block(x, (y - 0.87 + underside) / 2, z, 0.995, y - 0.87 - underside, 3.82, i % 2 ? '#737166' : '#777769');
+      if (side === 1)
+        b.block(x, (y - 0.87 + underside) / 2, z, 0.995, y - 0.87 - underside, 3.82, i % 2 ? '#737166' : '#777769');
       if (i % 3 !== 0) b.block(x, y + 0.37, r, 0.106, 0.72, 0.106, wood);
       if (i % 3 === 0 || i === 47) {
         b.block(x, y + 0.44, r, 0.24, 0.96, 0.24, stone);
@@ -296,7 +301,7 @@ export function valleyStone() {
 }
 
 // Same ballistic curve for every strand. UV.y follows flight time, so the water accelerates as it falls.
-function cataracts() {
+export function cataracts(curtain = false) {
   const pos: number[] = [],
     uv: number[] = [],
     idx: number[] = [];
@@ -307,7 +312,8 @@ function cataracts() {
         const u = i / 48,
           t = j / 28,
           s = u * 2 - 1;
-        const x = CX + dx + width * s * (0.92 + 0.38 * t * t) + t * 0.32 * sin(9 * s + dx) + 0.14 * dx * t;
+        const x =
+          (curtain ? caveX : CX) + dx + width * s * (0.92 + 0.38 * t * t) + t * 0.32 * sin(9 * s + dx) + 0.14 * dx * t;
         pos.push(
           x,
           y - t * t * drop + 0.12 * sin(12 * s + 4 * t),
@@ -318,13 +324,21 @@ function cataracts() {
         if (i && j) idx.push(k - 50, k - 49, k, k - 50, k, k - 1);
       }
   }
-  sheet(-1.8, 233.4, 55.93, 39, 11, 3.48);
-  sheet(2.92, 233.4, 55.93, 39, 8.7, 1.61);
-  sheet(5.9, 233.4, 55.93, 39, 9.4, 0.49);
-  sheet(-5.35, 217.6, 18.05, 21, 13.2, 3.68);
-  sheet(4.84, 217.6, 18.05, 21, 10.8, 2.75);
-  sheet(8.61, 217.6, 18.05, 21, 14.1, 0.81);
-  sheet(-10.15, 217.6, 18.05, 21, 11.62, 0.61);
+  if (curtain) {
+    sheet(0, 249, 38.2, 41, 10.4, 6.1);
+    sheet(-7.5, 249, 38, 41, 8.2, 3.55);
+    sheet(7.5, 249, 38, 41, 9.7, 3.5);
+    sheet(-4, 249, 38, 41, 12.2, 1.5);
+    sheet(4, 249, 38, 41, 11.8, 1.4);
+  } else {
+    sheet(-1.8, 233.4, 55.93, 39, 11, 3.48);
+    sheet(2.92, 233.4, 55.93, 39, 8.7, 1.61);
+    sheet(5.9, 233.4, 55.93, 39, 9.4, 0.49);
+    sheet(-5.35, 217.6, 18.05, 21, 13.2, 3.68);
+    sheet(4.84, 217.6, 18.05, 21, 10.8, 2.75);
+    sheet(8.61, 217.6, 18.05, 21, 14.1, 0.81);
+    sheet(-10.15, 217.6, 18.05, 21, 11.62, 0.61);
+  }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
@@ -345,7 +359,7 @@ function cataracts() {
  float spray=smoothstep(.57,1.,jet.y);
  float edge=smoothstep(0.,.18,min(jet.x,1.-jet.x)+.26*(f-.5));
  vec3 water=mix(vec3(.11,.39,.45),vec3(.91,1.,1.),smoothstep(.23,.68,f+spray*.13));
- diffuseColor=vec4(water*(.17+.93*daylight),edge*clamp(.23+f+spray*.1,0.,1.));
+ diffuseColor=vec4(water*(.17+.93*daylight),opacity*edge*clamp(.23+f+spray*.1,0.,1.));
  `,
       );
   };
@@ -359,7 +373,8 @@ export function valleyScene() {
   finish.onBeforeCompile = (sh) => {
     sh.uniforms.patina = { value: landDetail() };
     sh.vertexShader =
-      'varying vec3 pStone;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npStone=position;');
+      'varying vec3 pStone;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npStone=position;');
     sh.fragmentShader =
       'varying vec3 pStone;uniform sampler2D patina;\n' +
       sh.fragmentShader.replace(
@@ -379,7 +394,10 @@ export function valleyScene() {
   const stonework = new T.Mesh(valleyStone(), withSnow(finish));
   stonework.castShadow = stonework.receiveShadow = true;
   root.add(stonework, cataracts());
-  const shelf = new T.Mesh(new T.PlaneGeometry(23, 17), new T.MeshStandardMaterial({ color: '#48999a', roughness: 0.23 }));
+  const shelf = new T.Mesh(
+    new T.PlaneGeometry(23, 17),
+    new T.MeshStandardMaterial({ color: '#48999a', roughness: 0.23 }),
+  );
   shelf.rotation.x = -PI / 2;
   shelf.position.set(CX, 17.86, 224.45);
   root.add(shelf);
@@ -412,7 +430,13 @@ export function valleyScene() {
   const hazePos = new T.BufferAttribute(new Float32Array(48 * 3), 3).setUsage(T.DynamicDrawUsage);
   hazeGeo.setAttribute('position', hazePos);
   hazeGeo.boundingSphere = g.boundingSphere;
-  const hazeMat = new T.PointsMaterial({ color: '#cbf3ff', transparent: true, size: 5, opacity: 0.24, depthWrite: false });
+  const hazeMat = new T.PointsMaterial({
+    color: '#cbf3ff',
+    transparent: true,
+    size: 5,
+    opacity: 0.24,
+    depthWrite: false,
+  });
   hazeMat.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <opaque_fragment>',
@@ -427,8 +451,8 @@ export function valleyScene() {
   root.add(mist);
   const transform = new T.Matrix4();
   const high = skyTrailScene();
-  const court=lanternCourt();
-  root.add(high.root,court.root);
+  const court = lanternCourt();
+  root.add(high.root, court.root);
   function update(
     t: number,
     mask: number,
@@ -437,13 +461,13 @@ export function valleyScene() {
     festival = false,
     flight: KiteFlight | null = null,
     won = false,
-    rite:Rite|null=null,
-    seals=0,
-    elapsed=Infinity,
-    courtDistance=0,
+    rite: Rite | null = null,
+    seals = 0,
+    elapsed = Infinity,
+    courtDistance = 0,
   ) {
-    court.root.visible=courtDistance<390;
-    if(court.root.visible) court.update(t,courtDistance<165,rite,seals,elapsed);
+    court.root.visible = courtDistance < 390;
+    if (court.root.visible) court.update(t, courtDistance < 165, rite, seals, elapsed);
     high.update(t, next, festival, near, flight, won);
     stonework.geometry.setDrawRange(0, near ? Infinity : stonework.geometry.userData.farCount);
     stonework.castShadow = near;
@@ -463,7 +487,8 @@ export function valleyScene() {
     hazeMat.opacity = 0.085 + 0.18 * WATER_U.uDay.value;
     let count = 0;
     for (const [i, b] of bells.entries())
-      if (mask & (1 << i)) lamps.setMatrixAt(count++, transform.makeTranslation(b.x, groundHeight(b.x, b.z) + 3.07, b.z));
+      if (mask & (1 << i))
+        lamps.setMatrixAt(count++, transform.makeTranslation(b.x, groundHeight(b.x, b.z) + 3.07, b.z));
     if (mask === 7)
       for (let i = 0; i < 24; i++) {
         const a = i * 2.4 + t * 0.065,

@@ -1,3 +1,4 @@
+import { waterCave } from './waterCaveModel';
 import * as T from 'three';
 import { lotusX as X, lotusZ as Z, shoreWalk } from '../game/craneLake';
 import { Batch, V } from './landmarkBatch';
@@ -217,6 +218,8 @@ export function craneScene() {
       }
     }
   }
+  const cave = waterCave();
+  root.add(cave.root);
   const mat = withSnow(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.54 }));
   const monument = new T.Mesh(b.bake(), mat),
     deck = new T.Mesh(walk.bake(), mat),
@@ -234,6 +237,7 @@ export function craneScene() {
     const d = Math.hypot(x - X, z - Z);
     root.visible = d < 420;
     if (!root.visible) return;
+    cave.update(t, x, z);
     deck.visible = d < 275;
     petals.visible = deck.castShadow = monument.castShadow = d < 185;
     lights.material.color.setScalar(1.08 + 1.55 * (1 - WATER_U.uDay.value));
