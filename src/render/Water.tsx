@@ -8,6 +8,7 @@
 // river lanterns drifting down past the village after dark, a carp leaping now and then near you. A great body lying
 // in the water (the river dragon, GiantSerpent) churns it: white water hugging it where it meets the surface and rings
 // pushed out from it (`WATER_BODY`, filled each frame by whoever is in the water).
+import { inPool } from '../game/falls';
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -81,7 +82,7 @@ export function waterMap(): WaterMap {
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const x = X(i), z = X(j);
-      if (mapWater(x, z) < 0.003 && (Math.max(Math.abs(x), Math.abs(z)) < IR - 220 || riverAt(x, z).into < -4)) continue;
+      if (!inPool(x,z) && mapWater(x, z) < 0.003 && (Math.max(Math.abs(x), Math.abs(z)) < IR - 220 || riverAt(x, z).into < -4)) continue;
       depth[j * N + i] = WATER_Y - groundHeight(x, z);
     }
   // how far from the bank (chamfer distance, metres)
@@ -239,7 +240,7 @@ float wn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
 uniform sampler2D uRipple;
 vec2 wavesD(vec2 p){ return (texture2D(uRipple, p / 16.0).rg - 0.5) * 1.65; }
 `;
-function waterMaterial() {
+export function waterMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: '#2d5a6b', transparent: true, roughness: 0.06, metalness: 0.02, depthWrite: false });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uWaterMap = { value: waterMap().tex };

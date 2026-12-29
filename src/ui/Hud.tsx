@@ -8,6 +8,7 @@ import { dgLine } from '../game/dungeon';
 import { twLine } from '../game/twin';
 import { EndBar } from './Endgame';
 import { look } from '../render/Scene';
+import { bells, bellMask, trail, east, pulse, hitZone, CX } from '../game/falls';
 import { GATES, lit } from '../game/gates';
 import { world } from '../net/world';
 import { CT_POS } from '../game/court';
@@ -43,6 +44,75 @@ import { coop, mateName, mates } from '../net/coop';
 import { team } from '../render/Team';
 
 const KEYS = BAR_KEYS;
+
+function BellMeter({ sim, bell }: { sim: Sim; bell: number }) {
+  const marker = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let frame = 0;
+    const move = () => {
+      if (marker.current) marker.current.style.left = 100 * pulse(sim, bell) + '%';
+      frame = requestAnimationFrame(move);
+    };
+    move();
+    return () => cancelAnimationFrame(frame);
+  }, [sim, bell]);
+  return (
+    <div style={{ position: 'relative', height: 8, background: '#526363', margin: '10px 0 4px' }}>
+      <div
+        style={{
+          position: 'absolute',
+          left: 50 - hitZone * 100 + '%',
+          width: 200 * hitZone + '%',
+          height: '100%',
+          background: '#edaf47',
+        }}
+      />
+      <div
+        ref={marker}
+        style={{
+          position: 'absolute',
+          top: -4,
+          transform: 'translateX(-50%)',
+          width: 6,
+          height: 16,
+          borderRadius: 3,
+          background: 'white',
+        }}
+      />
+    </div>
+  );
+}
+
+function FallsGuide({ sim }: { sim: Sim }) {
+  const [x, , z] = sim.player.pos;
+  if (sim.indoor >= 0 || sim.dialog >= 0 || sim.game || Math.hypot(x - CX, z - 170) > 65) return null;
+  const mask = bellMask(sim);
+  const active = sim.touch?.kind === 'falls' && !(mask & (1 << sim.touch.id)) ? sim.touch.id : -1;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        top: '14%',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        background: '#101e21db',
+        borderRadius: 6,
+        padding: '8px 14px',
+        fontSize: 15,
+        textAlign: 'center',
+      }}
+    >
+      <span style={{ color: '#ffe6af' }}>听瀑谷 · {mask === 7 ? '三钟齐鸣' : '敲响三钟'}</span>
+      {bells.map((b, i) => (
+        <span key={i} style={{ marginLeft: 12, color: mask & (1 << i) ? '#8df6e6' : '#ffd05c' }}>
+          {mask & (1 << i) ? '✓ ' : ''}
+          {b.name}
+        </span>
+      ))}
+      {active >= 0 && <BellMeter sim={sim} bell={active} />}
+    </div>
+  );
+}
 
 /** a 700 m window round the player, north up, over the owner's painted map; dens, roads, foes after you */
 const MM_R = 350;
@@ -134,6 +204,25 @@ function Minimap({ sim }: { sim: Sim }) {
         g.strokeRect(X(pl.x) - 5, Z(pl.z) - 5, 10, 10);
         g.fillStyle = '#5a2a10';
         g.fillText(MARK[pl.kind]!, X(pl.x) - 4.5, Z(pl.z) + 3.5);
+      }
+      if (sim.indoor < 0 && Math.abs(p[0]-CX)<420 && Math.abs(p[2]-176)<420) {
+        g.save();
+        g.strokeStyle = '#ffda93';
+        g.lineWidth = 1.4;
+        for (const path of [trail, east]) {
+          g.beginPath();
+          for (const [x,z] of path) g.lineTo(X(x),Z(z));
+          g.stroke();
+        }
+        bells.forEach(({x,z},i)=>{
+          g.fillStyle = bellMask(sim)&(1<<i) ? '#87e4df':'#ffd05c';
+          g.strokeStyle='#543624';
+          g.beginPath();
+          g.arc(X(x),Z(z),3.6,0,Math.PI*2);
+          g.fill();
+          g.stroke();
+        });
+        g.restore();
       }
       // 传送阵 (lit ones)
       for (const gt of GATES) {
@@ -352,6 +441,7 @@ function Minimap({ sim }: { sim: Sim }) {
         {sim.spar && <span className="buff"> · 演武第 {sim.spar.wave} 阵</span>}
         <span className="purse-keys"> · B 包袱</span>
       </div>
+      <FallsGuide sim={sim} />
       {sim.touch && sim.near < 0 && sim.door === -1 && sim.dialog < 0 && !sim.game && <div className="talk-hint">F {sim.touch.label}</div>}
     </>
   );

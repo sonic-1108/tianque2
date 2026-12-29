@@ -1,3 +1,4 @@
+import { Falls } from './Falls';
 // The land: terrain coloured by height and paths, scattered trees, the village in the middle and the seven camps.
 import { Frozen } from './Frozen';
 import { capTextures, texCap } from './texcap';
@@ -389,6 +390,7 @@ export function World({ sim }: { sim: Sim }) {
       <Climate sim={sim} />
       <Outdoors sim={sim}>
         <Landscape sim={sim} />
+        <Falls sim={sim} />
         <Village />
         <VillageDress sim={sim} />
         <Court />

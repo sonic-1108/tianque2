@@ -1,3 +1,4 @@
+import { trailDist } from './falls';
 // The land's rocks as things in the world, not only pictures (owner: bodies walked through rocks, 穿模). One list says
 // where every boulder and stone lies, how big it is and how it's turned; render/Terrain.tsx draws exactly these, and the
 // sim treats each as a low rounded solid: you step onto the small ones (their top is a floor), the big ones turn you
@@ -51,7 +52,7 @@ export function worldRocks(): Rock[] {
     const x = (hash(k, 1.7) * 2 - 1) * R;
     const z = (hash(k * 1.3, 9.1) * 2 - 1) * R;
     const h = groundHeight(x, z);
-    if (h < WATER_Y + 0.5 || Math.hypot(x, z) < VILLAGE_R + 15 || pathDist(x, z) < 3.5 || snowTrailDist(x, z) < 6.5 || onSnowPad(x, z, 3)) continue;
+    if (h < WATER_Y + 0.5 || Math.hypot(x, z) < VILLAGE_R + 15 || trailDist(x,z) < 5 || pathDist(x, z) < 3.5 || snowTrailDist(x, z) < 6.5 || onSnowPad(x, z, 3)) continue;
     if (nearTq(x, z, 47) || nearCourt(x, z, CT_PAD) || onGudao(x, z, pathDist(x, z)) || nearPlace(x, z, 2) || DENS.some((d) => Math.hypot(d.x - x, d.z - z) < DEN_R + 4)) continue;
     const sl = slopeAt(x, z);
     const want = sl > 0.35 ? 0.9 : h > 40 ? 0.6 : pathDist(x, z) < 12 ? 0.5 : 0.18;

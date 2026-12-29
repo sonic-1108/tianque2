@@ -64,7 +64,7 @@ export function shadeEyes(mat: T.MeshStandardMaterial, file: string, amount = { 
   const compile = mat.onBeforeCompile;
   const key = mat.customProgramCacheKey();
   const fit = irisFit(file);
-  mat.customProgramCacheKey = () => key + (fit ? '|iris2' : '|eyes1');
+  mat.customProgramCacheKey = () => key + (fit ? '|iris3' : '|eyes1');
   mat.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer);
     shader.uniforms.tqEyeAmount = amount;
@@ -89,15 +89,15 @@ export function shadeEyes(mat: T.MeshStandardMaterial, file: string, amount = { 
         float closeEye = tqEyeAmount * (1.-smoothstep(1.4,4.,footprint));
         float tqOrbitMask = 0.;
         ${fit ? 'float tqDetail=0.; float falloffEye=0.; vec3 tqWet=vec3(0.);' : ''}
-        if (closeEye>0. && abs(ep.x)<21. && abs(ep.y)<${fit ? '15.' : '10.'} && abs(tqEyePos.z)<${fit ? '24.' : '15.'}) {
+        if (closeEye>0. && abs(ep.x)<${fit ? '24.' : '21.'} && abs(ep.y)<${fit ? '17.' : '10.'} && abs(tqEyePos.z)<${fit ? '24.' : '15.'}) {
           float side = smoothstep(${fit ? '.05,.41' : '.19,.68'},dot(tqSmoothNormal,normalize(vViewPosition)));
           float mask = closeEye * side * (1.-smoothstep(7.,15.,abs(tqEyePos.z)));
           vec2 socket = ep / ${fit ? 'vec2(20.,10.)' : 'vec2(19.,8.)'};
           mask *= 1.-smoothstep(.45,1.,dot(socket,socket));
           ${fit ? `
           // The inner lower lid turns towards the nose, outside the iris depth band.
-          vec2 duct = (ep-vec2(-9.,-6.5))/vec2(11.,8.);
-          falloffEye = 1.-smoothstep(.28,1.,dot(duct,duct));
+          vec2 duct = (ep-vec2(-10.,-6.))/vec2(13.,10.);
+          falloffEye = 1.-smoothstep(.4,1.,dot(duct,duct));
           mask = max(mask,closeEye*falloffEye*(1.-smoothstep(14.,24.,abs(tqEyePos.z))));` : ''}
           // Suppress the bright spots from creases in the baked normal map.
           tqOrbitMask = mask;

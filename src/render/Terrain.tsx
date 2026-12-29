@@ -1,3 +1,4 @@
+import { trailDist } from '../game/falls';
 // The 2 km landscape: the ground in 125 m chunks whose detail drops with distance (rebuilt a few per frame as you
 // move), coloured by height and slope with fine noise in the shader; lakes; forests of instanced trees; the sky.
 
@@ -29,7 +30,7 @@ const lodFor = (d: number) => (d < 220 ? 0 : d < 480 ? 1 : d < 900 ? 2 : 3);
 /** what the ground is made of here, for the shader: r = road / trampled path, g = bare dirt (village square,
  *  den grounds), b = wet shore. Everything else (grass, rock, snow) the shader works out from height, slope and noise. */
 function maskAt(x: number, z: number, h: number, out: THREE.Color) {
-  const pd = Math.min(pathDist(x, z), snowTrailDist(x, z) + 1); // 雪岭山道 shows as a trodden path too
+  const pd = Math.min(pathDist(x, z), trailDist(x,z), snowTrailDist(x, z) + 1); // 雪岭山道 shows as a trodden path too
   const road = Math.min(1, Math.max(0, (4.5 - pd) / 2.5));
   let bare = 0;
   const rv = Math.hypot(x, z);
@@ -76,7 +77,7 @@ function chunkLayout(segs: number) {
   return layout;
 }
 
-function buildChunk(ci: number, cj: number, segs: number) {
+export function buildChunk(ci: number, cj: number, segs: number) {
   const x0 = ORIGIN + ci * CH;
   const z0 = ORIGIN + cj * CH;
   const n = segs + 1;
@@ -87,6 +88,7 @@ function buildChunk(ci: number, cj: number, segs: number) {
   const nor = new Float32Array(verts * 3);
   const col = new Float32Array(verts * 3);
   const bio = new Float32Array(verts * 4);
+  const shelter = new Uint8Array(verts);
   const bb: [number, number, number, number] = [0, 0, 0, 0];
   const c = new THREE.Color();
   const e = 1.5;
@@ -100,8 +102,12 @@ function buildChunk(ci: number, cj: number, segs: number) {
       pos[offset] = x;
       pos[offset + 1] = h;
       pos[offset + 2] = z;
-      const hx = groundHeight(x + e, z) - groundHeight(x - e, z);
-      const hz = groundHeight(x, z + e) - groundHeight(x, z - e);
+      const right = groundHeight(x + e, z), left = groundHeight(x - e, z);
+      const north = groundHeight(x, z - e), south = groundHeight(x, z + e);
+      const hx = right - left, hz = south - north;
+      // A concave bend sees less sky. Reuse the normal samples at every LOD.
+      const hollow = Math.max(0, right + left + north + south - 4 * h);
+      shelter[k] = Math.round(255 * hollow / (hollow + 3.5));
       const nx = -hx, ny = 2 * e, nz = -hz;
       const l = Math.hypot(nx, ny, nz);
       nor[offset] = nx / l;
@@ -117,12 +123,14 @@ function buildChunk(ci: number, cj: number, segs: number) {
     pos[dst * 3 + 1] -= 10;
     nor.copyWithin(dst * 3, src * 3, src * 3 + 3);
     col.copyWithin(dst * 3, src * 3, src * 3 + 3);
+    shelter[dst] = shelter[src];
     bio.copyWithin(dst * 4, src * 4, src * 4 + 4);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('shelter', new THREE.BufferAttribute(shelter, 1, true));
   g.setAttribute('biome', new THREE.BufferAttribute(bio, 4));
   g.setIndex(new THREE.BufferAttribute(indices, 1));
   g.computeBoundingSphere();
@@ -132,7 +140,7 @@ function buildChunk(ci: number, cj: number, segs: number) {
 /** the ground: grass, dry grass, earth, rock and snow worked out per pixel from height, slope and several scales of
  *  noise (no painted map stretched over it: that read as a blotchy digital camouflage), roads and den grounds from
  *  the vertex masks. Fine detail fades with distance so far hills don't shimmer. */
-function groundMaterial() {
+export function groundMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, metalness: 0 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uLandDetail = { value: landDetail() };
@@ -144,13 +152,14 @@ function groundMaterial() {
     sh.uniforms.uTime = WATER_U.uTime;
     sh.uniforms.uDay = WATER_U.uDay;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;\nattribute vec4 biome;\nvarying vec4 vBio;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);\nvBio = biome;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;\nattribute vec4 biome;\nattribute float shelter;\nvarying float vShelter;\nvarying vec4 vBio;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);\nvBio = biome; vShelter = shelter;');
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
 uniform sampler2D uLandDetail;
+varying float vShelter;
 uniform float uSnow;
 uniform float uWater;
 uniform float uTime;
@@ -284,6 +293,24 @@ if (bBeach > 0.003) {
   bs = mix(bs, vec3(0.30, 0.28, 0.20), smoothstep(0.55, 0.85, vn(vWP.xz * vec2(0.4, 2.2))) * (1.0 - smoothstep(0.0, 0.25, abs(vWP.y - uWater - 0.95))) * fine * 0.45);
   col = mix(col, bs, bBeach * (1.0 - rockW));
 }
+// Qingstone paving. Stagger the courses, wear away slabs at the edge of the square.
+// Filter the mortar bevel by the screen footprint before the stones become subpixel.
+vec2 slabUV = vWP.xz * vec2(.92,1.78) + (small-.5)*.056;
+float slabAA = max(fwidth(slabUV.x),fwidth(slabUV.y));
+float paved = (1.0-smoothstep(24.,32.,length(vWP.xz)+3.*(small-.5))) * (1.0-smoothstep(.17,.55,slabAA));
+if(paved>0.){
+  slabUV.x += .5*mod(floor(slabUV.y),2.);
+  float tone=h21(floor(slabUV));
+  vec2 face=fract(slabUV)-.5, edge=(.5-abs(face))*vec2(1.1,.56);
+  float bevel=1.-smoothstep(.008,.045+slabAA*.32,min(edge.x,edge.y));
+  vec3 slate=mix(vec3(.205,.214,.207),vec3(.425,.419,.365),tone)*(.91+.15*rsmall+.13*(tiny-.5));
+  col=mix(col,mix(slate,vec3(.093,.088,.066),.73*bevel),paved);
+  mineral.xz-=paved*bevel*.72*sign(face)*step(edge,edge.yx);
+}
+// Moss clings in shaded fractures and a darker band of silt marks the inland high-water line.
+float silt=(1.-smoothstep(.2,1.15,vWP.y-uWater+.35*(small-.5)))*(1.-bBeach)*(1.-rockW);
+col=mix(col,vec3(.20,.19,.13)*(.75+.5*rsmall),.63*silt);
+col*=1.-rockW*.24*smoothstep(.58,.78,1.-rmid+.22*(rsmall-.5))*(1.-snowW);
 // wet and dark just above the water line
 col *= 1.0 - 0.35 * (1.0 - smoothstep(uWater - 0.1, uWater + 0.5, vWP.y));
 // the riverbed: sand ribbed by the current, rounded stones, and the light netting over it, fading with depth
@@ -313,7 +340,7 @@ float track = max(bare, road);
 float puddle = wetK * smoothstep(0.54, 0.72, 1.0 - rsmall) * track * (1.0 - smoothstep(0.03, 0.14, slope));
 float grit = (rtiny - 0.5) * (0.33 + track * 0.4) + (rsmall - 0.5) * 0.32;
 col *= 1.0 + grit * fine * (1.0 - snowW * 0.72) - puddle * 0.16;
-diffuseColor.rgb = col;`,
+diffuseColor.rgb = col * (1.0 - .32*vShelter*(1.0-.45*snowW));`,
       )
       .replace(
         '#include <roughnessmap_fragment>',

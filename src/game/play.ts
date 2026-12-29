@@ -2,6 +2,7 @@
 // gifts for folk who wish for them (委托), catching a hen, picking herbs, riding the waystation horses, the notice
 // boards, the drum tower, sparring with the general's guards (演武), the morning court's counsel (朝议), and the
 // results of the little games (fishing, riddles, the exam, the cases, dice, pot throwing) the UI runs.
+import { bellMask, bells, hitZone, nearBell, pulse } from './falls';
 import { dgDo, dgTouch } from './dungeon';
 import { twDo, twTouch } from './twin';
 import { bedNear, catchGu, herbNear, HERBS, lpPlaces, nestNear, pickHerb, shellsLeft, startDive } from './landplay';
@@ -324,7 +325,17 @@ export function makeHerbs(): Herb[] {
 }
 export { BOARDS, DRUM };
 
-export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn' | 'twmirror' | 'twwinch' | 'twcore' | 'twchest' | 'twexit' | 'bell' | 'rite' | 'hansi'; id: number; label: string };
+export type Touch = { kind: 'hen' | 'herb' | 'horse' | 'board' | 'drum' | 'dismount' | 'deed' | 'bed' | 'rack' | 'firefly' | 'hunt' | 'lotus' | 'glow' | 'gate' | 'boat' | 'ashore' | 'chest' | 'lherb' | 'gunest' | 'pearlbed' | 'dglever' | 'dgcrank' | 'dgfire' | 'dgchest' | 'dgexit' | 'furn' | 'twmirror' | 'twwinch' | 'twcore' | 'twchest' | 'twexit' | 'bell' | 'rite' | 'hansi' | 'falls'; id: number; label: string };
+export function fallsTouch(s: Sim): Touch | null {
+  const bell = nearBell(s);
+  if (bell < 0 || s.riding >= 0 || sailing(s) || s.player.hp <= 0) return null;
+  return {
+    kind: 'falls',
+    id: bell,
+    label: bells[bell].name + (bellMask(s) & (1 << bell) ? ' · 再听钟声' : ' · 光点进入金区时敲钟'),
+  };
+}
+
 /** what's within reach to do something with (when nobody is there to talk to and no door) */
 export function touchable(s: Sim): Touch | null {
   const p = s.player.pos;
@@ -348,6 +359,8 @@ export function touchable(s: Sim): Touch | null {
     const rt = (s as any).riteTouch?.(s);
     return rt ? { kind: 'rite', id: rt.id, label: rt.label } : null;
   }
+  const bell = fallsTouch(s);
+  if (bell) return bell;
   let best: Touch | null = null, bd = 9;
   const offer = (t: Touch, d: number, r: number) => {
     if (d < r && d < bd) {
@@ -392,6 +405,26 @@ export function touchable(s: Sim): Touch | null {
 export function doTouch(s: Sim, t: Touch) {
   const P = s.progress, B = bag(P), p = s.player;
   switch (t.kind) {
+    case 'falls': {
+      if (t.id !== fallsTouch(s)?.id) return;
+      const mask = bellMask(s), bit = 1 << t.id;
+      if (mask & bit) return s.vfx('sound', 'templeBell');
+      if (Math.abs(pulse(s, t.id) - .5) > hitZone) return s.toast('没对准钟心，再等一拍。');
+      const D = done(P);
+      D.fallsMask = mask | bit;
+      D.fallsDay = s.clock.day;
+      s.vfx('sound', 'templeBell');
+      if (D.fallsMask === 7) {
+        const first = !D.fallsCleared;
+        D.fallsCleared = (D.fallsCleared ?? 0) + 1;
+        if (first) addTitle(s, '听瀑客');
+        earn(s, first ? 90 : 28, '三钟齐鸣，潭上浮灯。明日可再来。');
+      } else {
+        s.toast(bells[t.id].name + '钟已响。小地图上金色的是未敲的钟。');
+        save(P);
+      }
+      return;
+    }
     case 'hen': {
       if (B.hen > 0) return s.toast('你怀里已经抱着一只鸡了');
       const a = s.animals[t.id];

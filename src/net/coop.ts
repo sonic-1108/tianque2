@@ -1,3 +1,4 @@
+import { doTouch, fallsTouch } from '../game/play';
 // 联机 (owner: after 伪帝, play together). One player hosts: their world runs as always and is the truth. Up to three
 // others join with a room code through the relay (Cloudflare, relay/): each gets one of the world's three benched
 // 同伴 bodies (makeCoopSlots), walks it with their own keys (moved at once on their screen, checked by the host),
@@ -1112,6 +1113,7 @@ function guestFolk(s: Sim, interact: boolean) {
     s.near = -1;
     s.touch = furnTouch(s);
   }
+  if (s.near < 0 && !s.touch) s.touch = fallsTouch(s);
   if (!interact || s.game || me.hp <= 0) return;
   if (s.near >= 0) {
     s.dialog = s.near;
@@ -1119,6 +1121,7 @@ function guestFolk(s: Sim, interact: boolean) {
     S.faceTo(me, t.pos[0], t.pos[2]);
     s.talk(t.role, t.folk !== undefined ? t.name : undefined);
   } else if (s.touch?.kind === 'furn') doFurn(s, s.touch);
+  else if (s.touch?.kind === 'falls') doTouch(s, s.touch);
 }
 
 /** the guest's frame in place of the sim's step: my own walking at once, everyone else eased toward the host's word */

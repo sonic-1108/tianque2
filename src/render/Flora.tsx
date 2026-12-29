@@ -1,3 +1,4 @@
+import { trailDist } from '../game/falls';
 // The flora (owner: the trees and grass were poor). Trees grown in code, nine kinds placed by the world's tree list
 // (world.ts TREES: 7000 trunks, which still block as before): 黄山松-like pines with layered flat needle pads,
 // firs in drooping tiers (the snow country), round 槐 crowns, maples that go red in autumn, ginkgo that goes gold,
@@ -654,7 +655,7 @@ interface Group {
   cap: number;
 }
 const NEAR_CAP = 420;
-function matrixOf(t: Tree, H: number, kind: Kind, m: THREE.Matrix4) {
+export function matrixOf(t: Tree, H: number, kind: Kind, m: THREE.Matrix4) {
   const base = { oak: 8.5, maple: 7.5, ginkgo: 11.5, blossom: 5.5, pine: 9.5, fir: 11, willow: 8, bamboo: 9.5, dead: 7, poplar: 9, banyan: 10 }[kind];
   // the world's trees are 0.8 .. 1.7 (the old ones ~9.5 m at 1): keep about the same height
   const s = (t.s * 9.5 * (kind === 'blossom' ? 0.65 : kind === 'bamboo' ? 0.95 : 1)) / base / (H / base);
@@ -893,7 +894,7 @@ function grassAt(x: number, z: number): number | null {
   const h = groundHeight(x, z);
   if (h < WATER_Y + 0.4 || h > SNOW_Y - 20) return null;
   const pd = pathDist(x, z);
-  if (pd < 3.2) return null;
+  if (pd < 3.2 || trailDist(x,z) < 2.8) return null;
   if (slopeAt(x, z) > 0.55) return null;
   for (const d of DENS) if (Math.abs(d.x - x) < DEN_R + 3 && Math.abs(d.z - z) < DEN_R + 3 && Math.hypot(d.x - x, d.z - z) < DEN_R + 3) return null;
   if (nearTq(x, z, 46) || onGudao(x, z, pd) || nearCourt(x, z, 92) || nearPlace(x, z, -3)) return null;

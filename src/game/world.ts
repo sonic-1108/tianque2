@@ -1,6 +1,7 @@
 // The big map: 2 km square, laid out by the owner's Gemini maps (src/game/mapdata.ts): mountains and snow in the west,
 // rivers and plains in the east, the village in the middle; noise adds the ridges and cliffs. Height is a pure function, so the sim, the renderer and the camera
 // all agree on where the ground is. Slopes steeper than MAX_SLOPE can't be walked up (the mountains are walls).
+import { carveFalls, bridge, bells, grove, trailDist, CX as FALLS_X } from './falls';
 import { STELE, TOWER } from './endLayout';
 import { DENS, DEN_R } from './foes';
 import { INNER_R, ROADS, nearTq, TQ_POS, TQ_ROT, TQ_TOP, tqWorld, TQ_Y, VILLAGE_R, WORLD_R, TQ_ROAD, GD_ARCH_R, GD_PAV, GD_PAV_R, onGudao, roadFrame, roadPoint } from './layout';
@@ -161,7 +162,7 @@ function innerRaw(x: number, z: number): number {
     const dd = Math.hypot(x - CT_POS[0], z - CT_POS[1]);
     if (dd < CT_PAD + 40) h += (CT_Y - h) * (1 - smooth(CT_PAD, CT_PAD + 40, dd));
   }
-  return h;
+  return trail > .94 ? h : carveFalls(x, z, h);
 }
 /** what the ground is made of beyond the old map, kept per grid point while the heights are worked out (sand, lush,
  * steppe, beach: 0..255 each), for the ground's shader and the plants */
@@ -335,6 +336,62 @@ const HEIGHT = (() => {
       seed[k] = snowSeed ? 1 : 0;
       if (biomeOut[0] + biomeOut[1] + biomeOut[2] + biomeOut[3] > 0) for (let c = 0; c < 4; c++) BIOME[k * 4 + c] = Math.round(biomeOut[c] * 255);
     }
+  // Break up bare slopes with inclined beds and wind-cut ribs. Never move a
+  // road, settlement, snow route, shoreline or mesa. Sample the unmodified grid.
+  const relief = h.slice();
+  for (let i = 1; i < GN - 1; i++)
+    for (let j = 1; j < GN - 1; j++) {
+      const k = i * GN + j,
+        y = relief[k];
+      if (y < 14 || ROAD_D[k] < 14) continue;
+      const x = g2w(i),
+        z = g2w(j);
+      const dx = relief[k + GN] - relief[k - GN],
+        dz = relief[k + 1] - relief[k - 1];
+      const exposed = smooth(14, 48, y) * smooth(14, 44, ROAD_D[k]) * smooth(2, 12, Math.hypot(dx, dz));
+      if (!exposed) continue;
+      if (
+        inSnowBox(x, z) ||
+        nearTq(x, z, 260) ||
+        nearCourt(x, z, CT_PAD + 40) ||
+        (x >= -236 && x <= -84 && z >= 116 && z <= 272) ||
+        nearPlace(x, z, 12) ||
+        TOWN_PADS.some((t) => Math.hypot(x - t.x, z - t.z) < t.pad + 12) ||
+        DENS.some((d) => Math.hypot(x - d.x, z - d.z) < DEN_R + 12)
+      )
+        continue;
+      const fold = noise(x * 0.009, z * 0.009);
+      const bed = Math.sin(y * 0.43 + x * 0.068 - z * 0.037 + fold * 3);
+      const rib = Math.abs(noise(x * 0.029 + fold, z * 0.024 - fold));
+      h[k] += exposed * (bed * 1.15 + (0.32 - rib) * 6.5 + fold * 4);
+    }
+  // Keep the original walkable edges AND triangles walkable. Each end
+  // can move by at most half the remaining rise budget in opposite directions.
+  const budget = new Float32Array(h.length).fill(12);
+  const cap = (a: number, b: number, c: number) => {
+    if (h[a] === relief[a] && h[b] === relief[b] && h[c] === relief[c]) return;
+    const u = relief[b] - relief[a],
+      v = relief[c] - relief[a];
+    const left = G * MAX_SLOPE,
+      tri = left - Math.sqrt(u * u + v * v);
+    const room = tri < 0 ? 12 : 0.35 * tri;
+    const du = left - Math.abs(u),
+      dv = left - Math.abs(v),
+      dd = left * Math.SQRT2 - Math.abs(u - v);
+    const bu = du < 0 ? 12 : 0.49 * du,
+      bv = dv < 0 ? 12 : 0.49 * dv,
+      bd = dd < 0 ? 12 : 0.49 * dd;
+    budget[a] = Math.min(budget[a], room, bu, bv);
+    budget[b] = Math.min(budget[b], room, bu, bd);
+    budget[c] = Math.min(budget[c], room, bv, bd);
+  };
+  for (let i = 0; i < GN - 1; i++)
+    for (let j = 0; j < GN - 1; j++) {
+      const a = i * GN + j;
+      cap(a, a + 1, a + GN);
+      cap(a + GN + 1, a + 1, a + GN);
+    }
+  for (let k = 0; k < h.length; k++) h[k] = relief[k] + Math.max(-budget[k], Math.min(budget[k], h[k] - relief[k]));
   fillSnowPits(h, seed);
   return h;
 })();
@@ -446,6 +503,8 @@ export interface Building {
   posts?: [number, number, number][];
   /** the ground its footprint stands on (filled in on first use) */
   y0?: number;
+  /** A bridge deck with open space below. */
+  underside?: number;
   /** how the model sits in its frame (props.ts fit): an extra quarter turn for Tripo's +x facing models, and its lift */
   turn?: number;
   lift?: number;
@@ -783,6 +842,29 @@ export const BUILDINGS: Building[] = (() => {
     const [x, z] = lairDoorAt(L, pc.x, pc.z);
     out.push({ x, z, rot: 0, hx: pc.r, hz: pc.r, h: pc.h, model: '', scale: 1, posts: [[0, 0, pc.r]] });
   }
+  for (const { x, y, z, underside } of bridge) {
+    out.push({ x, z, rot: 0, hx: 0.501, hz: 2.1, underside, y0: underside, h: y - underside, model: '', scale: 1 });
+    for (const side of [-1, 1])
+      out.push({ x, z: z + 1.94 * side, rot: 0, hx: 0.501, hz: 0.08, underside: y, y0: y, h: 0.94, model: '', scale: 1 });
+  }
+  for (const { x, z } of bells)
+    out.push({
+      x,
+      z,
+      rot: 0,
+      hx: 2.6,
+      hz: 2.6,
+      h: 4,
+      model: '',
+      scale: 1,
+      posts: [
+        [0, 0, 0.58],
+        [-2, -2, 0.17],
+        [-2, 2, 0.17],
+        [2, -2, 0.17],
+        [2, 2, 0.17],
+      ],
+    });
   if (!(globalThis as any).__NOOCC) occPass(out);
   return out;
 })();
@@ -854,6 +936,7 @@ export function inBuilding(x: number, y: number, z: number, pad = 0) {
     const [c, s] = trig.get(b)!;
     const lx = dx * c - dz * s;
     const lz = dx * s + dz * c;
+    if (b.underside !== undefined && y < b.underside) continue;
     if (b.posts) continue; // an open gate never hides the player
     if (Math.abs(lx) < b.hx + pad && Math.abs(lz) < b.hz + pad && y < baseOf(b) + b.h) return true;
   }
@@ -887,6 +970,7 @@ export function pushOutOfBuildings(p: [number, number, number]) {
     const [c, s] = trig.get(b)!;
     let lx = dx * c - dz * s;
     let lz = dx * s + dz * c;
+    if (b.underside !== undefined && p[1] + 1.8 <= b.underside) continue;
     if (p[1] >= baseOf(b) + (b.posts ? b.h * 0.85 : b.h) - (b.posts ? 0 : STEP_UP)) continue;
     if (b.posts) {
       for (const [px, pz, pr] of b.posts) {
@@ -940,7 +1024,7 @@ export const TREES: Tree[] = (() => {
     const k1 = rnd(), k2 = rnd(), s1 = rnd();
     const r = Math.hypot(x, z);
     if (Math.max(Math.abs(x), Math.abs(z)) > INNER_R - 30 || r < VILLAGE_R + 15) continue;
-    if (mapWater(x, z) > 0.02) continue;
+    if (mapWater(x, z) > 0.02 || trailDist(x,z)<5 || (Math.abs(x-FALLS_X)<13 && z>=205 && z<=240)) continue;
     // forests come in patches
     if (noise(x * 0.008 + 9, z * 0.008 - 4) < -0.05) continue;
     if (CAMPS.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < DEN_R + 8)) continue;
@@ -965,6 +1049,13 @@ export const TREES: Tree[] = (() => {
     const k = cellKey(cx, cz);
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k)!.push(t);
+  }
+  for (const t of grove) {
+    const key = cellKey(Math.floor(t.x / CELL), Math.floor(t.z / CELL));
+    if (out.some((other) => Math.abs(other.x - t.x) < 4 && Math.hypot(other.x - t.x, other.z - t.z) < 3.6)) continue;
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key)!.push(t);
+    out.push(t);
   }
   outerTrees(out);
   return out;

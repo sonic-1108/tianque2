@@ -2036,7 +2036,9 @@ export class Sim {
     const gh = f.pos[0] > 3200 && roomAt(f.pos[0], f.pos[2]) ? ROOM_Y : groundHeight(f.pos[0], f.pos[2]);
     const iced = ICE.on && freezes(f.pos[0], f.pos[2]);
     const deck = f.id === PLAYER ? sailFloor(this) : null;
-    const swim = deck === null && !iced && gh < WATER_Y - 1.2 && f.pos[1] < WATER_Y - 0.9 && f.hp > 0 && bodyR(f) === 0;
+    // Depth below a bridge only affects bodies whose feet actually reach the water.
+    const wading = deck === null && !iced && gh < WATER_Y - 0.5 && f.pos[1] < WATER_Y;
+    const swim = wading && gh < WATER_Y - 1.2 && f.pos[1] < WATER_Y - 0.9 && f.hp > 0 && bodyR(f) === 0;
     (f as any).swim = swim ? 1 : 0;
     const canWalk = f.hp > 0 && f.st.root <= 0 && f.st.stun <= 0 && f.st.kneel <= 0 && (f.act === 'idle' || f.act === 'run' || f.act === 'jump' || (f.act === 'attack' && f.team === 'player' && f.actT > f.actDur * 0.7));
     // (a move the host is running on a guest's own body: the host carries it; here it only shows, net/coop.ts)
@@ -2082,7 +2084,7 @@ export class Sim {
     if (sk?.move) sk.move(this, f, wish, dt);
     else if (canWalk) {
       // companions keep up with you (they used to trot at a bandit's pace and arrive when the fight was over)
-      let spd = (f.team === 'player' ? RUN : (f as any).comp ? RUN * ((f as any).dash ?? 1) : NPC_RUN) * (f.st.slow > 0 ? 0.5 : 1) * (f.st.daze > 0 ? 0.5 : 1) * (f.st.rage > 0 ? RAGE.move : 1) * (f.st.weak > 0 ? 0.8 : 1) * ((f as any).spdMul ?? 1) * (gh < WATER_Y - 0.5 && deck === null && !iced && !(f as any).waterborne && !(f.id === PLAYER && (gearOf(this.progress).swim || (!swim && (gearOf(this.progress).wade || mountWades(this))))) ? (swim ? 0.62 : 0.55) : 1); // wading slows you, swimming a little less (水寇 and the 蛟珠's wearer go as fast in water)
+      let spd = (f.team === 'player' ? RUN : (f as any).comp ? RUN * ((f as any).dash ?? 1) : NPC_RUN) * (f.st.slow > 0 ? 0.5 : 1) * (f.st.daze > 0 ? 0.5 : 1) * (f.st.rage > 0 ? RAGE.move : 1) * (f.st.weak > 0 ? 0.8 : 1) * ((f as any).spdMul ?? 1) * (wading && !(f as any).waterborne && !(f.id === PLAYER && (gearOf(this.progress).swim || (!swim && (gearOf(this.progress).wade || mountWades(this))))) ? (swim ? 0.62 : 0.55) : 1); // wading slows you, swimming a little less (水寇 and the 蛟珠's wearer go as fast in water)
       if (!f.aggro && f.team === 'sect' && Math.hypot(f.pos[0] - (f.home?.[0] ?? 0), f.pos[2] - (f.home?.[1] ?? 0)) < 6) spd *= 0.6; // strolling about at home
       const k = swim ? 2.6 : f.grounded ? 14 : 4;
       const tx = wish[0] * spd;
