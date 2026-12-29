@@ -8,6 +8,7 @@
 // river lanterns drifting down past the village after dark, a carp leaping now and then near you. A great body lying
 // in the water (the river dragon, GiantSerpent) churns it: white water hugging it where it meets the surface and rings
 // pushed out from it (`WATER_BODY`, filled each frame by whoever is in the water).
+import {canal} from '../game/jiangnan';
 import { inPool } from '../game/falls';
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -82,7 +83,7 @@ export function waterMap(): WaterMap {
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const x = X(i), z = X(j);
-      if (!inPool(x,z) && mapWater(x, z) < 0.003 && (Math.max(Math.abs(x), Math.abs(z)) < IR - 220 || riverAt(x, z).into < -4)) continue;
+      if (!canal(x,z) && !inPool(x,z) && mapWater(x, z) < 0.003 && (Math.max(Math.abs(x), Math.abs(z)) < IR - 220 || riverAt(x, z).into < -4)) continue;
       depth[j * N + i] = WATER_Y - groundHeight(x, z);
     }
   // how far from the bank (chamfer distance, metres)

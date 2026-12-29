@@ -1,14 +1,23 @@
+import { eastScene } from './jiangnanModel';
 import { useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Mesh } from 'three';
+import { Mesh, Group } from 'three';
 import { bellMask, CX, BRIDGE_Z } from '../game/falls';
 import type { Sim } from '../game/sim';
 import { valleyScene } from './fallsModel';
 
 export function Falls({ sim }: { sim: Sim }) {
-  const valley = useMemo(valleyScene, []);
+  const valley = useMemo(() => {
+    const v = valleyScene(),
+      east = eastScene();
+    const group = new Group();
+    group.add(v.root, east.root);
+    return { ...v, east, group };
+  }, []);
   useFrame(() => {
     const [x, , z] = sim.player.pos;
+    valley.east.root.visible = sim.indoor < 0;
+    valley.east.update(sim.time, x, z);
     const d = Math.hypot(x - CX, z - BRIDGE_Z);
     valley.root.visible = sim.indoor < 0 && d < 510;
     if (valley.root.visible)
@@ -23,12 +32,12 @@ export function Falls({ sim }: { sim: Sim }) {
         sim.riteTrial,
         sim.progress.done?.courtSeals ?? 0,
         sim.time - sim.finaleAt,
-        Math.hypot(x+176,z-335),
+        Math.hypot(x + 176, z - 335),
       );
   });
   useEffect(
     () => () =>
-      valley.root.traverse((o) => {
+      valley.group.traverse((o) => {
         if ('geometry' in o) {
           const mesh = o as Mesh;
           mesh.geometry.dispose();
@@ -37,5 +46,5 @@ export function Falls({ sim }: { sim: Sim }) {
       }),
     [valley],
   );
-  return <primitive object={valley.root} />;
+  return <primitive object={valley.group} />;
 }

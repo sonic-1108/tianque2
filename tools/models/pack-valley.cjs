@@ -22,8 +22,13 @@ const nav = [
   '观星台',
   '七星坛',
   '凤舞九霄',
+  '烟雨埠',
+  '柳溪水坊',
+  '金穗梯田',
+  '苍龙天门',
+  '龙首近景',
 ];
-const html = `<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>天阙 · 九霄灯阙</title>
+const html = `<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>天阙 · 江南四景</title>
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#193233;color:#fff4dc;font:16px "Songti SC","Noto Serif SC",serif;overflow:hidden}
@@ -56,9 +61,9 @@ footer button:nth-child(-n+7){border-color:#e8bc6d}
 #launch{margin-top:10px;min-width:130px}
 @media(max-width:850px){body{font-size:13px}button{padding:6px 8px}nav{top:2%;gap:0}header{top:10%}footer{bottom:1%}aside{bottom:25%}}
 </style><canvas></canvas>
-<header>天阙 · 青石村西南<h1 id="view">九霄灯阙</h1><small id=seals>集印　◇ ◇ ◇</small></header>
+<header><span id="area">天阙 · 江南四景</span><h1 id="view">九霄灯阙</h1><small id=seals>集印　◇ ◇ ◇</small></header>
 <nav><button id="evening">暮色</button><button id="autumn">秋景</button><button id="lights">灯会</button></nav>
 <aside id="play" hidden><div id="guide"></div><div id="track" hidden><b id="zone"></b><b id="needle"></b></div><div id="meter" hidden><div id="thumb"></div></div><button id="launch">放飞纸鸢</button></aside>
-<footer><p>拖动环看　·　滚轮缩放　·　右键平移　·　选惊雷台、观星台、七星坛集印</p>${[10, 11, 12, 13, 14, 15, 4, 5, 6, 7, 8, 0, 1, 2, 3, 9].map((i) => '<button data-view="' + i + '">' + nav[i] + '</button>').join('')}</footer>
+<footer><p>拖动环看　·　滚轮缩放　·　右键平移　·　选惊雷台、观星台、七星坛集印</p>${[19, 20, 18, 17, 16, 10, 11, 12, 13, 14, 15, 4, 5, 6, 7, 8, 0, 1, 2, 3, 9].map((i) => '<button data-view="' + i + '">' + nav[i] + '</button>').join('')}</footer>
 <script>${code}</script></html>`;
 require('node:fs').writeFileSync(process.argv[2] || '听瀑谷.html', html);

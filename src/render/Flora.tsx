@@ -1,3 +1,4 @@
+import {reserved} from '../game/jiangnan';
 import { trailDist } from '../game/falls';
 // The flora (owner: the trees and grass were poor). Trees grown in code, nine kinds placed by the world's tree list
 // (world.ts TREES: 7000 trunks, which still block as before): 黄山松-like pines with layered flat needle pads,
@@ -894,7 +895,7 @@ function grassAt(x: number, z: number): number | null {
   const h = groundHeight(x, z);
   if (h < WATER_Y + 0.4 || h > SNOW_Y - 20) return null;
   const pd = pathDist(x, z);
-  if (pd < 3.2 || trailDist(x,z) < 2.8) return null;
+  if (reserved(x,z) || pd < 3.2 || trailDist(x,z) < 2.8) return null;
   if (slopeAt(x, z) > 0.55) return null;
   for (const d of DENS) if (Math.abs(d.x - x) < DEN_R + 3 && Math.abs(d.z - z) < DEN_R + 3 && Math.hypot(d.x - x, d.z - z) < DEN_R + 3) return null;
   if (nearTq(x, z, 46) || onGudao(x, z, pd) || nearCourt(x, z, 92) || nearPlace(x, z, -3)) return null;

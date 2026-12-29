@@ -22,6 +22,7 @@ import {
   type Rite,
 } from '../../src/game/lanternCourt';
 import { WuxiaSound } from '../../src/audio/wuxiaSound';
+import { eastScene } from '../../src/render/jiangnanModel';
 import { CX } from '../../src/game/falls';
 const views = [
   [-119, 39, 106, CX, 16, 186],
@@ -40,13 +41,19 @@ const views = [
   [-145, 88, 321, -136, 87, 335],
   [-176, 119, 324, -176, 80, 335],
   [-176, 87, 316, -176, 118, 372],
+  [213, 12, 156, 278, 4, 156],
+  [325, 6, 166, 342, 4, 146],
+  [392, 53, 223, 445, 19, 156],
+  [479, 31, 154, 556, 29, 156],
+  [514, 55, 129, 550, 42, 155],
 ];
 export function landscape(software = false) {
   const scene = new T.Scene(),
     valley = valleyScene();
-  scene.add(valley.root);
+  const east = eastScene();
+  scene.add(valley.root, east.root);
   const ground = groundMaterial();
-  for (let i = 12; i <= 18; i++)
+  for (let i = 12; i <= 22; i++)
     for (let j = 14; j <= 21; j++) {
       const mesh = new T.Mesh(buildChunk(i, j, 32), ground);
       mesh.name = 'terrain';
@@ -54,14 +61,16 @@ export function landscape(software = false) {
       mesh.castShadow = true;
       scene.add(mesh);
     }
-  const river = new T.Mesh(new T.PlaneGeometry(850, 850, 25, 25), waterMaterial());
+  const river = new T.Mesh(new T.PlaneGeometry(1350, 1350, 25, 25), waterMaterial());
   river.name = 'water';
   river.rotation.x = -Math.PI / 2;
-  river.position.set(CX, WATER_Y, 180);
+  river.position.set(195, WATER_Y, 180);
   river.renderOrder = 1;
   scene.add(river);
   FLORA_U.uNearR.value = 450;
-  const trees = TREES.filter((t) => Math.hypot(t.x - CX, t.z - 267) < 164);
+  const trees = TREES.filter(
+    (t) => Math.hypot(t.x - CX, t.z - 267) < 164 || (t.x > 184 && t.x < 680 && t.z > 75 && t.z < 240),
+  );
   for (const k of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
     const set = trees.filter((t) => ('pk' in t ? t.pk : kindOf(t)) === k);
     if (!set.length) continue;
@@ -84,11 +93,11 @@ export function landscape(software = false) {
     }
   }
   valley.update(0, 7, true, -1, true, null, true);
-  return { scene, valley };
+  return { scene, valley, east };
 }
 
 if (typeof document !== 'undefined') {
-  const { scene, valley } = landscape();
+  const { scene, valley, east } = landscape();
   const renderer = new T.WebGLRenderer({ antialias: true, canvas: document.querySelector('canvas')! });
   const camera = new T.PerspectiveCamera(53, 1, 0.1, 850);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -120,7 +129,7 @@ if (typeof document !== 'undefined') {
   resize();
   addEventListener('resize', resize);
   let mask = 7,
-    current = 10,
+    current = 19,
     won = true,
     flight: KiteFlight | null = null,
     last = 0;
@@ -175,6 +184,14 @@ if (typeof document !== 'undefined') {
   function show(n: number) {
     if (n === 15 || n === 10) showAt = last;
     current = n;
+    const offset = sun.position.clone().sub(sun.target.position);
+    if (n >= 16) sun.target.position.fromArray(views[n], 3);
+    else sun.target.position.set(CX, 56, 266);
+    sun.position.copy(sun.target.position).add(offset);
+    el('area').textContent = n >= 16 ? '天阙 · 江南四景' : '天阙 · 青石村西南';
+    el('seals').hidden = n >= 16;
+    east.root.visible = n >= 16;
+    valley.root.visible = n < 16;
     const v = views[n];
     controls.enableDamping = false;
     controls.update();
@@ -280,7 +297,7 @@ if (typeof document !== 'undefined') {
     },
     true,
   );
-  show(10);
+  show(19);
   renderer.setAnimationLoop((ms) => {
     const t = ms * 0.001,
       dt = Math.min(0.05, t - last);
@@ -333,18 +350,20 @@ if (typeof document !== 'undefined') {
         if (outcome === 'won' && seals === 7) show(15);
       }
     }
-    valley.update(
-      t,
-      mask,
-      true,
-      -1,
-      !!mask,
-      flight,
-      won,
-      rite,
-      seals,
-      current === 15 || current === 10 ? (t - showAt + 4) % 28 : Infinity,
-    );
+    if (current >= 16) east.update(t, camera.position.x, camera.position.z);
+    else
+      valley.update(
+        t,
+        mask,
+        true,
+        -1,
+        !!mask,
+        flight,
+        won,
+        rite,
+        seals,
+        current === 15 || current === 10 ? (t - showAt + 4) % 28 : Infinity,
+      );
     controls.update();
     dome.position.copy(camera.position);
     renderer.render(scene, camera);

@@ -29,7 +29,7 @@ const sphere = new T.SphereGeometry(1, 12, 8),
   lantern = new T.SphereGeometry(1, 10, 6);
 const axis = V(1, 0, 0),
   flat = new T.Quaternion().setFromAxisAngle(axis, PI / 2);
-function roof(b: Batch, x: number, y: number, z: number, w: number, d: number, rise: number) {
+export function roof(b: Batch, x: number, y: number, z: number, w: number, d: number, rise: number) {
   // Four sweeping tiled faces converge on a short horizontal ridge.
   const ridge = Math.max(1, w - d * 0.85);
   for (let side = 0; side < 4; side++) {
@@ -71,7 +71,7 @@ function roof(b: Batch, x: number, y: number, z: number, w: number, d: number, r
     b.rod(p.clone().add(V(s * 0.8, 0.65, 0)), p.clone().add(V(s * 0.63, 1.5, 0)), 0.17, gold);
   }
 }
-function lamp(b: Batch, l: Batch, x: number, y: number, z: number, s: number) {
+export function lamp(b: Batch, l: Batch, x: number, y: number, z: number, s: number) {
   l.put(lantern, V(x, y, z), V(s, 0.98 * s, s), '#ff5424');
   b.rod(V(x, y - s * 1.5, z), V(x, y + s * 1.52, z), 0.12 * s, gold);
   for (const k of [-1, 1]) b.rod(V(x, y + k * 0.82 * s, z), V(x, y + k * 0.95 * s, z), 0.56 * s, gold);

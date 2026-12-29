@@ -1,6 +1,7 @@
 // The big map: 2 km square, laid out by the owner's Gemini maps (src/game/mapdata.ts): mountains and snow in the west,
 // rivers and plains in the east, the village in the middle; noise adds the ridges and cliffs. Height is a pure function, so the sim, the renderer and the camera
 // all agree on where the ground is. Slopes steeper than MAX_SLOPE can't be walked up (the mountains are walls).
+import {carveEast, scenerySolids, reserved, eastGrove} from './jiangnan';
 import { carveCourt, festivalSolids, gardens } from './lanternCourt';
 import { reel, carveSkyTrail, inHighlands, skyBridge, tower, stations } from './skytrail';
 import { carveFalls, bridge, bells, grove, trailDist, CX as FALLS_X } from './falls';
@@ -164,7 +165,7 @@ function innerRaw(x: number, z: number): number {
     const dd = Math.hypot(x - CT_POS[0], z - CT_POS[1]);
     if (dd < CT_PAD + 40) h += (CT_Y - h) * (1 - smooth(CT_PAD, CT_PAD + 40, dd));
   }
-  return trail > 0.94 ? h : carveCourt(x, z, carveSkyTrail(x, z, carveFalls(x, z, h)));
+  return trail > 0.94 ? h : carveEast(x,z,carveCourt(x, z, carveSkyTrail(x, z, carveFalls(x, z, h))));
 }
 /** what the ground is made of beyond the old map, kept per grid point while the heights are worked out (sand, lush,
  * steppe, beach: 0..255 each), for the ground's shader and the plants */
@@ -357,7 +358,7 @@ const HEIGHT = (() => {
         nearTq(x, z, 260) ||
         nearCourt(x, z, CT_PAD + 40) ||
         (x >= -236 && x <= -84 && z >= 116 && z <= 272) ||
-        inHighlands(x, z) ||
+        inHighlands(x, z) || reserved(x,z) ||
         nearPlace(x, z, 12) ||
         TOWN_PADS.some((t) => Math.hypot(x - t.x, z - t.z) < t.pad + 12) ||
         DENS.some((d) => Math.hypot(x - d.x, z - d.z) < DEN_R + 12)
@@ -845,6 +846,7 @@ export const BUILDINGS: Building[] = (() => {
     const [x, z] = lairDoorAt(L, pc.x, pc.z);
     out.push({ x, z, rot: 0, hx: pc.r, hz: pc.r, h: pc.h, model: '', scale: 1, posts: [[0, 0, pc.r]] });
   }
+  for (const part of scenerySolids) out.push({ ...part, rot: 0, model: '', scale: 1 });
   for (const part of festivalSolids) out.push({ ...part, rot: 0, model: '', scale: 1 });
   // 悬索桥: walkable deck, low rope rail and open air below.
   for (const { x, y, z, underside } of skyBridge) {
@@ -1055,7 +1057,7 @@ export const TREES: Tree[] = (() => {
     const k1 = rnd(), k2 = rnd(), s1 = rnd();
     const r = Math.hypot(x, z);
     if (Math.max(Math.abs(x), Math.abs(z)) > INNER_R - 30 || r < VILLAGE_R + 15) continue;
-    if (mapWater(x, z) > 0.02 || trailDist(x,z)<5 || (Math.abs(x-FALLS_X)<13 && z>=205 && z<=240)) continue;
+    if (reserved(x,z) || mapWater(x, z) > 0.02 || trailDist(x,z)<5 || (Math.abs(x-FALLS_X)<13 && z>=205 && z<=240)) continue;
     // forests come in patches
     if (noise(x * 0.008 + 9, z * 0.008 - 4) < -0.05) continue;
     if (CAMPS.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < DEN_R + 8)) continue;
@@ -1080,6 +1082,11 @@ export const TREES: Tree[] = (() => {
     const k = cellKey(cx, cz);
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k)!.push(t);
+  }
+  for(const t of eastGrove){
+    const k=cellKey(Math.floor(t.x/CELL),Math.floor(t.z/CELL));
+    if(!grid.has(k))grid.set(k,[]);
+    grid.get(k)!.push(t);out.push(t);
   }
   for(const {x,z} of gardens){
     const t={x,z,s:1.45,kind:1,pk:'blossom'} as const;
