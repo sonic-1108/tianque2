@@ -1,3 +1,4 @@
+import { craneScene } from './craneModel';
 import * as T from 'three';
 import { Batch, V } from './landmarkBatch';
 import { roof, lamp } from './lanternCourtModel';
@@ -196,6 +197,8 @@ function dragonGate(b: Batch, l: Batch) {
 export function eastScene() {
   const root = new T.Group(),
     rotor = wheel();
+  const lake = craneScene();
+  root.add(lake.root);
   const sections = [village, terraces, dragonGate].map((build, i) => {
     const group = new T.Group(),
       b = new Batch(),
@@ -212,6 +215,7 @@ export function eastScene() {
     return { group, mesh, glow };
   });
   function update(t: number, x: number, z: number) {
+    lake.update(t, x, z);
     sections.forEach(({ group, mesh, glow }, i) => {
       const d = Math.hypot(x - [283, 440, 556][i], z - 156);
       group.visible = d < 420;

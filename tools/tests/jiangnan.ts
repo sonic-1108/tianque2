@@ -1,16 +1,19 @@
+import { lakeRoute } from '../../src/game/craneLake';
 import assert from 'node:assert/strict';
 import { Sim } from '../../src/game/sim';
 import { fresh } from '../../src/game/progress';
 import { groundHeight } from '../../src/game/world';
 import { eastScene } from '../../src/render/jiangnanModel';
 const model = eastScene();
-model.update(1, 400, 156);
+model.update(1, 784, 156);
 model.root.traverse((o) => {
   if ('geometry' in o)
     for (const a of Object.values((o as import('three').Mesh).geometry.attributes))
       assert.ok(a.array.every(Number.isFinite));
 });
 for (const route of [
+  lakeRoute,
+  [...lakeRoute].reverse(),
   [
     [252, 82],
     [252, 175],

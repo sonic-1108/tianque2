@@ -73,6 +73,13 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       g.fillRect(0, 0, S, S);
       if (worldImg?.complete && worldImg.naturalWidth) g.drawImage(worldImg, X(-WORLD_R), Z(-WORLD_R), 2 * WORLD_R * k, 2 * WORLD_R * k);
       if (mapImg?.complete && mapImg.naturalWidth) g.drawImage(mapImg, X(-INNER_R), Z(-INNER_R), 2 * INNER_R * k, 2 * INNER_R * k);
+      // 鹤鸣泽 lies east of the original painted river.
+      g.save();
+      for(const [rx,rz,fill] of [[92,74,'#397a90'],[36,35,'#88964a']] as const){
+        g.beginPath();g.ellipse(X(784),Z(156),rx*k,rz*k,0,0,Math.PI*2);
+        g.fillStyle=fill;g.fill();g.strokeStyle='#e2d5ac';g.lineWidth=1.1*u;g.stroke();
+      }
+      g.restore();
       // 四方: the roads beyond the mountains
       g.strokeStyle = 'rgba(245,226,180,0.85)';
       g.lineWidth = 2.2 * u;

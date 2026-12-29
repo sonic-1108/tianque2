@@ -46,6 +46,10 @@ const views = [
   [392, 53, 223, 445, 19, 156],
   [479, 31, 154, 556, 29, 156],
   [514, 55, 129, 550, 42, 155],
+  [675, 31, 140, 784, 26, 156],
+  [696, 6, 159, 732, 7, 153],
+  [748, 48, 132, 778, 39, 157],
+  [831, 101, 273, 784, 10, 156],
 ];
 export function landscape(software = false) {
   const scene = new T.Scene(),
@@ -53,7 +57,7 @@ export function landscape(software = false) {
   const east = eastScene();
   scene.add(valley.root, east.root);
   const ground = groundMaterial();
-  for (let i = 12; i <= 22; i++)
+  for (let i = 12; i <= 24; i++)
     for (let j = 14; j <= 21; j++) {
       const mesh = new T.Mesh(buildChunk(i, j, 32), ground);
       mesh.name = 'terrain';
@@ -61,7 +65,7 @@ export function landscape(software = false) {
       mesh.castShadow = true;
       scene.add(mesh);
     }
-  const river = new T.Mesh(new T.PlaneGeometry(1350, 1350, 25, 25), waterMaterial());
+  const river = new T.Mesh(new T.PlaneGeometry(1680, 1680, 25, 25), waterMaterial());
   river.name = 'water';
   river.rotation.x = -Math.PI / 2;
   river.position.set(195, WATER_Y, 180);
@@ -69,7 +73,7 @@ export function landscape(software = false) {
   scene.add(river);
   FLORA_U.uNearR.value = 450;
   const trees = TREES.filter(
-    (t) => Math.hypot(t.x - CX, t.z - 267) < 164 || (t.x > 184 && t.x < 680 && t.z > 75 && t.z < 240),
+    (t) => Math.hypot(t.x - CX, t.z - 267) < 164 || (t.x > 184 && t.x < 920 && t.z > 60 && t.z < 263),
   );
   for (const k of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
     const set = trees.filter((t) => ('pk' in t ? t.pk : kindOf(t)) === k);
@@ -188,7 +192,7 @@ if (typeof document !== 'undefined') {
     if (n >= 16) sun.target.position.fromArray(views[n], 3);
     else sun.target.position.set(CX, 56, 266);
     sun.position.copy(sun.target.position).add(offset);
-    el('area').textContent = n >= 16 ? '天阙 · 江南四景' : '天阙 · 青石村西南';
+    el('area').textContent = n >= 21 ? '天阙 · 鹤鸣泽' : n >= 16 ? '天阙 · 江南四景' : '天阙 · 青石村西南';
     el('seals').hidden = n >= 16;
     east.root.visible = n >= 16;
     valley.root.visible = n < 16;
@@ -297,7 +301,7 @@ if (typeof document !== 'undefined') {
     },
     true,
   );
-  show(19);
+  show(21);
   renderer.setAnimationLoop((ms) => {
     const t = ms * 0.001,
       dt = Math.min(0.05, t - last);

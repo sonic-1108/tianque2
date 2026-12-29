@@ -1,4 +1,5 @@
 // 江南四景. Use the same banks, roads and bridge courses for the terrain, model and player.
+import { inLake, lakeLand, lakeSolids, lakeTrees, lakeRoute, lakeTrail } from './craneLake';
 import { noise } from './noise';
 export const riverZ = 156,
   floorY = 0.6,
@@ -22,12 +23,14 @@ export const hamlet = [
   [350, 1, 6, 1],
 ].map(([x, s, w, n]) => ({ x, z: riverZ + s * (27 + (x % 3)), s, w, n }));
 export const stops = [
+  { x: 784, z: 156, name: '鹤鸣泽', mark: '鹤' },
   { x: 252, z: 156, name: '烟雨埠', mark: '埠' },
   { x: 342, z: 146, name: '柳溪水坊', mark: '坊' },
   { x: 440, z: 156, name: '金穗梯田', mark: '穗' },
   { x: 556, z: 156, name: '苍龙天门', mark: '龙' },
 ];
 export const avenues = [
+  lakeRoute,
   [
     [252, 52],
     [252, 156],
@@ -57,6 +60,7 @@ export const bridgeCourse = spans.flatMap((x) =>
   }),
 );
 export const scenerySolids = [
+  ...lakeSolids,
   ...hamlet.map(({ x, z, w, n }) => ({ x, z, hx: w, hz: 5, h: 4.1 * n + 2.4 })),
   { x: mill.x, z: mill.z, hx: 7, hz: 1.65, h: 14, y0: -3 },
   { x: mill.x, z: 141, hx: 0.5, hz: 2.9, h: 4 },
@@ -76,7 +80,7 @@ export const scenerySolids = [
   ),
 ];
 export const inEast = (x: number, z: number) => x > 170 && x < 690 && z > 50 && z < 286;
-export const canal = (x: number, z: number) => x > 166 && x < 374 && Math.abs(z - riverZ) < 22;
+export const canal = (x: number, z: number) => inLake(x, z) || (x > 166 && x < 374 && Math.abs(z - riverZ) < 22);
 const ease = (u: number) => {
   u = Math.min(1, Math.max(0, u));
   return u * u * (3 - 2 * u);
@@ -87,9 +91,10 @@ export function fieldRadius(x: number, z: number) {
   return Math.hypot(a, b) + Math.sin(0.09 * b + 0.04 * a) * 4 + Math.sin(0.116 * a - 0.041 * b) * 3;
 }
 export function eastPath(x: number, z: number) {
-  if (!inEast(x, z)) return Infinity;
+  if (!inEast(x, z)) return lakeTrail(x, z);
   const v = Math.abs(z - riverZ);
   return Math.min(
+    lakeTrail(x, z),
     Math.hypot(x - 252, Math.max(0, z - 194)),
     Math.hypot(x - 312, Math.max(0, v - 32)),
     Math.hypot(Math.max(0, 212 - x, x - 364), v - 19),
@@ -99,8 +104,10 @@ export function eastPath(x: number, z: number) {
 }
 export function reserved(x: number, z: number) {
   return (
-    inEast(x, z) &&
-    ((x >= 206 && x <= 366 && Math.abs(z - riverZ) < 38) || fieldRadius(x, z) < 75 || eastPath(x, z) < 5)
+    inLake(x, z) ||
+    lakeTrail(x, z) < 5 ||
+    (inEast(x, z) &&
+      ((x >= 206 && x <= 366 && Math.abs(z - riverZ) < 38) || fieldRadius(x, z) < 75 || eastPath(x, z) < 5))
   );
 }
 // Eroded limestone spires surround the pass. Don't raise the ground above the approach.
@@ -117,7 +124,7 @@ export const crags = [
   [-32, 106, 54, 17],
 ];
 export function carveEast(x: number, z: number, h: number) {
-  if (!inEast(x, z)) return h;
+  if (!inEast(x, z)) return lakeLand(x, z, h);
   const v = z - riverZ,
     u = Math.abs(v);
   if (x < 390) {
@@ -146,9 +153,10 @@ export function carveEast(x: number, z: number, h: number) {
       h += H * (1 - ease((d - 0.24) / 1.26)) * (0.94 + 0.06 * Math.cos(dx * 1.27)) * ease((u - 14) / 15);
     }
   }
-  return h;
+  return lakeLand(x, z, h);
 }
 export const eastGrove = [
+  ...lakeTrees,
   ...[
     [212, 133],
     [221, 179],
