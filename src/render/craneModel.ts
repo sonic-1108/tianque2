@@ -233,11 +233,11 @@ export function craneScene() {
   petals.boundingSphere = new T.Sphere(p(0, 0, 0), 106);
   root.add(petals);
   const M = new T.Matrix4();
-  function update(t: number, x: number, z: number) {
+  function update(t: number, x: number, z: number, camera?: T.Camera) {
     const d = Math.hypot(x - X, z - Z);
     root.visible = d < 420;
     if (!root.visible) return;
-    cave.update(t, x, z);
+    cave.update(t, x, z, camera);
     deck.visible = d < 275;
     petals.visible = deck.castShadow = monument.castShadow = d < 185;
     lights.material.color.setScalar(1.08 + 1.55 * (1 - WATER_U.uDay.value));

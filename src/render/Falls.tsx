@@ -16,12 +16,12 @@ export function Falls({ sim }: { sim: Sim }) {
     group.add(v.root, east.root, stalls.root);
     return { ...v, east, stalls, group };
   }, []);
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const [x, , z] = sim.player.pos;
     valley.stalls.root.visible = sim.indoor < 0;
     if (valley.stalls.root.visible) valley.stalls.update(sim.time, x, z);
     valley.east.root.visible = sim.indoor < 0;
-    valley.east.update(sim.time, x, z);
+    if (valley.east.root.visible) valley.east.update(sim.time, x, z, camera);
     const d = Math.hypot(x - CX, z - BRIDGE_Z);
     valley.root.visible = sim.indoor < 0 && d < 510;
     if (valley.root.visible)

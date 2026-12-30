@@ -339,6 +339,8 @@ export function macaques() {
   contact.boundingSphere = meshes.head.boundingSphere;
   contact.renderOrder = 1;
   root.add(contact);
+  const frustum = new T.Frustum(),
+    projection = new T.Matrix4();
   const base = new T.Matrix4(),
     local = new T.Matrix4(),
     q = new T.Quaternion(),
@@ -353,15 +355,26 @@ export function macaques() {
     mesh.setColorAt(k, color.set(tint));
   };
   const face = new T.Matrix4();
-  function update(t: number, x: number, z: number) {
+  // Batch each body part, but reject whole animals first so hidden faces don't cost a draw.
+  // Include the waving hand and the curled tail in each conservative bound.
+  const bounds = troop.map(([, u, cz, size, , , , , ledge]) => {
+    const cx = caveX + u;
+    const y = ledge === undefined ? groundHeight(cx, cz) + 0.043 : ledge + 0.005;
+    return new T.Sphere(V(cx, y + 0.6 * size, cz), 1.35 * size);
+  });
+  function update(t: number, x: number, z: number, camera?: T.Camera) {
     root.visible = Math.abs(x - caveX) < 55 && z > 199 && z < 343;
     if (!root.visible) return;
+    if (camera) {
+      camera.updateWorldMatrix(true, false);
+      frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
     for (const mesh of all) mesh.count = 0;
     contact.count = 0;
-    troop.forEach(([, u, cz, size, yaw, coat, tie, mood, ledge], i) => {
+    troop.forEach(([, u, cz, size, yaw, coat, tie, mood], i) => {
       const cx = caveX + u,
         d = Math.hypot(cx - x, cz - z);
-      if (d > 24) return;
+      if (d > 24 || (camera && !frustum.intersectsSphere(bounds[i]))) return;
       const a = t * (0.84 + 0.047 * i) + i * 2.71,
         nap = mood === 'doze',
         snack = mood === 'peach';
@@ -370,7 +383,7 @@ export function macaques() {
       const follow = (1 - T.MathUtils.smoothstep(d, 2, 6)) * (1 - T.MathUtils.smoothstep(Math.abs(look), 1.3, 2.4));
       const yawHead = nap ? 0.16 : 0.34 * sin(0.91 * a) * (1 - follow) + T.MathUtils.clamp(look, -0.83, 0.83) * follow;
       const bite = snack ? Math.max(0, sin(a * 2.25)) ** 3 : 0;
-      const y = ledge === undefined ? groundHeight(cx, cz) + 0.043 : ledge + 0.005;
+      const y = bounds[i].center.y - 0.6 * size;
       base.compose(V(cx, y, cz), q.setFromAxisAngle(up, yaw), V(size, size, size));
       contact.setMatrixAt(contact.count++, m.multiplyMatrices(base, local.makeRotationX(-Math.PI / 2)));
       put('body', base, V(0, 0, 0), q.identity(), coat);
@@ -408,8 +421,13 @@ export function macaques() {
         const shoulder = V(0.178 * s, 0.593, 0.004);
         let wrist = V(0.291 * s, 0.307, 0.289);
         if (snack) wrist = peach.clone().add(V(s * 0.113, -0.046, 0));
-        else if (s === 1 && mood === 'wave') wrist = V(0.46 + 0.064 * sin(a * 6), 0.916 + 0.028 * cos(a * 6), 0.118);
-        else if (s === 1 && mood === 'scratch') wrist = V(0.394, 0.832 + 0.037 * cos(a * 9), 0.04);
+        else if (s === 1 && mood === 'wave') {
+          // Raise from the lap in an outward arc when a visitor approaches.
+          const greet = (1 - T.MathUtils.smoothstep(d, 3, 7)) * (1 - T.MathUtils.smoothstep(Math.abs(look), 1.5, 2.4));
+          const lift = greet * (0.85 + 0.15 * sin(a * 1.36));
+          wrist.lerp(V(0.46 + 0.064 * sin(a * 6), 0.916 + 0.028 * cos(a * 6), 0.118), lift);
+          wrist.x += 0.125 * sin(Math.PI * lift);
+        } else if (s === 1 && mood === 'scratch') wrist = V(0.394, 0.832 + 0.037 * cos(a * 9), 0.04);
         else if (nap) wrist = V(0.089 * s, 0.32, 0.265);
         else if (mood === 'watch') wrist = V(0.139 * s, 0.425, 0.305);
         const elbow = elbowAt(shoulder, wrist, s);
@@ -424,8 +442,10 @@ export function macaques() {
         put('hand', base, wrist, q, coat);
       }
     });
+    if (!contact.count) return;
     contact.instanceMatrix.needsUpdate = true;
     for (const mesh of all) {
+      if (!mesh.count) continue;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }

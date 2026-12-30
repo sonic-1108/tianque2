@@ -264,13 +264,13 @@ export function waterCave() {
   const blue = new T.PointLight(0x53e5ff, 96, 33, 1.5);
   blue.position.set(X, 7, 280);
   root.add(blue);
-  function update(t: number, x: number, z: number) {
+  function update(t: number, x: number, z: number, camera?: T.Camera) {
     const d = Math.hypot(x - X, z - 265);
     root.visible = d < 330;
     if (!root.visible) return;
     rain.visible = mirror.visible = d < 56;
     cloud.visible = d < 175;
-    monkeys.update(t, x, z);
+    monkeys.update(t, x, z, camera);
     king.visible = d < 74;
     rock.geometry.setDrawRange(0, king.visible ? Infinity : exterior);
     rock.castShadow = d < 170;

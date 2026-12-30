@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { InstancedMesh, Matrix4, Vector3 } from 'three';
+import { InstancedMesh, Matrix4, Vector3, PerspectiveCamera } from 'three';
 import { fresh } from '../../src/game/progress';
 import { Sim } from '../../src/game/sim';
 import { locals, stalls } from '../../src/game/scenicFolk';
@@ -70,6 +70,25 @@ for (let frame = 0; frame < 360; frame++) {
       assert.ok(Math.abs(elbow.distanceTo(hand) / scale - 0.25) < 0.00014, 'forearm');
     }
   }
+}
+const camera = new PerspectiveCamera(53, 16 / 9, 0.1, 350);
+camera.position.set(787.14, 1.93, 245.58);
+camera.lookAt(787.76, 1.69, 247.7);
+monkeys.update(12, camera.position.x, camera.position.z, camera);
+const heads = part('head').count;
+assert.ok(heads >= 2 && heads < troop.length);
+assert.equal(part('upper').count, 2 * heads);
+camera.lookAt(787, 2, 220);
+monkeys.update(12, camera.position.x, camera.position.z, camera);
+assert.equal(part('head').count, 0);
+assert.equal(part('hand').count, 0);
+for (let j = 0; j <= 120; j++) {
+  monkeys.update(j / 30, 788.5, 239 + j / 15);
+  const elbow = point('lower', 3),
+    wrist = point('hand', 3);
+  assert.ok(Math.abs(elbow.distanceTo(wrist) / troop[1][3] - 0.25) < 0.00014);
+  if (!j) assert.ok(wrist.y < 1.5);
+  if (j === 120) assert.ok(wrist.y > 1.6);
 }
 monkeys.update(13, 784, 156);
 assert.ok(!monkeys.root.visible);

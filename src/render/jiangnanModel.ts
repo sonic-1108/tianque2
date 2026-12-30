@@ -214,8 +214,8 @@ export function eastScene() {
     root.add(group);
     return { group, mesh, glow };
   });
-  function update(t: number, x: number, z: number) {
-    lake.update(t, x, z);
+  function update(t: number, x: number, z: number, camera?: T.Camera) {
+    lake.update(t, x, z, camera);
     sections.forEach(({ group, mesh, glow }, i) => {
       const d = Math.hypot(x - [283, 440, 556][i], z - 156);
       group.visible = d < 420;

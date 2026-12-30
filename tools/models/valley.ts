@@ -367,8 +367,9 @@ if (typeof document !== 'undefined') {
         if (outcome === 'won' && seals === 7) show(15);
       }
     }
+    controls.update();
     stalls.update(t, camera.position.x, camera.position.z);
-    if (current >= 16) east.update(t, camera.position.x, camera.position.z);
+    if (current >= 16) east.update(t, camera.position.x, camera.position.z, camera);
     else
       valley.update(
         t,
@@ -382,7 +383,6 @@ if (typeof document !== 'undefined') {
         seals,
         current === 15 || current === 10 ? (t - showAt + 4) % 28 : Infinity,
       );
-    controls.update();
     dome.position.copy(camera.position);
     renderer.render(scene, camera);
   });
