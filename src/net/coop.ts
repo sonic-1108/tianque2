@@ -661,6 +661,7 @@ export function hostAfterStep(s: Sim, dt: number) {
   const F: any[] = [], XS: any[] = [];
   for (const f of s.fighters) {
     const a = f as any;
+    if (f.id === s.kingIds[1]) continue; // guests sample the patrol directly, without network interpolation
     if (a.benched || a.away || a.ghost || (f.hp <= 0 && f.actT > 3 && f.team !== 'ally')) continue;
     const mine = f.id === s.player.id || a.remote;
     const d = mine ? 0 : gd(f);
@@ -1101,7 +1102,7 @@ function guestFolk(s: Sim, interact: boolean) {
   const d = (f: Fighter) => Math.hypot(f.pos[0] - me.pos[0], f.pos[2] - me.pos[2]);
   if (s.dialog >= 0) {
     const t = s.fighters[s.dialog];
-    if (!t || (t as any).away || d(t) > 6 || (interact && !s.game)) s.dialog = -1;
+    if (!t || (t as any).away || (d(t) > 6 && !s.inBullMeeting()) || (interact && !s.game)) s.dialog = -1;
     s.near = s.dialog;
     return;
   }
@@ -1123,6 +1124,7 @@ function guestFolk(s: Sim, interact: boolean) {
     s.dialog = s.near;
     const t = s.fighters[s.dialog] as any;
     S.faceTo(me, t.pos[0], t.pos[2]);
+    if(t.id===s.kingIds[1]) s.meetBull();
     if(!s.kingIds.includes(t.id)) s.talk(t.role, t.folk !== undefined ? t.name : undefined);
   } else if (s.touch?.kind === 'furn') doFurn(s, s.touch);
   else if (s.touch?.kind === 'falls' || s.touch?.kind==='courier' || s.touch?.kind==='riteTrial' || s.touch?.kind==='kite') doTouch(s, s.touch);

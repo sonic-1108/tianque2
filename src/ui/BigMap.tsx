@@ -1,3 +1,4 @@
+import { bullMarker } from './bullMarker';
 import {avenues,stops} from '../game/jiangnan';
 import {ascent} from '../game/lanternCourt';
 // The whole map (M): the land, the seven roads, 青石村, every den with its level (grey once cleared), the
@@ -494,6 +495,7 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
           g.stroke();
           label(`队友 ${mateName(sim, f)}`, x, y - 14 * u, 13, '#b8ffc4');
         }
+      bullMarker(g, X, Z, u);
       // you: an arrow the way the camera looks
       const p = sim.player.pos;
       const px = X(p[0]), py = Z(p[2]);

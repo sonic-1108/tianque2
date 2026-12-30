@@ -1,3 +1,4 @@
+import { bullPatrol } from './bullPatrol';
 import { audience, kings } from './celestials';
 import type { Sim } from './sim';
 import { done, earn, addTitle } from './play';
@@ -6,7 +7,7 @@ export const sayings = [
   ['那潭心的石猴替俺站了五百年岗。俺一睁眼，先数数小的们回齐了没有。', '六耳一向听得见我出招。今夜，俺偏要等他先动。'],
   [
     '山外说俺一口气能吹熄八百里火。你瞧这炉子，俺生了半晌才着。',
-    '午间点兵，夜里会友。来，坐近点，铁扇刚遣人送了茶来。',
+    '俺从摩云洞出来，先赏桃花，再去星轮台看那两根棍子，绕过万剑林就回家。',
   ],
   [
     '风里有你走过的路。鞋底三粒沙，两片桃花，还有水帘洞的潮气。',
@@ -31,7 +32,7 @@ export function riddle(i: number, day: number) {
 }
 export function answer(s: Sim, i: number, choice: number, ms = Date.now()) {
   const a = audience(ms),
-    k = kings[i],
+    k = i === 1 ? bullPatrol(ms) : kings[i],
     p = s.player.pos;
   if (
     !k ||
@@ -39,7 +40,7 @@ export function answer(s: Sim, i: number, choice: number, ms = Date.now()) {
     (!i && !a.awake) ||
     s.dialog !== s.kingIds[i] ||
     s.indoor >= 0 ||
-    Math.hypot(p[0] - k.x, p[2] - k.z) > 6
+    (Math.hypot(p[0] - k.x, p[2] - k.z) > 6 && !(i === 1 && s.inBullMeeting(ms)))
   )
     return '会面已结束。';
   const D = done(s.progress),

@@ -8,31 +8,29 @@ import { GATES, gateAt, lit, travel } from '../../src/game/gates';
 import { ROOMS, roomExit } from '../../src/game/interiors';
 import { audience, kings, scenicGates, arena, voidDoor } from '../../src/game/celestials';
 import { answer, riddle } from '../../src/game/royalVisit';
-import { groundHeight } from '../../src/game/world';
+import { bullPatrol, patrolSeconds } from '../../src/game/bullPatrol';
+import { worldRocks } from '../../src/game/rocks';
+import { groundHeight, inBuilding, TREES } from '../../src/game/world';
 import { celestialScene } from '../../src/render/celestialScene';
 import { voidTemple } from '../../src/render/voidTemple';
 import { choreography } from '../../src/render/duel';
 
 const midnight = Date.UTC(2026, 11, 29, 16);
 const at = (hour: number, min = 0) => midnight + 3600000 * hour + 60000 * min;
-const start = at(20, 30);
-for (const key of ['awake', 'bull', 'fighting'] as const) {
-  const windows =
-    key === 'awake'
-      ? [[at(20), at(21)]]
-      : key === 'bull'
-        ? [
-            [at(12), at(13)],
-            [at(21), at(22)],
-          ]
-        : [[start, at(20, 45)]];
-  for (const [a, b] of windows) {
-    assert.equal(audience(a - 1)[key], false);
-    assert.equal(audience(a)[key], true);
-    assert.equal(audience(b - 1)[key], true);
-    assert.equal(audience(b)[key], false);
-  }
+const start = at(20);
+for (let hour = 0; hour <= 24; hour++) {
+  const a = at(hour),
+    b = at(hour, 15);
+  assert.equal(audience(a - 1).fighting, false);
+  assert.equal(audience(a).duel, 0);
+  assert.equal(audience(a).fighting, true);
+  assert.equal(audience(b - 1).fighting, true);
+  assert.equal(audience(b).fighting, false);
+  assert.equal(audience(b).awake, hour === 20);
+  assert.deepEqual(audience(a).present, [false, true, false]);
+  assert.deepEqual(audience(b).present, [true, true, true]);
 }
+assert.equal(audience(at(24)).day, audience(at(0)).day + 1);
 const s = new Sim({ ...fresh(), chosen: true });
 const step = (interact = false) =>
   s.step(1 / 30, {
@@ -86,14 +84,27 @@ assert.equal(s.indoor, -1);
 const real = Date.now;
 try {
   kings.forEach((k, i) => {
-    const ms = at(i === 1 ? 12 : 20, 12);
+    const ms = i === 1 ? at(4, 22) : at(20, 20);
+    const site = i === 1 ? bullPatrol(ms) : k;
     Date.now = () => ms;
-    stand(k.x, k.z - 1.6);
+    stand(site.x, site.z - 1.6);
     for (let n = 0; n < 8; n++) step();
     assert.equal(s.near, s.kingIds[i], k.name);
     step(true);
     assert.equal(s.dialog, s.kingIds[i], k.name);
     const choice = riddle(i, audience(ms).day).correct;
+    if (i === 1) {
+      Date.now = () => ms + 12000;
+      step();
+      assert.equal(s.dialog, s.kingIds[1]);
+      assert.ok(s.inBullMeeting());
+      assert.match(answer(s, i, choice), /见面礼/);
+      assert.match(answer(s, i, choice), /明日再来/);
+      Date.now = () => ms + 61000;
+      step();
+      assert.equal(s.dialog, -1);
+      return;
+    }
     assert.match(answer(s, i, choice, ms), /见面礼/);
     assert.match(answer(s, i, choice, ms), /明日再来/);
     assert.match(answer(s, i, choice, start), /结束/);
@@ -137,13 +148,53 @@ for (const world of [scene, voidWorld]) {
   });
   console.log(vertices, 'vertices');
 }
+const nearRoute = ({ x, z }: { x: number; z: number }) => x > 440 && x < 600 && z > 230 && z < 352;
+const trees = TREES.filter(nearRoute),
+  rocks = worldRocks().filter(nearRoute);
+const boots: Mesh[] = [];
+scene.actors[1].root.traverse((o) => {
+  if (o instanceof Mesh && o.name === 'boot') boots.push(o);
+});
+assert.equal(boots.length, 2);
+const stops = new Set<string>();
+let prev = bullPatrol(start);
+const guest = new Sim({ ...fresh(), chosen: true });
+guest.netGuest = true;
+for (let i = 0; i <= patrolSeconds * 10; i++) {
+  const ms = start + i * 100,
+    b = bullPatrol(ms),
+    { x, z } = b;
+  if (b.resting) stops.add(b.place);
+  assert.ok(Math.hypot(prev.x - x, prev.z - z) < 0.26);
+  assert.ok(Math.cos(prev.yaw - b.yaw) > 0.96, 'turn ' + i);
+  prev = b;
+  const y = groundHeight(x, z);
+  assert.ok(y > 0 && !inBuilding(x, y + 1, z, 1));
+  for (const tree of trees) assert.ok(Math.hypot(x - tree.x, z - tree.z) > 2);
+  for (const rock of rocks) assert.ok(Math.hypot(x - rock.x, z - rock.z) > rock.r + 0.7);
+  for (const g of gates) assert.ok(Math.hypot(x - g.x, z - g.z) > 3.5);
+  scene.update(i / 10, x, z, ms);
+  const npc = scene.actors[1].root;
+  assert.ok(npc.visible);
+  assert.deepEqual(npc.position.toArray(), [x, y, z]);
+  const feet = boots.map((boot) => boot.getWorldPosition(new Vector3()).y - y);
+  assert.ok(Math.abs(Math.min(...feet) - 0.123 * npc.scale.x) < 1e-5, 'ground contact ' + i);
+  for (const sim of [s, guest]) {
+    sim.syncKings(ms);
+    const bull = sim.fighters[sim.kingIds[1]];
+    assert.deepEqual(bull.pos, [x, y, z]);
+    assert.ok(!(bull as any).away);
+  }
+}
+assert.equal(stops.size, 4);
+console.log('OK: hourly schedule, patrol, guest and host positions, obstacles, stops', ...stops);
 for (let i = 0; i < 900 * 8; i++) {
   const t = i / 8;
   scene.update(0, arena.x, arena.z, start + t * 1000);
   assert.ok(scene.fight.root.visible);
   assert.deepEqual(
     scene.actors.map((a) => a.root.visible),
-    [true, false, true],
+    [true, Math.hypot(bullPatrol(start + t * 1000).x - arena.x, bullPatrol(start + t * 1000).z - arena.z) < 155, true],
   );
   for (const a of scene.actors)
     if (a.root.visible) {
@@ -160,13 +211,13 @@ for (let i = 0; i < 900 * 8; i++) {
     }
   }
 }
-scene.update(0, arena.x, arena.z, at(20, 45));
+scene.update(0, arena.x, arena.z, at(20, 15));
 assert.equal(scene.fight.root.visible, false);
 for (const [i, k] of kings.entries()) {
-  scene.update(0, k.x, k.z, at(i === 1 ? 12 : 20));
+  scene.update(0, k.x, k.z, at(20, 15));
   assert.ok(scene.actors[i].root.visible);
   scene.update(0, k.x, k.z, start);
-  assert.ok(!scene.actors[i].root.visible);
+  assert.equal(scene.actors[i].root.visible, i === 1);
 }
 for (const t of [2.08, 58.56, 898.56]) {
   scene.update(0, arena.x, arena.z, start + t * 1000);

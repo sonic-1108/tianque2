@@ -464,12 +464,13 @@ export function royal(i: number) {
   }
   root.scale.setScalar(bull ? 1.65 : 1.12);
   const parent = new T.Quaternion();
-  function pose(t: number, sleep: number, hit = 0, spin = 0, jump = 0, lean = 0, look = 0, stride = 0) {
+  function pose(t: number, sleep: number, hit = 0, spin = 0, jump = 0, lean = 0, look = 0, stride = 0, step = 0) {
     const breath = 0.016 * sin(2.15 * t),
       squat = 0.2 + 0.214 * hit + 0.44 * jump,
       a = squat + (1.42 - squat) * sleep;
     const knee = 0.18 * (1 - sleep) + 0.21 * hit;
     hips.position.set(0, 0.123 + 0.54 * (cos(a) + cos(knee)), 0.22 - 0.54 * (sin(a) - sin(knee)));
+    if (bull) hips.position.y -= 0.052 * stride * stride;
     chest.rotation.set(breath + 0.092 * sleep + 0.22 * hit, lean, 0.035 * sin(2 * t));
     head.root.rotation.set(0.296 * sleep + breath - 0.07 * hit, look - 0.49 * lean, 0.14 * sleep);
     head.blink(sleep > 0.38 || t % 4.26 < 0.105);
@@ -477,11 +478,22 @@ export function royal(i: number) {
     for (const { s, thigh, shin, foot, arm, fore } of limbs) {
       const lift = Math.max(0, s * stride),
         swing = 0.29 * s * stride;
-      thigh.rotation.x = -a - swing - 0.28 * lift;
-      shin.rotation.x = a + knee + 0.67 * lift;
-      foot.rotation.x = -knee + swing - 0.39 * lift;
+      if (bull) {
+        // Solve both links to keep the stance boot planted and level as the other passes.
+        const down = hips.position.y - 0.123 - 0.115 * Math.max(0, s * step) ** 2;
+        const forward = 0.52 / root.scale.x * s * stride + 0.01;
+        const angle = -Math.atan2(forward, down);
+        const bend = Math.acos(Math.min(1, Math.hypot(down, forward) / 1.08));
+        thigh.rotation.x = angle - bend;
+        shin.rotation.x = 2 * bend;
+        foot.rotation.x = -angle - bend;
+      } else {
+        thigh.rotation.x = -a - swing - 0.28 * lift;
+        shin.rotation.x = a + knee + 0.67 * lift;
+        foot.rotation.x = -knee + swing - 0.39 * lift;
+      }
       arm.rotation.set(
-        bull ? -0.86 : s < 0 ? -0.53 - 1.07 * hit - 0.33 * sin(spin * 0.5) ** 2 : -0.32 + 0.55 * hit + swing * 1.1,
+        bull ? -0.86 + 0.28*swing : s < 0 ? -0.53 - 1.07 * hit - 0.33 * sin(spin * 0.5) ** 2 : -0.32 + 0.55 * hit + swing * 1.1,
         0,
         s * (bull ? 0.5 : 0.14 + 0.17 * hit),
         'ZXY',

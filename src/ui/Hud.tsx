@@ -1,4 +1,6 @@
-import {audience,arena,voidDoor,kings,sign,BuddhaCourt} from '../game/celestials';
+import { bullMarker } from './bullMarker';
+import { bullPatrol } from '../game/bullPatrol';
+import {audience,duelDuration,arena,voidDoor,kings,sign,BuddhaCourt} from '../game/celestials';
 import {moves,phase} from '../game/royalVisit';
 import {ascent,sites,stars,riteText,beats,beatPosition,pointer,orbitWindow,beatWindow} from '../game/lanternCourt';
 // On-screen: health and inner strength, level and experience, the six-slot bar with cooldowns, the target, messages,
@@ -97,12 +99,14 @@ function CelestialGuide({sim}:{sim:Sim}){
  }else if(!room){
  const ms=Date.now(),a=audience(ms);
  if(Math.hypot(x-arena.x,z-arena.z)<42){
- const left=Math.ceil(900-a.duel);
- line=a.fighting?'真假斗法 · 第 '+(1+Math.floor(a.duel/60))+' 回　'+moves[phase(a.duel)]+'　'+Math.floor(left/60)+'分'+(left%60)+'秒　'+(sim.watchingDuel?'Y 退出观战':'Y 跟拍观战'):'星轮台 · 每日北京时间 20:30–20:45 真假斗法　全等级可观战';
+ const left=Math.ceil((a.fighting?duelDuration:3600)-a.duel);
+ line=a.fighting?'真假斗法 · 第 '+(1+Math.floor(a.duel/60))+' 回　'+moves[phase(a.duel)]+'　'+Math.floor(left/60)+'分'+(left%60)+'秒　'+(sim.watchingDuel?'Y 退出观战':'Y 跟拍观战'):'星轮台 · 每整点斗法 15 分钟　距开战 '+Math.floor(left/60)+'分'+(left%60)+'秒　全等级可观战';
  }else if(Math.hypot(x-voidDoor.x,z-voidDoor.z)<18)line='虚空领地 · 30 级可入　走到金色光门前按 F';
  else{
+ const b=bullPatrol(ms), distance=Math.round(Math.hypot(x-b.x,z-b.z));
  const i=kings.findIndex(k=>Math.hypot(x-k.x,z-k.z)<(k===kings[0]?34:38));
- if(i>=0)line=(i===0&&z<292?'绕过潭心石像，到洞底石座　':'')+sign(i,ms)+'（北京时间）';
+ if(distance<32||i===1)line='牛魔王 · '+(b.resting?'停驻':'前往')+b.place+'　距你 '+distance+' 米 · M 查看位置';
+ else if(i>=0)line=(i===0&&z<292?'绕过潭心石像，到洞底石座　':'')+sign(i,ms)+'（北京时间）';
  }
  }
  return line?<div className="talk-hint" style={{bottom:'auto',top:'15%',color:'#ffdd91',textAlign:'center',pointerEvents:'none'}}>{line}</div>:null;
@@ -606,6 +610,7 @@ function Minimap({ sim }: { sim: Sim }) {
           g.stroke();
         }
       }
+      if (sim.indoor < 0) bullMarker(g, X, Z);
       if(sim.crossing){
         const c=sim.crossing, r=ROOMS[sim.indoor];
         g.globalAlpha=1;

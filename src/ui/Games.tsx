@@ -18,6 +18,8 @@ import { SnowFair } from './SnowFair';
 import { Party } from './Party';
 import { Atlas, Seal } from './Atlas';
 import { SteleBoard } from './Endgame';
+import { bullPatrol } from '../game/bullPatrol';
+import { arena } from '../game/celestials';
 import { GATES, lit, travel } from '../game/gates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Sim } from '../game/sim';
@@ -213,6 +215,11 @@ function SnowTea({ sim, onClose }: { sim: Sim; onClose: () => void }) {
 // ---------------------------------------------------------------- 传送阵
 function GateList({ sim, from, onClose }: { sim: Sim; from: string; onClose: () => void }) {
   const here = GATES.find((g) => g.id === from);
+  const [bull, setBull] = useState(() => bullPatrol());
+  useEffect(() => {
+    const timer = setInterval(() => setBull(bullPatrol()), 1000);
+    return () => clearInterval(timer);
+  }, []);
   const [msg, setMsg] = useState('');
   if (here && !lit(sim, here)) {
     return (
@@ -224,7 +231,7 @@ function GateList({ sim, from, onClose }: { sim: Sim; from: string; onClose: () 
   const n = GATES.filter((g) => lit(sim, g)).length;
   return (
     <Frame title={`传送阵 · ${here?.name ?? ''}`} onClose={onClose}>
-      <p className="game-note">景点可直接前往，虚空领地传送至入口，入境需 30 级。已点亮 {n} / {GATES.length} 座。走到一座传送阵附近，它就会亮起来。选一座亮着的，一阵白光就到。</p>
+      <p className="game-note">星轮台每整点斗法 15 分钟。牛魔王全天巡山，按 M 查看位置。景点可直接前往，虚空领地传送至入口，入境需 30 级。已点亮 {n} / {GATES.length} 座。走到一座传送阵附近，它就会亮起来。选一座亮着的，一阵白光就到。</p>
       <div className="board-list gate-list">
         {[...GATES].sort((a,b)=>Number(b.area==='景点')-Number(a.area==='景点')).map((g) => {
           const on = lit(sim, g), me = g.id === from;
@@ -239,7 +246,7 @@ function GateList({ sim, from, onClose }: { sim: Sim; from: string; onClose: () 
                 else onClose();
               }}
             >
-              <b>{g.name}</b> <span className="bi-where">· {g.area}</span>
+              <b>{g.name}</b> <span className="bi-where">· {g.name===bull.place ? (bull.resting?'牛魔王在此':'牛魔王将至') : g.name===arena.name?'整点开战':g.area}</span>
               <span className="bi-reward">{me ? '你在这里' : on ? '前往' : '未点亮'}</span>
             </button>
           );

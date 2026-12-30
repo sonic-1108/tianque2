@@ -1,3 +1,5 @@
+import { bullPatrol } from '../game/bullPatrol';
+import { groundHeight } from '../game/world';
 import { monkeyKing } from './monkeyKings';
 import * as T from 'three';
 import { arena, audience, kings, shrines } from '../game/celestials';
@@ -326,11 +328,20 @@ export function celestialScene() {
     });
     fight.root.visible = a.fighting && Math.hypot(x - arena.x, z - arena.z) < 130;
     actors.forEach(({ root, pose }, i) => {
+      if (i === 1) {
+        const b = bullPatrol(ms);
+        root.visible = Math.hypot(x-b.x, z-b.z) < 155;
+        if (!root.visible) return;
+        root.position.set(b.x, groundHeight(b.x,b.z), b.z);
+        root.rotation.y = b.yaw;
+        pose(t, 0, 0, 0, 0, 0.07*b.stride, 0.22*sin(t*0.74), b.stride, b.lift);
+        return;
+      }
       const k = kings[i],
         battle = i !== 1 && a.fighting;
       root.visible = battle ? fight.root.visible : a.present[i] && Math.hypot(x - k.x, z - k.z) < 80;
       if (!root.visible || battle) return;
-      root.position.set(k.x, [1.107, 4, 24.107][i], k.z);
+      root.position.set(k.x, i === 0 ? 1.107 : 24.107, k.z);
       root.rotation.y = PI;
       const sleep = i === 0 ? 1 - T.MathUtils.smoothstep(Math.min(a.sec - 72000, 75600 - a.sec), 0, 2) : 0;
       pose(t, sleep, 0, 0, 0, 0.05 * sin(t * 0.76), 0.17 * sin(0.87 * t));

@@ -385,7 +385,9 @@ function Loop({ sim }: { sim: Sim }) {
     }
     // talking (F by a villager): a two-shot that glides in from beside the pair, the one speaking over your shoulder,
     // both heads in frame; it eases out when the talk ends
-    const tk = sim.dialog >= 0 && sim.fighters[sim.dialog] && !look.on ? 1 : 0;
+    const talking = sim.fighters[sim.dialog];
+    const voiceOnly = talking && sim.dialog === sim.kingIds[1] && Math.hypot(talking.pos[0]-p[0], talking.pos[2]-p[2]) > 6;
+    const tk = talking && !voiceOnly && !look.on ? 1 : 0;
     talkCam.blend += (tk - talkCam.blend) * (1 - Math.exp(-dt * (tk ? 3 : 4.5)));
     if (talkCam.blend > 0.002) {
       if (tk && talkCam.id !== sim.dialog) {

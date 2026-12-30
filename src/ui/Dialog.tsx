@@ -248,8 +248,8 @@ function AudienceDialog({sim,i,onClose}:{sim:Sim;i:number;onClose:()=>void}){
  const a=audience(ms),q=riddle(i,a.day),available=a.present[i]&&(i!==0||a.awake);
  const won=(sim.progress.done?.['royalVisit'+i]??-1)>=a.day;
  return <div className="dialog talk-in" ref={box}>
- <div className="dialog-name">{kings[i].name}　·　{sign(i,ms)}（北京时间）</div>
- <div className="dialog-body">{!available?(!i&&a.present[i]?'红袍随呼吸轻轻起伏。石座旁刻着「一日醒一时，半时赴旧约」。':'一道流光掠过，座上已空。'):quiz?q.question+'　'+reply:reply||sayings[i][line]}</div>
+ <div className="dialog-name">{kings[i].name}　·　{i===1?'巡山中 · 可传音作答':sign(i,ms)+'（北京时间）'}</div>
+ <div className="dialog-body">{!available?(!i&&a.present[i]?'红袍随呼吸轻轻起伏。石座旁刻着「每逢整点赴战，一刻归来。每晚八时一刻至九时会客」。':'一道流光掠过，座上已空。'):quiz?q.question+'　'+reply:reply||sayings[i][line]}</div>
  <div className="dialog-btns numbered">
  {available&&(quiz?q.answers.map((v,n)=><button key={v} onClick={()=>{setReply(answer(sim,i,n));if(n===q.correct)setQuiz(false)}}>{v}</button>):<>
  <button onClick={()=>{setLine(1-line);setReply('')}}>闲谈</button>

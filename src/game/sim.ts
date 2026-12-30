@@ -11,6 +11,7 @@ import { makeTwin, stepTwin, twFilter, twRespawn, twSpd, twTaken, twThink, twWis
 import { twDown } from './twinBoss';
 import { bmBeaten, bmDealt, bmTaken, bmThink, bmTick, bmWon } from './bossmind';
 import { freezes, regionAt } from './outer';
+import { bullPatrol } from './bullPatrol';
 import { audience,kings,voidLevel } from './celestials';
 import { locals } from './scenicFolk';
 import { REGION_FOLK } from './regions';
@@ -219,9 +220,27 @@ export class Sim {
   /** the villager the player stands next to (F talks), and the one being talked to */
   watchingDuel = false;
   kingIds:number[]=[];
+  // Let a player finish the riddle by voice at the meeting point without
+  // stopping the shared patrol for everyone else.
+  private bullMeeting?: { x:number; z:number; time:number };
+  meetBull(now=Date.now()) {
+    const {x,z}=bullPatrol(now);
+    this.bullMeeting={x,z,time:now};
+  }
+  inBullMeeting(now=Date.now()) {
+    const m=this.bullMeeting, p=this.player.pos;
+    return this.dialog===this.kingIds[1] && !!m && now>=m.time && now-m.time<60000 &&
+      this.indoor<0 && Math.hypot(p[0]-m.x,p[2]-m.z)<=6;
+  }
   syncKings(now=Date.now()){
     const {present}=audience(now);
     this.kingIds.forEach((id,i)=>{(this.fighters[id] as any).away=!present[i];});
+    const bull=this.fighters[this.kingIds[1]];
+    if (bull) {
+      const {x,z,yaw}=bullPatrol(now);
+      bull.pos[0]=x; bull.pos[1]=groundHeight(x,z); bull.pos[2]=z;
+      bull.yaw=yaw+Math.PI;
+    }
   }
   near = -1;
   /** the door the player stands at: a room id (outside its door), -2 (at a room's way out) or -1 */
@@ -1528,7 +1547,7 @@ export class Sim {
     // a talk holds while you stay by them (a stroller doesn't walk off mid-sentence; someone else coming near doesn't cut in)
     if (this.dialog >= 0) {
       const t = this.fighters[this.dialog];
-      if (!t || t.hp <= 0 || (t as any).away || this.dist(t, pl) > 6) this.dialog = -1;
+      if (!t || t.hp <= 0 || (t as any).away || (this.dist(t, pl) > 6 && !this.inBullMeeting())) this.dialog = -1;
       else this.near = this.dialog;
     }
     // indoors, a thing to do that's clearly nearer than the person (the loom beside the weaver) takes F (furnish.ts)
@@ -1683,6 +1702,7 @@ export class Sim {
         // the two of you turn to each other
         this.faceTo(t, this.player.pos[0], this.player.pos[2]);
         this.faceTo(this.player, t.pos[0], t.pos[2]);
+        if (t.id===this.kingIds[1]) this.meetBull();
         if (!this.kingIds.includes(t.id)) this.talk(t.role, t.folk !== undefined ? t.name : undefined);
       }
     }
@@ -2049,7 +2069,7 @@ export class Sim {
   }
 
   private physics(f: Fighter, dt: number) {
-    if ((f as any).ghost || (f as any).scripted) return;
+    if ((f as any).ghost || (f as any).scripted || f.id===this.kingIds[1]) return;
     const wish: [number, number] = (f as any).wish ?? [0, 0];
     // swimming (owner: in deep water you swim, not walk): out of your depth and afloat; the body glides on (slow to
     // start, slow to stop, slow to turn); Rig lays the body flat in a stroke, or treads water when still

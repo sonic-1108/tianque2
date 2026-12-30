@@ -42,27 +42,25 @@ export const sacredSolids = [
   ...[-1, 1].map((s) => ({ x: voidDoor.x + s * 4, z: voidDoor.z, hx: 0.74, hz: 0.74, h: 9 })),
 ];
 export const kings = [
-  { name: '美猴王', x: 784, z: 297.55, when: '每日 20:00–21:00 苏醒，20:30 离洞赴战，20:45 归来' },
-  { name: '牛魔王', x: den.x, z: den.z + 8, when: '每日 12:00–13:00、21:00–22:00 会客' },
-  { name: '六耳猕猴', x: wind.x, z: wind.z, when: '每日 20:30–20:45 赴星轮台斗法' },
+  { name: '美猴王', ...kingsSeat, when: '每整点赴战，15 分回洞 · 每日 20:15–21:00 可拜访' },
+  { name: '牛魔王', x: den.x, z: den.z + 8, when: '全天巡游 · 按 M 查看牛魔王位置' },
+  { name: '六耳猕猴', x: wind.x, z: wind.z, when: '每整点赴星轮台斗法，15 分回听风崖' },
 ] as const;
+export const duelDuration = 15 * 60;
 export function audience(ms = Date.now()) {
   const local = ms + 8 * 3600000,
     day = Math.floor(local / 86400000),
     sec = (local - day * 86400000) / 1000;
-  const duel = sec - 73800,
-    fighting = duel >= 0 && duel < 900;
-  const awake = sec >= 72000 && sec < 75600;
-  const bull = (sec >= 43200 && sec < 46800) || (sec >= 75600 && sec < 79200);
-  return { day, sec, duel, fighting, awake, bull, present: [!fighting, bull, !fighting] };
+  const duel = sec % 3600, fighting = duel < duelDuration;
+  // The king wakes for every match. Keep the original evening visiting hour.
+  const awake = fighting || (sec >= 72000 && sec < 75600);
+  return { day, sec, duel, fighting, awake, present: [!fighting, true, !fighting] };
 }
 export function sign(i: number, ms = Date.now()) {
   const a = audience(ms);
-  if (i !== 1 && a.fighting) return '正在星轮台斗法 · 20:45 归来';
-  if (i === 1) return a.bull ? '牛魔王正在会客' : '牛魔王外出 · ' + kings[1].when;
-  if (i === 0)
-    return a.awake ? '美猴王已醒 · ' + (a.duel < 0 ? '20:30 赴战' : '21:00 入睡') : '美猴王沉睡中 · 20:00 苏醒';
-  return kings[2].when;
+  if (i !== 1 && a.fighting) return '正在星轮台斗法 · 本小时 15 分归来';
+  if (i === 0) return a.awake ? '美猴王已醒 · 21:00 赴战' : '美猴王沉睡中 · ' + kings[0].when;
+  return kings[i].when;
 }
 export const BuddhaCourt = [
   { x: 0, z: -15, size: 2.65, name: '如来佛' },
