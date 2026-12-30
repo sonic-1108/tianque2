@@ -43,16 +43,22 @@ export function Falls({ sim }: { sim: Sim }) {
         Math.hypot(x + 176, z - 335),
       );
   });
-  useEffect(
-    () => () =>
+  useEffect(() => {
+    valley.divine.actors.forEach((a) => {
+      if ('activate' in a) a.activate();
+    });
+    return () => {
+      valley.divine.actors.forEach((a) => {
+        if ('dispose' in a) a.dispose();
+      });
       valley.group.traverse((o) => {
         if ('geometry' in o) {
           const mesh = o as Mesh;
           mesh.geometry.dispose();
           if (!Array.isArray(mesh.material)) mesh.material.dispose();
         }
-      }),
-    [valley],
-  );
+      });
+    };
+  }, [valley]);
   return <primitive object={valley.group} />;
 }

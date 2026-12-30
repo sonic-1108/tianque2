@@ -1,5 +1,5 @@
-import { arena, audience } from '../game/celestials';
-import { choreography } from './duel';
+import { arena, audience, kings } from '../game/celestials';
+import { trackingShot } from './duel';
 import { Hansi } from './Hansi';
 import { KuhanLava } from './KuhanLava';
 // The 3D view: steps the sim every frame, puts the camera over the player's shoulder, draws the world and everyone in it.
@@ -51,7 +51,7 @@ function headOf(sim: Sim, id: number, out: THREE.Vector3) {
   const f = sim.fighters[id];
   const king = sim.kingIds.indexOf(id);
   if (king >= 0) {
-    const height = king === 1 ? 3.79 : king === 0 && !audience().awake ? 2.12 : 2.66;
+    const height = king === 1 ? 3.79 : king === 0 && !audience().awake ? 4.35 : king === 0 ? 5.73 : 5.62;
     return out.set(f.pos[0], f.pos[1] + height, f.pos[2]);
   }
   const obj = (globalThis as any).__T2_OBJ?.[id] as THREE.Object3D | undefined;
@@ -191,6 +191,7 @@ function Loop({ sim }: { sim: Sim }) {
   const init = useRef(false);
   const scope = useRef(0);
   const lift = useRef(0);
+  const frameKing = useRef(0);
   useFrame((_, dt) => {
     // last frame's draw calls and triangles, every pass together (headless tests read them)
     gl.info.autoReset = false;
@@ -222,21 +223,23 @@ function Loop({ sim }: { sim: Sim }) {
         look.on = true;
         // start in front of the face, a little to one side
         followHeading = t.yaw;
-        look.yaw = t.yaw + 0.28;
+        const giantKing = look.id === sim.kingIds[0] || look.id === sim.kingIds[2];
+        look.yaw = giantKing ? -.18 : t.yaw + 0.28;
         look.pitch = 0.04;
-        look.dist = look.id === sim.player.id ? 0.95 : 0.85;
+        look.dist = giantKing ? 3.6 : look.id === sim.player.id ? 0.95 : 0.85;
         look.name = (t as any).name ?? '';
       }
     }
     if (look.on && (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].some(heldKey) || !sim.fighters[look.id] || sim.fighters[look.id].hp <= 0)) look.on = false;
     if (look.on) {
       // Follow a pedestrian's turn without discarding the viewer's orbit angle.
-      const turn = sim.fighters[look.id].yaw - followHeading;
+      const giantKing = look.id === sim.kingIds[0] || look.id === sim.kingIds[2];
+      const turn = giantKing ? 0 : sim.fighters[look.id].yaw - followHeading;
       const follow = Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
       followHeading += follow;
       look.yaw += follow - m.dx * .004;
       look.pitch = Math.max(-0.5, Math.min(0.8, look.pitch + m.dy * 0.003));
-      look.dist = Math.max(0.45, Math.min(2.4, look.dist + m.wheel * 0.0012));
+      look.dist = Math.max(giantKing ? 1.74 : 0.45, Math.min(giantKing ? 10 : 2.4, look.dist + m.wheel * 0.0012));
     } else {
       cam.yaw -= m.dx * 0.0025;
       cam.pitch = Math.max(-0.35, Math.min(1.2, cam.pitch + m.dy * 0.0025));
@@ -283,11 +286,22 @@ function Loop({ sim }: { sim: Sim }) {
     const sh = 0.65 - near * 0.2;
     const tx = p[0] + Math.cos(cam.yaw) * sh;
     const tz = p[2] - Math.sin(cam.yaw) * sh;
-    const ty = p[1] + 1.58 + near * 0.06;
+    // Pull back only while facing a king. Preserve the player's manual pitch and zoom.
+    let weight = 0;
+    for (const i of [0,2]) {
+      const dx = kings[i].x - p[0], dz = kings[i].z - p[2], d = Math.hypot(dx,dz);
+      if (d > 15 || d < .1 || audience().fighting) continue;
+      const facing = -(Math.sin(cam.yaw)*dx + Math.cos(cam.yaw)*dz)/d;
+      weight = (1-THREE.MathUtils.smoothstep(d,6,15))*THREE.MathUtils.smoothstep(facing,.51,.92);
+    }
+    frameKing.current += (weight-frameKing.current)*(1-Math.exp(-dt*5));
+    const framing = frameKing.current;
+    const distance = cam.dist + framing * 3.28, pitch = cam.pitch - framing * .34;
+    const ty = p[1] + 1.58 + near * 0.06 + framing * 1.67;
     const want = boomGoal.set(
-      tx + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist,
-      ty + Math.sin(cam.pitch) * cam.dist,
-      tz + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist,
+      tx + Math.sin(cam.yaw) * Math.cos(pitch) * distance,
+      ty + Math.sin(pitch) * distance,
+      tz + Math.cos(cam.yaw) * Math.cos(pitch) * distance,
     );
     if (!init.current) {
       smooth.current.copy(want);
@@ -394,18 +408,19 @@ function Loop({ sim }: { sim: Sim }) {
         const k0 = talkCam.blend, k = k0 * k0 * (3 - 2 * k0);
         // a slow push in over the first seconds
         eye.lerp(mid, Math.min(0.18, sim.talkT * 0.06) * k);
+        if (o.id === sim.kingIds[0] || o.id === sim.kingIds[2]) {
+          eye.set(them.x + side * 1.7, them.y - 1.4, them.z - 5.52);
+          mid.copy(them).y -= .5;
+        }
         camera.position.lerp(eye, k);
         camera.lookAt(viewTarget.set(tx, ty, tz).lerp(mid, k));
       }
     } else if (!tk) talkCam.id = -1;
     // Side-on tracking keeps both staves in frame even when the duel circles the stage.
     if (sim.watchingDuel && event?.fighting) {
-      const { angle, actors } = choreography(event.duel);
-      const side = angle + .18 * Math.sin(event.duel * .61);
-      const reach = Math.hypot(actors[0].px,actors[0].pz);
-      const radius = Math.max(8.1, (reach+2.6)*1.6/Math.min(1,camera.aspect));
-      camera.position.set(arena.x + radius*Math.sin(side),arena.y+4.4,arena.z-radius*Math.cos(side));
-      camera.lookAt(arena.x,arena.y+2.3+.38*Math.max(actors[0].y,actors[1].y),arena.z);
+      const shot = trackingShot(event.duel, camera.aspect);
+      camera.position.set(shot.x, shot.y, shot.z);
+      camera.lookAt(arena.x, shot.aim, arena.z);
     }
     const fov = 62 + juice.kick - scope.current * 40 - look.blend * 30 - talkCam.blend * 22;
     if (Math.abs(camera.fov - fov) > 0.01) {

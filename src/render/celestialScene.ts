@@ -1,3 +1,4 @@
+import { monkeyKing } from './monkeyKings';
 import * as T from 'three';
 import { arena, audience, kings, shrines } from '../game/celestials';
 import { Sculpture, royal, series, gold, bronze, light, ruby, black, ivory } from './royalFigures';
@@ -30,13 +31,46 @@ function site(id: string) {
     for (const y of [0.49, h - 0.55, h - 0.22]) b.hoop([x, y, z], r * 1.09, 0.06, gold, true);
     lit.oval([x, h + 0.26, z], [r * 0.6, 0.47, r * 0.6], id === 'den' ? '#ff782b' : light);
   };
-  if (id === 'throne' || id === 'wind' || id === 'den') {
-    const scale = id === 'den' ? 2 : 1,
-      back = id === 'den' ? 10.55 : id === 'wind' ? 1.74 : 1.1;
-    const c = id === 'throne' ? ruby : id === 'den' ? '#631f1a' : jade;
+  if (id === 'throne' || id === 'wind') {
+    const wind = id === 'wind',
+      base = wind ? '#123345' : '#321720';
+    // Low stepped plinth; leave open space around the crown and ears.
+    for (let j = 0; j < 3; j++) {
+      b.block(0, 0.076 * j - 0.09, 0, 5.5 - 0.31 * j, 0.085, 3.3 - 0.23 * j, stone);
+      b.block(0, 0.076 * j - 0.083, -1.65 + 0.115 * j, 5.53 - 0.31 * j, 0.024, 0.052, gold);
+    }
+    if (!wind) {
+      b.block(0, 0.698, 1.378, 3.51, 1.378, 1.49, base);
+      b.block(0, 1.32, 1.378, 3.66, 0.195, 1.57, bronze);
+      b.block(0, 2.08, 2.1, 3.41, 3.62, 0.52, base);
+      for (const s of [-1, 1]) {
+        post(s * 1.71, 1.94, 3.64, 0.205, bronze);
+        b.block(s * 1.59, 1.72, 1.26, 0.31, 0.58, 1.63, base);
+        b.block(s * 1.59, 2.01, 1.26, 0.35, 0.072, 1.67, gold);
+      }
+    }
+    for (const s of [-1, 1]) {
+      post(s * 3.31, 1.47, wind ? 2.51 : 2.87, 0.214, base);
+      for (let j = 0; j < 3; j++)
+        b.line(
+          [
+            [s * (3.2 + 0.3 * j), 0, 2.2],
+            [s * (3.7 + 0.27 * j), 1.77, 2.53],
+            [s * (3.61 + 0.61 * j), 4.62 - 0.69 * j, 2.85],
+          ],
+          0.223,
+          stone,
+          0.02,
+        );
+    }
+  }
+  if (id === 'den') {
+    const scale = 2,
+      back = 10.55;
+    const c = '#631f1a';
     b.block(0, 1.14 * scale, back, 2.2 * scale, 2.3 * scale, 0.54, black);
     b.block(0, 1.24 * scale, back - 0.27, 1.92 * scale, 1.89 * scale, 0.14, c);
-    if (id === 'throne') b.block(0, 0.32, 0.68, 2, 0.64, 1.17, bronze);
+
     for (const s of [-1, 1]) {
       post(s * 1.15 * scale, back - 0.1, 2.8 * scale, 0.17 * scale, bronze);
       b.line(
@@ -235,14 +269,14 @@ function site(id: string) {
 }
 export function celestialScene() {
   const root = new T.Group();
-  const places = [...shrines, { id: 'throne', x: kings[0].x, y: 1.14, z: kings[0].z }].map((p) => {
+  const places = [...shrines, { id: 'throne', x: kings[0].x, y: 1, z: kings[0].z }].map((p) => {
     const node = site(p.id);
     node.position.set(p.x, p.y, p.z);
     root.add(node);
     return node;
   });
   const actors = kings.map((k, i) => {
-    const a = royal(i);
+    const a = i === 1 ? royal(i) : monkeyKing(i === 2);
     root.add(a.root);
     return a;
   });
@@ -283,13 +317,20 @@ export function celestialScene() {
       pos.needsUpdate = true;
     });
     const a = audience(ms);
+    if (Math.hypot(x - arena.x, z - arena.z) < 155)
+      pair.forEach((a) => {
+        if ('request' in a) a.request();
+      });
+    actors.forEach((a, i) => {
+      if ('request' in a && Math.hypot(x - kings[i].x, z - kings[i].z) < 150) a.request();
+    });
     fight.root.visible = a.fighting && Math.hypot(x - arena.x, z - arena.z) < 130;
     actors.forEach(({ root, pose }, i) => {
       const k = kings[i],
         battle = i !== 1 && a.fighting;
       root.visible = battle ? fight.root.visible : a.present[i] && Math.hypot(x - k.x, z - k.z) < 80;
       if (!root.visible || battle) return;
-      root.position.set(k.x, [1.14, 4, 24][i], k.z);
+      root.position.set(k.x, [1.107, 4, 24.107][i], k.z);
       root.rotation.y = PI;
       const sleep = i === 0 ? 1 - T.MathUtils.smoothstep(Math.min(a.sec - 72000, 75600 - a.sec), 0, 2) : 0;
       pose(t, sleep, 0, 0, 0, 0.05 * sin(t * 0.76), 0.17 * sin(0.87 * t));

@@ -1,3 +1,4 @@
+import { trackingShot } from '../../src/render/duel';
 import { celestialScene } from '../../src/render/celestialScene';
 import { voidTemple } from '../../src/render/voidTemple';
 // Local art viewer. Uses the game's terrain, water, trees, bridge and falls.
@@ -63,16 +64,18 @@ const views = [
   [796, 4, 270, 802, 7, 284],
   [787.14, 1.93, 245.58, 787.76, 1.69, 247.7],
   [779.58, 1.78, 261.27, 779, 1.72, 263.3],
-  [784, 2.66, 293.86, 784, 2.49, 297.55],
-  [784, 2.88, 292.86, 784, 3.09, 297.55],
+  [784, 3.36, 289.11, 784, 4.24, 297.55],
+  [784, 3.2, 287.8, 784, 5.3, 297.55],
   [520, 6.15, 279.55, 520, 6.76, 286],
-  [-780, 26, 195.7, -780, 25.9, 200],
-  [540, 9, 353.6, 540, 7.48, 365],
+  [-780, 25.87, 191.92, -780, 27.68, 200],
+  [540, 10.5, 348.8, 540, 9.3, 365],
   [17500, 7, 14521, 17500, 8, 14490],
   [430, 5.2, 236, 430, 5.7, 250],
   [610, 10, 246, 610, 15, 275],
   [520, 9, 236, 520, 10, 268],
   [620, 8, 339, 620, 9, 350],
+  [784.55, 6.45, 294.12, 784, 6.75, 297.55],
+  [-780.62, 29.44, 196.62, -780, 29.6, 200],
 ];
 export function landscape(software = false) {
   const scene = new T.Scene(),
@@ -212,7 +215,10 @@ if (typeof document !== 'undefined') {
       if (hits !== rite.hits) sound();
     }
   });
+  let autoTrack = false;
+  controls.addEventListener('start',()=>{autoTrack=false});
   function show(n: number) {
+    autoTrack = n === 39;
     if (n === 15 || n === 10 || n === 39) showAt = last;
     current = n;
     const offset = sun.position.clone().sub(sun.target.position);
@@ -385,6 +391,12 @@ if (typeof document !== 'undefined') {
     controls.update();
     const preview = current === 39 ? Date.UTC(2026,0,1,12,30) + ((t-showAt)%900)*1000
       : Date.UTC(2026,0,1,current === 37 ? 4 : current === 35 ? 10 : 12, 15);
+    if (autoTrack) {
+      const shot = trackingShot((t-showAt)%900, camera.aspect);
+      camera.position.set(shot.x,shot.y,shot.z);
+      controls.target.set(540,shot.aim,365);
+      controls.update();
+    }
     divine.update(t, camera.position.x, camera.position.z, preview);
     temple.root.visible = current === 40;
     if (temple.root.visible) temple.update(t);

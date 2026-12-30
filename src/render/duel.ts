@@ -1,10 +1,10 @@
 import * as T from 'three';
 import { arena } from '../game/celestials';
 import { phase } from '../game/royalVisit';
-import { royal } from './royalFigures';
+import type { monkeyKing } from './monkeyKings';
 const { PI, sin, cos } = Math,
   TAU = 2 * PI;
-type Actor = ReturnType<typeof royal>;
+type Actor = Pick<ReturnType<typeof monkeyKing>, 'root' | 'pose'>;
 // A pure clock sample: never integrate across hidden tabs or wait for a host to start a round.
 export function choreography(t: number) {
   const round = Math.floor(t / 60),
@@ -28,10 +28,10 @@ export function choreography(t: number) {
     0.29 * sin(t * 0.5) +
     (PI * 2 * (round + ease(sec / 60))) / 3 +
     (round % 2 ? -1 : 1) * turn * sin(TAU * f) * sin(PI * f) ** 2;
-  const range = 4.1 + sin(PI * f) ** 2 * [0.5, -1, 1, 1.1, -0.6, 1.7, 2.3][k];
+  const range = 6.78 + sin(PI * f) ** 2 * [0.5, -1, 1, 1.1, -0.6, 1.7, 2.3][k];
   const x = cos(angle),
     z = sin(angle),
-    pulse = (u - 0.52) * [2, 1.45, 1.85, 2.1, 1.6, 2, 1.05][k];
+    age = ((u - 0.52) * (start[k + 1] - start[k])) / beats;
   const stride = sin(u * TAU * (k === 1 ? 2 : 4)) * sin(PI * u);
   const actors = [0, 1].map((i) => {
     const s = i === 0 ? -1 : 1,
@@ -45,8 +45,8 @@ export function choreography(t: number) {
     const jump = flying ? air : 0;
     const d =
       range * (1 - close) +
-      close * (attack ? 1.48 : 1.75) +
-      (!attack && u > 0.52 ? 1.05 * sin((PI * (u - 0.52)) / 0.48) ** 2 : 0);
+      close * (attack ? 3.46 : 3.88) +
+      (!attack && u > 0.52 ? 1.28 * sin((PI * (u - 0.52)) / 0.48) ** 2 : 0);
     const hit = (attack ? 1 : 0.64) * strike;
     const spin =
       k === 4 || (k === 2 && attack) || (k === 3 && attack) || k === 5 || (k === 6 && round > 8)
@@ -65,106 +65,254 @@ export function choreography(t: number) {
       attack,
     };
   });
-  return { actors, pulse, k, angle, strike };
+  return { actors, age, k, angle, strike };
 }
-function light(geo: T.BufferGeometry, color: string) {
-  return new T.Mesh(
-    geo,
-    new T.MeshBasicMaterial({
-      color,
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      side: T.DoubleSide,
-    }),
-  );
+// A swept strip connects actual ferrule positions. Sample age, not frame count, controls length.
+const add = { transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending };
+const origin = new T.Vector3(arena.x, arena.y, arena.z);
+export function trackingShot(t: number, aspect: number) {
+  const { angle, actors } = choreography(t);
+  const side = angle + 0.18 * sin(t * 0.61);
+  const reach = Math.hypot(actors[0].px, actors[0].pz),
+    height = Math.max(actors[0].y, actors[1].y);
+  const radius = Math.max(11.2, ((reach + 3.1) * 1.84) / Math.min(1.55, aspect)) + 0.68 * height;
+  return {
+    x: arena.x + radius * sin(side),
+    y: arena.y + 5.55,
+    z: arena.z - radius * cos(side),
+    aim: arena.y + 4.68 + 0.49 * height,
+  };
+}
+function staffTrail(blue: boolean) {
+  const count = 22,
+    rows = 6,
+    geo = new T.PlaneGeometry(1, 1, rows, count - 1);
+  const pos = geo.attributes.position,
+    colors = new T.Float32BufferAttribute(new Float32Array(pos.count * 3), 3);
+  geo.setAttribute('color', colors);
+  const ribbon = new T.Mesh(geo, new T.MeshBasicMaterial({ ...add, vertexColors: true }));
+  ribbon.frustumCulled = false;
+  const tint = blue ? '#2896ff' : '#ff4915';
+  const range = [
+    new T.Color(tint).multiplyScalar(0.01),
+    new T.Color(tint).multiplyScalar(0.15),
+    new T.Color(tint).multiplyScalar(0.4),
+    new T.Color(tint).multiplyScalar(0.76),
+    new T.Color(blue ? '#a0efff' : '#ffe669').multiplyScalar(1.46),
+    new T.Color(tint).multiplyScalar(0.39),
+    new T.Color(0),
+  ];
+  const history = Array.from({ length: count }, () => ({ p: new T.Vector3(), d: new T.Vector3(), t: -1 }));
+  const tmp = new T.Vector3();
+  let last = -1;
+  function update(staff: T.Object3D, t: number, intensity: number) {
+    staff.updateWorldMatrix(true, false);
+    if (t <= last || t - last > 0.24) for (const frame of history) frame.t = -1;
+    if (t - last >= 0.009 || t <= last) {
+      history.unshift(history.pop()!);
+      last = t;
+    }
+    const h = history[0];
+    h.p.set(0, 2.26, 0).applyMatrix4(staff.matrixWorld).sub(origin);
+    h.d.set(0, 1, 0).transformDirection(staff.matrixWorld);
+    h.t = t;
+    let size = 0;
+    for (let j = 0; j < count; j++) {
+      const frame = history[j],
+        age = (t - frame.t) / 0.21;
+      if (frame.t < 0 || age > 1) break;
+      size++;
+      for (let k = 0; k <= rows; k++) {
+        const i = j * (rows + 1) + k,
+          weight = (1 - age) ** 1.45;
+        tmp.copy(frame.p).addScaledVector(frame.d, (k - 4) * 0.41 * (1 - 0.58 * age));
+        const c = range[k];
+        pos.setXYZ(i, tmp.x, tmp.y, tmp.z);
+        colors.setXYZ(i, c.r * weight, c.g * weight, c.b * weight);
+      }
+    }
+    ribbon.visible = size > 1;
+    geo.setDrawRange(0, Math.max(0, size - 1) * rows * 6);
+    ribbon.material.opacity = intensity;
+    pos.needsUpdate = colors.needsUpdate = true;
+    // Lightning on the silver staff, narrow twisting fire filaments on the gold.
+
+    return h;
+  }
+  return { ribbon, update };
+}
+function staffEnergy(blue: boolean) {
+  const n = 54,
+    geo = new T.PlaneGeometry(1, 1, 1, n);
+  const pos = geo.attributes.position,
+    mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ ...add, color: blue ? '#9beaff' : '#ffb83b' }));
+  mesh.frustumCulled = false;
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    p = new T.Vector3(),
+    Y = new T.Vector3(0, 1, 0),
+    X = new T.Vector3(1, 0, 0);
+  function update(t: number, tip: T.Vector3, d: T.Vector3, power: number) {
+    mesh.visible = power > 0.016;
+    if (!mesh.visible) return;
+    a.crossVectors(d, Math.abs(d.y) > 0.98 ? X : Y).normalize();
+    b.crossVectors(d, a);
+    for (let j = 0; j <= n; j++) {
+      const f = j / n,
+        angle = 34 * f - t * 18,
+        r = (0.115 + 0.187 * power) * sin(PI * f);
+      const jitter = blue ? 0.146 * sin(321 * j + Math.floor(t * 29)) : 0;
+      p.copy(tip)
+        .addScaledVector(d, -7.55 * f)
+        .addScaledVector(a, r * cos(angle) + jitter)
+        .addScaledVector(b, r * sin(angle) + jitter * 0.73);
+      const w = (0.014 + 0.035 * power) * sin(PI * f);
+      for (let k = 0; k < 2; k++) {
+        const h = k ? w : -w;
+        pos.setXYZ(2 * j + k, p.x + a.x * h, p.y + a.y * h, p.z + a.z * h);
+      }
+    }
+    mesh.material.opacity = 0.32 + 0.65 * power;
+    pos.needsUpdate = true;
+  }
+  return { mesh, update };
+}
+function shockWave(color: string, seed: number) {
+  const geo = new T.PlaneGeometry(1, 1, 144, 5),
+    pos = geo.attributes.position;
+  const colors = new T.Float32BufferAttribute(new Float32Array(pos.count * 3), 3);
+  geo.setAttribute('color', colors);
+  const wave = new T.Mesh(geo, new T.MeshBasicMaterial({ ...add, vertexColors: true }));
+  wave.frustumCulled = false;
+  const base = new T.Color(color);
+  for (let j = 0; j <= 144; j++) {
+    const a = (TAU * j) / 144,
+      noise = 0.7 + 0.18 * sin(19 * a + seed) + 0.12 * sin(37 * a);
+    for (let k = 0; k < 6; k++) {
+      const h = [0, 0.06, 0.17, 0.97, 0.24, 0][k] * noise;
+      const r = [0.66, 0.8, 0.942, 0.991, 1, 1.038][k] + 0.012 * sin(22 * a + seed) + 0.006 * sin(44 * a);
+      const ix = k * 145 + j;
+      pos.setXYZ(ix, r * cos(a), 0.035 + 0.016 * sin(a * 17 + seed) + 0.008 * sin(a * 34), r * sin(a));
+      colors.setXYZ(ix, base.r * h, base.g * h, base.b * h);
+    }
+  }
+  return wave;
 }
 export function duel() {
   const root = new T.Group();
-  root.position.set(arena.x, arena.y, arena.z);
-  const trails = ['#ffb134', '#52cfff'].map((color, i) => {
-    const arc = light(new T.TorusGeometry(1.78, 0.068, 7, 42, 3.75), color),
-      edge = light(new T.TorusGeometry(1.91, 0.018, 6, 42, 3.5), '#ffffff');
-    const ring = light(new T.TorusGeometry(1, 0.016, 6, 64), color);
-    arc.add(edge);
-    root.add(arc, ring);
-    const comet = light(new T.IcosahedronGeometry(1, 1), color);
-    const seal = light(new T.TorusGeometry(1, 0.024, 8, 72), color);
-    root.add(comet, seal);
-    const echoes = [-1, 1].map((s) => {
-      const ghost = light(new T.CylinderGeometry(0.044, 0.044, 3.4, 8), color);
-      root.add(ghost);
-      return { ghost, s };
-    });
-    return { arc, edge, ring, echoes, comet, seal };
-  });
-  const shadows = [0, 1].map(() => {
-    const disc = new T.Mesh(
-      new T.CircleGeometry(0.71, 32),
+  root.position.copy(origin);
+  const trails = [false, true].map((blue) => {
+    const sweep = staffTrail(blue),
+      charge = staffEnergy(blue);
+    const ring = shockWave(blue ? '#66cfff' : '#ffaf38', blue ? 1 : 4);
+    const shadow = new T.Mesh(
+      new T.CircleGeometry(1.27, 36),
       new T.MeshBasicMaterial({ color: '#000310', transparent: true, depthWrite: false }),
     );
-    disc.rotation.x = -PI / 2;
-    root.add(disc);
-    return disc;
+    shadow.rotation.x = -PI / 2;
+    root.add(sweep.ribbon, charge.mesh, ring, shadow);
+    return { sweep, charge, shadow, ring };
   });
-  const burst = light(new T.IcosahedronGeometry(1, 1), '#fff4be');
-  root.add(burst);
-  const sparks = Array.from({ length: 32 }, (_, j) => {
-    const beam = light(new T.OctahedronGeometry(), j % 2 ? '#9be8ff' : '#ffcb5c');
-    root.add(beam);
-    return beam;
-  });
+  // Two instanced draws for the entire burst, with gravity and a separate hot core.
+  const sparks = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial({ ...add }), 188);
+  const dust = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshBasicMaterial({ ...add }), 74);
+  sparks.frustumCulled = dust.frustumCulled = false;
+  const dummy = new T.Object3D(),
+    color = new T.Color(),
+    zAxis = new T.Vector3(0, 0, 1),
+    v = new T.Vector3();
+  const flare = new T.Mesh(new T.SphereGeometry(1, 18, 12), new T.MeshBasicMaterial({ ...add, color: '#fff1c5' }));
+  const light = new T.PointLight('#ffca7c', 0, 11);
+  light.position.set(0, 4.26, 0);
+  flare.position.copy(light.position);
+  root.add(sparks, dust, flare, light);
+  const rand = (j: number) => {
+    const a = sin(j * 98.237 + 3.56) * 4897;
+    return a - Math.floor(a);
+  };
+  const clash = (t: number, age: number, ultimate: boolean) => {
+    const duration = ultimate ? 0.99 : 0.67,
+      f = Math.min(1, Math.max(0, age / duration));
+    const glow = age >= 0 ? (1 - f) ** 2 : 0;
+    sparks.visible = dust.visible = flare.visible = glow > 0.0001;
+    light.intensity = glow ** 3 * (ultimate ? 112 : 65);
+    if (!sparks.visible) return;
+    flare.scale.setScalar(0.038 + glow ** 6 * (ultimate ? 1.05 : 0.48));
+    flare.material.opacity = glow;
+    const event = Math.round((t - age) * 100);
+    for (let j = 0; j < sparks.count; j++) {
+      const a = 2.39996 * j + event,
+        vel = (ultimate ? 14 : 9) * (0.12 + 0.88 * rand(j + 3));
+      const speed = vel * (1 - 0.48 * f),
+        vy = (rand(j + 5) - 0.41) * vel * 1.72;
+      v.set(cos(a) * speed, vy - 11 * age, sin(a) * speed);
+      dummy.position.set(v.x * age, 4.26 + age * (vy - 5.5 * age), v.z * age);
+      dummy.quaternion.setFromUnitVectors(zAxis, v.normalize());
+      const width = (0.009 + rand(j + 17) * 0.026) * (1 - f);
+      dummy.scale.set(width, width, width * (2 + rand(j + 13) * 15));
+      dummy.updateMatrix();
+      sparks.setMatrixAt(j, dummy.matrix);
+      color.set(j % 3 === 0 ? '#8ce6ff' : j % 3 === 1 ? '#ff7824' : '#ffe386').multiplyScalar(1.7 * (1 - f));
+      sparks.setColorAt(j, color);
+    }
+    for (let j = 0; j < dust.count; j++) {
+      const a = 2.4 * j + event,
+        r = (ultimate ? 13 : 8) * (1 - (1 - f) ** 2) * (0.63 + 0.37 * rand(j));
+      dummy.position.set(r * cos(a), 0.16 + sin(f * PI) * rand(j + 4) * 1.83, r * sin(a));
+      dummy.rotation.set(t * 3, a, t * 2);
+      const size = 0.014 + 0.058 * rand(j + 5);
+      dummy.scale.set(size, size * 1.7, size);
+      dummy.updateMatrix();
+      dust.setMatrixAt(j, dummy.matrix);
+      dust.setColorAt(j, color.set(j % 2 ? '#feb340' : '#78bdff').multiplyScalar(glow));
+    }
+    for (const group of [sparks, dust]) {
+      group.instanceMatrix.needsUpdate = true;
+      if (group.instanceColor) group.instanceColor.needsUpdate = true;
+    }
+  };
   function update(t: number, pair: Actor[]) {
-    const { actors, pulse, k, angle, strike } = choreography(t);
-    const v = Math.min(1, Math.max(0, pulse * 2.25)),
-      flash = pulse < 0 ? 0 : 1 - v;
+    const { actors, k, strike, age } = choreography(t);
+    let ready = true;
     actors.forEach(({ px, pz, y, yaw, hit, jump, spin, lean, attack, stride }, i) => {
-      const a = pair[i],
-        { arc, edge, ring, echoes, comet, seal } = trails[i];
-      shadows[i].position.set(px, 0.038, pz);
-      shadows[i].material.opacity = 0.56 / (1 + y);
-      a.root.position.set(arena.x + px, arena.y + y, arena.z + pz);
-      a.root.rotation.y = yaw;
-      a.pose(t, 0, hit, spin, jump, lean, 0, stride);
-      arc.position.set(px, 1.68 + y, pz);
-      arc.rotation.set(i ? -0.5 : 0.5, yaw + PI / 2 + lean, hit * 2.5 + spin, 'YXZ');
-      arc.material.opacity = edge.material.opacity = (attack ? 0.93 : 0.42) * Math.sqrt(strike);
-      // The final exchange sends two charged seals toward the point of impact.
-      const power = k === 6 ? Math.max(0, 1 - Math.abs(pulse) * 2.4) : 0;
-      comet.visible = seal.visible = power > 0;
-      if (power > 0) {
-        const advance = Math.min(1, power * 1.06);
-        comet.position.set(px * (1 - advance), 1.95 + y * (1 - advance), pz * (1 - advance));
-        comet.scale.setScalar(0.73 * power);
-        comet.material.opacity = power;
-        seal.position.set(px * 0.7, 2 + y, pz * 0.7);
-        seal.rotation.set(0, yaw, spin);
-        seal.scale.setScalar(0.1 + power * 2.18);
-        seal.material.opacity = power;
+      const actor = pair[i],
+        { shadow, sweep, charge, ring } = trails[i];
+      actor.root.position.set(arena.x + px, arena.y + y, arena.z + pz);
+      actor.root.rotation.y = yaw;
+      actor.pose(
+        t,
+        0,
+        hit,
+        spin,
+        jump,
+        lean,
+        0,
+        stride,
+        T.MathUtils.smoothstep(strike, 0.27, 0.986),
+        Math.hypot(px, pz),
+      );
+      const weapon = actor.root.getObjectByName('magic-staff');
+      if (!weapon) {
+        ready = false;
+        return;
       }
-      ring.position.set(0, 0.09 + i * 0.045, 0);
-      ring.rotation.set(PI / 2, 0, 0);
-      ring.scale.setScalar(0.1 + v * (k === 6 ? 13 : i ? 7 : 5));
-      ring.material.opacity = flash;
-      for (const { ghost, s } of echoes) {
-        ghost.visible = ((k === 2 && i === 1) || k === 5) && strike > 0.002;
-        ghost.position.set(px - s * 2 * sin(angle), y + 2, pz + s * 2 * cos(angle));
-        ghost.rotation.set(hit + spin + s * 0.48, yaw, lean, 'YXZ');
-        ghost.material.opacity = Math.sqrt(strike) * 0.84;
+      const intensity = Math.min(
+        1,
+        (attack ? 0.94 : 0.54) * Math.sqrt(strike) + 0.77 * Math.abs(sin(spin * 0.5)) + 0.51 * jump,
+      );
+      const tip = sweep.update(weapon, t, intensity);
+      charge.update(t, tip.p, tip.d, intensity);
+      shadow.position.set(px, 0.042, pz);
+      shadow.material.opacity = 0.49 / (1 + y);
+      const f = (age - i * 0.066) / (k === 6 ? 1.05 : 0.73);
+      ring.visible = f > 0 && f < 1;
+      if (ring.visible) {
+        const r = 0.21 + (k === 6 ? 13 : 8) * (1 - (1 - f) ** 2);
+        ring.scale.set(r, 2 + i, r);
+        ring.material.opacity = (1 - f) ** 1.31;
       }
     });
-    burst.position.y = 1.95;
-    burst.scale.setScalar(0.001 + flash ** 3 * (k === 6 ? 2.25 : 0.85));
-    burst.material.opacity = flash;
-    sparks.forEach((p, j) => {
-      const a = j * 2.4,
-        r = (0.2 + v * (k === 6 ? 9 : 4)) * (0.65 + 0.3 * sin(j * 17));
-      p.position.set(r * cos(a), 1.94 + r * (sin(7 * j) + 0.3) - v * v, r * sin(a));
-      p.lookAt(arena.x, arena.y + 1.94, arena.z);
-      p.scale.set(0.04, 0.04, 0.4 + v * 0.35);
-      p.material.opacity = flash;
-      p.visible = flash > 0;
-    });
+    clash(t, ready ? age : -1, k === 6);
   }
   return { root, update };
 }

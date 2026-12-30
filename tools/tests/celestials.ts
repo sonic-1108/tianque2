@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { Mesh, Vector3 } from 'three';
+import { armourLoader, armourFiles } from '../../src/render/monkeyKings';
 import assert from 'node:assert/strict';
 import { fresh } from '../../src/game/progress';
 import { Sim } from '../../src/game/sim';
@@ -9,7 +12,7 @@ import { groundHeight } from '../../src/game/world';
 import { celestialScene } from '../../src/render/celestialScene';
 import { voidTemple } from '../../src/render/voidTemple';
 import { choreography } from '../../src/render/duel';
-import { Mesh } from 'three';
+
 const midnight = Date.UTC(2026, 11, 29, 16);
 const at = (hour: number, min = 0) => midnight + 3600000 * hour + 60000 * min;
 const start = at(20, 30);
@@ -101,6 +104,26 @@ try {
 console.log('OK: scenic travel, void threshold, conversations and rewards');
 const scene = celestialScene(),
   voidWorld = voidTemple();
+// Node has no WebP decoder. Drop texture references only; use the real compressed geometry, rig and idle tracks.
+const loader = armourLoader();
+for (const [i, file] of armourFiles.entries()) {
+  const data = readFileSync('public/models/' + file + '.glb');
+  const len = data.readUInt32LE(12),
+    json = JSON.parse(data.toString('utf8', 20, 20 + len));
+  json.materials = [{ name: 'test' }];
+  const header = JSON.stringify(json);
+  data.write(header.padEnd(len, ' '), 20, len);
+  const g = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '');
+  const actor = scene.actors[i * 2];
+  assert.ok('install' in actor);
+  actor.install(g);
+  actor.pose(1, 0);
+  actor.root.updateMatrixWorld(true);
+  const head = actor.root.getObjectByName(i ? 'six-ears' : 'golden-mane')!;
+  const height = head.getWorldPosition(new Vector3()).y;
+  assert.ok(height > 5.3 && height < 6.4, 'head height ' + height);
+  console.log(file, 'eye height', height.toFixed(2));
+}
 for (const world of [scene, voidWorld]) {
   let vertices = 0;
   world.root.traverse((obj) => {
@@ -144,5 +167,17 @@ for (const [i, k] of kings.entries()) {
   assert.ok(scene.actors[i].root.visible);
   scene.update(0, k.x, k.z, start);
   assert.ok(!scene.actors[i].root.visible);
+}
+for (const t of [2.08, 58.56, 898.56]) {
+  scene.update(0, arena.x, arena.z, start + t * 1000);
+  const target = new Vector3(arena.x, arena.y + 4.26, arena.z);
+  for (const i of [0, 2]) {
+    const stick = scene.actors[i].root.getObjectByName('magic-staff')!;
+    const point = stick.worldToLocal(target.clone());
+    assert.ok(
+      Math.hypot(point.x, point.z) < 0.01 && point.y <= 2.26 && point.y >= -1.48,
+      'contact ' + [t, i, point.toArray()],
+    );
+  }
 }
 console.log('OK: 900s deterministic duel, all transforms finite, no duplicate NPCs');

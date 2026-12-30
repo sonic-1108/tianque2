@@ -30,12 +30,15 @@ export function sacredLand(x: number, z: number, height: number) {
   }
   return height;
 }
+const kingsSeat = { x: 784, z: 297.55 };
 export const sacredSolids = [
   ...[-1, 1].map((s) => ({ x: den.x + s * 14, z: den.z, hx: 3, hz: 18, h: 19 })),
   { x: den.x, z: den.z + 15, hx: 15, hz: 3, h: 19 },
   { x: den.x, z: den.z, hx: 14, hz: 17, h: 9, y0: 16, underside: 16 },
-  { x: 784, z: 298.65, hx: 1.12, hz: 0.65, h: 3 },
-  { x: wind.x, z: wind.z + 1.8, hx: 1.3, hz: 0.65, h: 3 },
+  { x: 784, z: 299.07, hx: 1.85, hz: 0.92, h: 3 },
+  ...[-1, 1].flatMap((s) =>
+    [wind, kingsSeat].map((p) => ({ x: p.x + s * 3.31, z: p.z + 1.47, hx: 0.29, hz: 0.29, h: 3 })),
+  ),
   ...[-1, 1].map((s) => ({ x: voidDoor.x + s * 4, z: voidDoor.z, hx: 0.74, hz: 0.74, h: 9 })),
 ];
 export const kings = [
