@@ -41,8 +41,9 @@ const nav = [
   '七彩石林',
   '桃核与小满',
   '阿团午睡',
+  '大圣入梦','美猴王','牛魔王','六耳猕猴','星轮斗法','莲华法界','桃花坞','万剑林','摩云洞','虚空金门',
 ];
-const html = `<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>天阙 · 水帘洞</title>
+const html = `<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>天阙 · 诸天奇境</title>
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#193233;color:#fff4dc;font:16px "Songti SC","Noto Serif SC",serif;overflow:hidden}
@@ -78,6 +79,6 @@ footer button:nth-child(-n+7){border-color:#e8bc6d}
 <header><span id="area">天阙 · 江南四景</span><h1 id="view">九霄灯阙</h1><small id=seals>集印　◇ ◇ ◇</small></header>
 <nav><button id="evening">暮色</button><button id="autumn">秋景</button><button id="lights">灯会</button></nav>
 <aside id="play" hidden><div id="guide"></div><div id="track" hidden><b id="zone"></b><b id="needle"></b></div><div id="meter" hidden><div id="thumb"></div></div><button id="launch">放飞纸鸢</button></aside>
-<footer><p>拖动环看　·　滚轮缩放　·　右键平移　·　选惊雷台、观星台、七星坛集印</p>${[33, 34, 27, 30, 28, 25, 26, 31, 32, 29, 21, 22, 23, 24, 19, 20, 18, 17, 16, 10, 11, 12, 13, 14, 15, 4, 5, 6, 7, 8, 0, 1, 2, 3, 9].map((i) => '<button data-view="' + i + '">' + nav[i] + '</button>').join('')}</footer>
+<footer><p>拖动环看　·　滚轮缩放　·　右键平移　·　选惊雷台、观星台、七星坛集印</p>${[39,38,36,35,37,40,41,42,43,44,33, 34, 27, 30, 28, 25, 26, 31, 32, 29, 21, 22, 23, 24, 19, 20, 18, 17, 16, 10, 11, 12, 13, 14, 15, 4, 5, 6, 7, 8, 0, 1, 2, 3, 9].map((i) => '<button data-view="' + i + '">' + nav[i] + '</button>').join('')}</footer>
 <script>${code}</script></html>`;
 require('node:fs').writeFileSync(process.argv[2] || '听瀑谷.html', html);

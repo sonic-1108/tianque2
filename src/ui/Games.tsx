@@ -224,9 +224,9 @@ function GateList({ sim, from, onClose }: { sim: Sim; from: string; onClose: () 
   const n = GATES.filter((g) => lit(sim, g)).length;
   return (
     <Frame title={`传送阵 · ${here?.name ?? ''}`} onClose={onClose}>
-      <p className="game-note">已点亮 {n} / {GATES.length} 座。走到一座传送阵附近，它就会亮起来。选一座亮着的，一阵白光就到。</p>
+      <p className="game-note">景点可直接前往，虚空领地传送至入口，入境需 30 级。已点亮 {n} / {GATES.length} 座。走到一座传送阵附近，它就会亮起来。选一座亮着的，一阵白光就到。</p>
       <div className="board-list gate-list">
-        {GATES.map((g) => {
+        {[...GATES].sort((a,b)=>Number(b.area==='景点')-Number(a.area==='景点')).map((g) => {
           const on = lit(sim, g), me = g.id === from;
           return (
             <button

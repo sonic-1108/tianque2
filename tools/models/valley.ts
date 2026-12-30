@@ -1,3 +1,5 @@
+import { celestialScene } from '../../src/render/celestialScene';
+import { voidTemple } from '../../src/render/voidTemple';
 // Local art viewer. Uses the game's terrain, water, trees, bridge and falls.
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -61,15 +63,28 @@ const views = [
   [796, 4, 270, 802, 7, 284],
   [787.14, 1.93, 245.58, 787.76, 1.69, 247.7],
   [779.58, 1.78, 261.27, 779, 1.72, 263.3],
+  [784, 2.66, 293.86, 784, 2.49, 297.55],
+  [784, 2.88, 292.86, 784, 3.09, 297.55],
+  [520, 6.15, 279.55, 520, 6.76, 286],
+  [-780, 26, 195.7, -780, 25.9, 200],
+  [540, 9, 353.6, 540, 7.48, 365],
+  [17500, 7, 14521, 17500, 8, 14490],
+  [430, 5.2, 236, 430, 5.7, 250],
+  [610, 10, 246, 610, 15, 275],
+  [520, 9, 236, 520, 10, 268],
+  [620, 8, 339, 620, 9, 350],
 ];
 export function landscape(software = false) {
   const scene = new T.Scene(),
     valley = valleyScene();
   const east = eastScene();
   const stalls = scenicStalls();
+  const divine = celestialScene(), temple = voidTemple();
+  temple.root.position.set(17500, 0, 14500);
+  scene.add(divine.root, temple.root);
   scene.add(valley.root, east.root, stalls.root);
   const ground = groundMaterial();
-  for (let i = 12; i <= 24; i++)
+  for (let i = 9; i <= 24; i++)
     for (let j = 14; j <= 21; j++) {
       const mesh = new T.Mesh(buildChunk(i, j, 32), ground);
       mesh.name = 'terrain';
@@ -109,11 +124,11 @@ export function landscape(software = false) {
     }
   }
   valley.update(0, 7, true, -1, true, null, true);
-  return { scene, valley, east, stalls };
+  return { scene, valley, east, stalls, divine, temple };
 }
 
 if (typeof document !== 'undefined') {
-  const { scene, valley, east, stalls } = landscape();
+  const { scene, valley, east, stalls, divine, temple } = landscape();
   const renderer = new T.WebGLRenderer({ antialias: true, canvas: document.querySelector('canvas')! });
   const camera = new T.PerspectiveCamera(53, 1, 0.1, 850);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -198,14 +213,14 @@ if (typeof document !== 'undefined') {
     }
   });
   function show(n: number) {
-    if (n === 15 || n === 10) showAt = last;
+    if (n === 15 || n === 10 || n === 39) showAt = last;
     current = n;
     const offset = sun.position.clone().sub(sun.target.position);
     if (n >= 16) sun.target.position.fromArray(views[n], 3);
     else sun.target.position.set(CX, 56, 266);
     sun.position.copy(sun.target.position).add(offset);
     el('area').textContent =
-      n >= 25 ? '天阙 · 水帘洞' : n >= 21 ? '天阙 · 鹤鸣泽' : n >= 16 ? '天阙 · 江南四景' : '天阙 · 青石村西南';
+      n >= 35 ? '天阙 · 诸天奇境　演示时刻' : n >= 25 ? '天阙 · 水帘洞' : n >= 21 ? '天阙 · 鹤鸣泽' : n >= 16 ? '天阙 · 江南四景' : '天阙 · 青石村西南';
     el('seals').hidden = n >= 16;
     east.root.visible = n >= 16;
     valley.root.visible = n < 16;
@@ -314,7 +329,7 @@ if (typeof document !== 'undefined') {
     },
     true,
   );
-  show(33);
+  show(39);
   renderer.setAnimationLoop((ms) => {
     const t = ms * 0.001,
       dt = Math.min(0.05, t - last);
@@ -368,6 +383,11 @@ if (typeof document !== 'undefined') {
       }
     }
     controls.update();
+    const preview = current === 39 ? Date.UTC(2026,0,1,12,30) + ((t-showAt)%900)*1000
+      : Date.UTC(2026,0,1,current === 37 ? 4 : current === 35 ? 10 : 12, 15);
+    divine.update(t, camera.position.x, camera.position.z, preview);
+    temple.root.visible = current === 40;
+    if (temple.root.visible) temple.update(t);
     stalls.update(t, camera.position.x, camera.position.z);
     if (current >= 16) east.update(t, camera.position.x, camera.position.z, camera);
     else

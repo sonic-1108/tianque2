@@ -1,3 +1,5 @@
+import { arena, audience } from '../game/celestials';
+import { choreography } from './duel';
 import { Hansi } from './Hansi';
 import { KuhanLava } from './KuhanLava';
 // The 3D view: steps the sim every frame, puts the camera over the player's shoulder, draws the world and everyone in it.
@@ -47,6 +49,11 @@ const boomGoal = new THREE.Vector3();
 /** where a body's head is: its head bone if the rig has one, else a guess from its height */
 function headOf(sim: Sim, id: number, out: THREE.Vector3) {
   const f = sim.fighters[id];
+  const king = sim.kingIds.indexOf(id);
+  if (king >= 0) {
+    const height = king === 1 ? 3.79 : king === 0 && !audience().awake ? 2.12 : 2.66;
+    return out.set(f.pos[0], f.pos[1] + height, f.pos[2]);
+  }
   const obj = (globalThis as any).__T2_OBJ?.[id] as THREE.Object3D | undefined;
   let b = obj && heads.get(obj);
   if (obj && (b === undefined || (b && !b.parent))) {
@@ -200,6 +207,12 @@ function Loop({ sim }: { sim: Sim }) {
       init.current = false;
     }
     const m = takeMouse();
+    const watchKey = took('KeyY');
+    const [px, , pz] = sim.player.pos;
+    const event = Math.hypot(px-arena.x,pz-arena.z)<42 ? audience() : null;
+    if (!event?.fighting || ui.open || sim.player.hp <= 0 || look.on ||
+        ['KeyW','KeyA','KeyS','KeyD','Space'].some(heldKey)) sim.watchingDuel = false;
+    else if (watchKey) sim.watchingDuel = !sim.watchingDuel;
     // V: look at a face, and V again (or a step) to come back
     if (took('KeyV') && !ui.open) {
       if (look.on) look.on = false;
@@ -385,6 +398,15 @@ function Loop({ sim }: { sim: Sim }) {
         camera.lookAt(viewTarget.set(tx, ty, tz).lerp(mid, k));
       }
     } else if (!tk) talkCam.id = -1;
+    // Side-on tracking keeps both staves in frame even when the duel circles the stage.
+    if (sim.watchingDuel && event?.fighting) {
+      const { angle, actors } = choreography(event.duel);
+      const side = angle + .18 * Math.sin(event.duel * .61);
+      const reach = Math.hypot(actors[0].px,actors[0].pz);
+      const radius = Math.max(8.1, (reach+2.6)*1.6/Math.min(1,camera.aspect));
+      camera.position.set(arena.x + radius*Math.sin(side),arena.y+4.4,arena.z-radius*Math.cos(side));
+      camera.lookAt(arena.x,arena.y+2.3+.38*Math.max(actors[0].y,actors[1].y),arena.z);
+    }
     const fov = 62 + juice.kick - scope.current * 40 - look.blend * 30 - talkCam.blend * 22;
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov;
@@ -406,7 +428,7 @@ export function Scene({ sim, version }: { sim: Sim; version: number }) {
       <World sim={sim} />
       <KuhanLava sim={sim} />
       <Hansi sim={sim} />
-      {sim.fighters.filter((f) => giantOf(f)?.look !== 'beast' && giantOf(f)?.look !== 'serpent').map((f) => (
+      {sim.fighters.filter((f) => !sim.kingIds.includes(f.id) && giantOf(f)?.look !== 'beast' && giantOf(f)?.look !== 'serpent').map((f) => (
         <Actor key={`${f.id}:${f.model}`} sim={sim} id={f.id} actor={f} team={f.team} />
       ))}
       <GiantBeasts sim={sim} />

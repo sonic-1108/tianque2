@@ -1,6 +1,7 @@
 // The big map: 2 km square, laid out by the owner's Gemini maps (src/game/mapdata.ts): mountains and snow in the west,
 // rivers and plains in the east, the village in the middle; noise adds the ridges and cliffs. Height is a pure function, so the sim, the renderer and the camera
 // all agree on where the ground is. Slopes steeper than MAX_SLOPE can't be walked up (the mountains are walls).
+import {sacredLand,sacredSolids} from './celestials';
 import {carveEast, scenerySolids, reserved, eastGrove} from './jiangnan';
 import { carveCourt, festivalSolids, gardens } from './lanternCourt';
 import { reel, carveSkyTrail, inHighlands, skyBridge, tower, stations } from './skytrail';
@@ -165,7 +166,7 @@ function innerRaw(x: number, z: number): number {
     const dd = Math.hypot(x - CT_POS[0], z - CT_POS[1]);
     if (dd < CT_PAD + 40) h += (CT_Y - h) * (1 - smooth(CT_PAD, CT_PAD + 40, dd));
   }
-  return trail > 0.94 ? h : carveEast(x,z,carveCourt(x, z, carveSkyTrail(x, z, carveFalls(x, z, h))));
+  return sacredLand(x,z,trail > 0.94 ? h : carveEast(x,z,carveCourt(x, z, carveSkyTrail(x, z, carveFalls(x, z, h)))));
 }
 /** what the ground is made of beyond the old map, kept per grid point while the heights are worked out (sand, lush,
  * steppe, beach: 0..255 each), for the ground's shader and the plants */
@@ -846,7 +847,7 @@ export const BUILDINGS: Building[] = (() => {
     const [x, z] = lairDoorAt(L, pc.x, pc.z);
     out.push({ x, z, rot: 0, hx: pc.r, hz: pc.r, h: pc.h, model: '', scale: 1, posts: [[0, 0, pc.r]] });
   }
-  for (const part of scenerySolids) out.push({ ...part, rot: 0, model: '', scale: 1 });
+  for (const part of [...scenerySolids,...sacredSolids]) out.push({ ...part, rot: 0, model: '', scale: 1 });
   for (const part of festivalSolids) out.push({ ...part, rot: 0, model: '', scale: 1 });
   // 悬索桥: walkable deck, low rope rail and open air below.
   for (const { x, y, z, underside } of skyBridge) {

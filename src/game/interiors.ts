@@ -5,6 +5,7 @@
 // from world.ts (it imports this).
 import { DUNGEONS, DG_D, DG_W, gateZ, type DgId } from './dungeonLayout';
 import { GATE_HALF, GATE_Z, TW_AT, TW_D, TW_DOOR, TW_DOOR_YAW, TW_H, TW_W } from './twinLayout';
+import { BuddhaCourt,voidDoor } from './celestials';
 import { locals } from './scenicFolk';
 import { REGION_FOLK } from './regions';
 import { TOWER, ABYSS, END_ROOMS_AT } from './endLayout';
@@ -60,7 +61,7 @@ export interface Furn {
   z: number;
   ry?: number;
 }
-export type RoomTheme = 'elder' | 'hunter' | 'weaver' | 'herbalist' | 'carpenter' | 'scholar' | 'elders' | 'tavern' | 'inn' | 'shrine' | 'teahouse' | 'throne' | 'home' | 'realm' | 'trial' | 'abyss' | 'lunhui' | DgId | 'twin' | 'lair';
+export type RoomTheme = 'elder' | 'hunter' | 'weaver' | 'herbalist' | 'carpenter' | 'scholar' | 'elders' | 'tavern' | 'inn' | 'shrine' | 'teahouse' | 'throne' | 'home' | 'realm' | 'trial' | 'abyss' | 'lunhui' | DgId | 'twin' | 'lair' | 'void';
 export interface Room {
   id: number;
   name: string;
@@ -93,6 +94,7 @@ const BASE_X = 3300, BASE_Z = 3300;
 // what is in each kind of room (room-local, +z is the door's wall)
 const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'plank' | 'stone'; wall?: 'wall' | 'plank' }> = {
   // a 秘境: sized from its grid when it's added
+  void: { w: 52, d: 58, furn: [] },
   realm: { w: 1, d: 1, furn: [] },
   // 天工阙 (twinLayout.ts): its own hall, drawn by render/Twin.tsx
   twin: { w: TW_W, d: TW_D, furn: [] },
@@ -255,6 +257,7 @@ const LAYOUT: Record<RoomTheme, { w: number; d: number; furn: Furn[]; floor?: 'p
 /** the village houses (where world.ts puts them): which theme lives in each, the elder's nearest his spot */
 const HOUSE_THEMES: RoomTheme[] = ['hunter', 'weaver', 'herbalist', 'carpenter', 'scholar', 'elders'];
 const HOUSE_NAMES: Record<RoomTheme, string> = {
+  void: "虚空领地",
   elder: '石伯家', hunter: '猎户韩家', weaver: '织娘柳家', herbalist: '药农孙家', carpenter: '木匠鲁家', scholar: '书生顾家', elders: '王家老两口',
   tavern: '杏花酒肆', inn: '驿站', shrine: '土地庙', teahouse: '清风茶楼', throne: '金銮殿', home: '你的家', realm: '秘境', trial: '天阙试炼塔', abyss: '天魔窟', lunhui: '轮回秘境', tomb: '流沙故城地宫', wreck: '海底沉船', gucave: '万蛊窟', twin: '天工阙', lair: '首领巢穴',
 };
@@ -365,6 +368,7 @@ export const ROOMS: Room[] = (() => {
     out.push({id:out.length, name: peak?'天衡云阙':'镜月灯洲', theme:'realm', vista, ox:peak?10900:13900,oz:10900,
       w:peak?48:132,d:peak?176:132,h:130,door:[0,0],doorYaw:0,furn:[],floor:'stone',wall:'wall'});
   }
+  out.push({id:out.length,name:'虚空领地 · 莲华法界',theme:'void',ox:17500,oz:14500,w:52,d:58,h:56,door:[voidDoor.x,voidDoor.z],doorYaw:Math.PI,furn:[],floor:'stone',wall:'wall',walls:BuddhaCourt.map(p=>({x:p.x,z:p.z,hx:2.6*p.size,hz:2.6*p.size,h:6*p.size}))});
   return out;
 })();
 
@@ -378,6 +382,7 @@ export function roomAt(x: number, z: number): Room | null {
 export const inRoom = (r: Room, lx: number, lz: number): [number, number] => [r.ox + lx, r.oz + lz];
 /** where you stand when you come in (just inside the door) and where the way out is */
 export const roomSpawn = (r: Room): [number, number] => {
+  if(r.theme==='void')return inRoom(r,0,23);
   if (r.vista) return inRoom(r,0,r.vista==='peak'?78:56);
   const L = lairById(r.lair);
   if (L) return inRoom(r, ...lairSpawn(L));

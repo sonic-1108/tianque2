@@ -211,7 +211,7 @@ export function limestone(b: Batch) {
   // Rounded curtains descend between the pool and the rear gallery.
   for (let k = -11; k <= 11; k++) {
     const u = k * 1.54,
-      z = 299 + 0.5 * cos(k);
+      z = 299 + 0.5 * cos(k) + (Math.abs(k)<=2?3.5:0);
     const c = ['#3a668e', '#478ea4', '#576498', '#367579'][Math.abs(k) % 4];
     b.put(
       stone,

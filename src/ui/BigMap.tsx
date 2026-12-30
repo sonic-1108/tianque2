@@ -224,6 +224,7 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       marks.push([SNOW_CAMP.x, SNOW_CAMP.z + 14, '营', '雪岭营地'], [SUMMIT[0], SUMMIT[1], '顶', '雪岭之巅'], [ICE_CAVE.x, ICE_CAVE.z, '窟', '寒寺遗窟 · 苦寒']);
       // 传送阵: lit ones bright, the rest grey
       for (const gt of GATES) {
+        if (gt.area === '景点') continue; // combined with the landmark below
         const x = X(gt.x), y = Z(gt.z), on = lit(sim, gt);
         g.beginPath();
         g.arc(x, y, 8 * u, 0, Math.PI * 2);
@@ -236,13 +237,21 @@ export function BigMap({ sim, onClose }: { sim: Sim; onClose: () => void }) {
       }
       for (const [mx, mz, m, name] of marks) {
         const x = X(mx), y = Z(mz);
+        const gate=GATES.find(gt=>gt.area==='景点' && name.startsWith(gt.name));
         g.fillStyle = '#d9f2d0';
         g.strokeStyle = '#1f4a22';
         g.lineWidth = 1.5 * u;
         g.fillRect(x - 7 * u, y - 7 * u, 14 * u, 14 * u);
         g.strokeRect(x - 7 * u, y - 7 * u, 14 * u, 14 * u);
         label(m, x, y + 4.5 * u, 11, '#1f4a22');
-        label(name, x, y + 19 * u, 10);
+        if(gate){
+          const gx=X(gate.x),gy=Z(gate.z);
+          const tx=Math.hypot(gx-x,gy-y)<16*u?x+12*u:gx;
+          const ty=tx===gx?gy:y-6*u;
+          g.fillStyle='#bfe8ff';g.beginPath();g.arc(tx,ty,6*u,0,Math.PI*2);g.fill();
+          label('传',tx,ty+3.5*u,9,'#0c4a6e');
+        }
+        if(!gate || VIEW.zoom>2.1 || ['牛','佛','斗','耳','帘'].includes(m))label(name, x, y + 19 * u, 10);
       }
       // the false court's men: checkpoints (a red bar across the road) and patrols (red dots)
       sim.war.posts.forEach((po, k) => {

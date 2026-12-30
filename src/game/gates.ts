@@ -3,6 +3,7 @@
 // 永安城, at the foot of 天阙古道, by 断剑冢 and at 雪岭's camp. Walk near one and it lights for good (the village's
 // is lit from the start); press F on a lit one to step out at any other lit one. Drawn by render/Gates.tsx, listed
 // by ui/Games.tsx (panel 'gates'), marked 传 on the maps.
+import { scenicGates } from './celestials';
 import type { Sim } from './sim';
 import { ROAD_N, roadFrame, TQ_ROAD, GD_ARCH_R } from './layout';
 import { PLACES } from './places';
@@ -102,11 +103,12 @@ export const GATES: Gate[] = (() => {
     const h = HEADLANDS[0];
     add('wanghai', '望海岬', '东海', coastX(h.z) - 60, h.z + 14, coastX(h.z) - 90, h.z);
   }
+  for(const [name,x,z,tx,tz] of scenicGates) add('scene-'+name,name,'景点',x,z,tx,tz);
   return out;
 })();
 
 const D = (s: Sim) => (s.progress.done ??= {}) as Record<string, any>;
-export const lit = (s: Sim, g: Gate) => g.id === 'village' || !!D(s)['gate:' + g.id];
+export const lit = (s: Sim, g: Gate) => g.id === 'village' || g.id.startsWith('scene-') || !!D(s)['gate:' + g.id];
 
 // the four lamp pillars round each gate (render/Gates.tsx) are solid
 addSolids(GATES.map((g) => ({ x: g.x, z: g.z, rot: 0, hx: GATE_R + 0.6, hz: GATE_R + 0.6, h: 1.9, model: '', scale: 1, posts: [0, 1, 2, 3].map((k): [number, number, number] => { const a = g.out + Math.PI / 4 + (k * Math.PI) / 2; return [Math.sin(a) * (GATE_R + 0.3), Math.cos(a) * (GATE_R + 0.3), 0.32]; }) })));

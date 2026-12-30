@@ -1,3 +1,4 @@
+import { celestialScene } from './celestialScene';
 import { scenicStalls } from './scenicStalls';
 import { eastScene } from './jiangnanModel';
 import { useMemo, useEffect } from 'react';
@@ -13,11 +14,14 @@ export function Falls({ sim }: { sim: Sim }) {
       east = eastScene();
     const group = new Group();
     const stalls = scenicStalls();
-    group.add(v.root, east.root, stalls.root);
-    return { ...v, east, stalls, group };
+    const divine = celestialScene();
+    group.add(divine.root, v.root, east.root, stalls.root);
+    return { ...v, east, stalls, divine, group };
   }, []);
   useFrame(({ camera }) => {
     const [x, , z] = sim.player.pos;
+    valley.divine.root.visible = sim.indoor < 0;
+    if (valley.divine.root.visible) valley.divine.update(sim.time, x, z);
     valley.stalls.root.visible = sim.indoor < 0;
     if (valley.stalls.root.visible) valley.stalls.update(sim.time, x, z);
     valley.east.root.visible = sim.indoor < 0;

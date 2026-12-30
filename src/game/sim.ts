@@ -11,6 +11,7 @@ import { makeTwin, stepTwin, twFilter, twRespawn, twSpd, twTaken, twThink, twWis
 import { twDown } from './twinBoss';
 import { bmBeaten, bmDealt, bmTaken, bmThink, bmTick, bmWon } from './bossmind';
 import { freezes, regionAt } from './outer';
+import { audience,kings,voidLevel } from './celestials';
 import { locals } from './scenicFolk';
 import { REGION_FOLK } from './regions';
 import { LAND_SHOE } from './shoes';
@@ -216,6 +217,12 @@ export class Sim {
   }
   private projSeq = 0;
   /** the villager the player stands next to (F talks), and the one being talked to */
+  watchingDuel = false;
+  kingIds:number[]=[];
+  syncKings(now=Date.now()){
+    const {present}=audience(now);
+    this.kingIds.forEach((id,i)=>{(this.fighters[id] as any).away=!present[i];});
+  }
   near = -1;
   /** the door the player stands at: a room id (outside its door), -2 (at a room's way out) or -1 */
   door = -1;
@@ -342,6 +349,9 @@ export class Sim {
     {
       const r = ROOMS[id];
       if (!r) return;
+      if (r.theme==='void' && !(this.progress.level>=voidLevel)) {
+        this.toast('虚空领地需达到 30 级方可进入。');return;
+      }
       if (r.vista && !beginCrossing(this,r)) return;
       if (r.theme === 'home' && !this.progress.home) {
         this.toast('门锁着。门口的木牌上写着：空宅出售，三百文。');
@@ -515,6 +525,12 @@ export class Sim {
     makeHansi(this); // 寒寺 (hansi.ts), last of all
     // Append only, preserving existing multiplayer fighter and saved folk indices.
     locals.forEach((n, k) => spawnFolk(n, localStart + k));
+    this.kingIds=kings.map((k,i)=>{
+      const f=this.make('npc',null,k.name,'celestial-'+i,30,k.x,k.z);
+      f.master=true; f.st.invuln=1e9;f.home=[k.x,k.z];
+      return f.id;
+    });
+    this.syncKings();
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -1346,6 +1362,7 @@ export class Sim {
   step(dt: number, input: InputState | null) {
     dt = Math.min(dt, 0.05);
     this.time += dt;
+    this.syncKings();
     (this as any).lastDt = dt;
     // 夜行衣 by night: foes must come closer before they see you
     this.seenK = this.clock.night && hasPerk(this.progress, 'dark') ? 0.6 : 1;
@@ -1666,7 +1683,7 @@ export class Sim {
         // the two of you turn to each other
         this.faceTo(t, this.player.pos[0], this.player.pos[2]);
         this.faceTo(this.player, t.pos[0], t.pos[2]);
-        this.talk(t.role, t.folk !== undefined ? t.name : undefined);
+        if (!this.kingIds.includes(t.id)) this.talk(t.role, t.folk !== undefined ? t.name : undefined);
       }
     }
     if (inp.dodge) this.dodge(f, mx, mz);

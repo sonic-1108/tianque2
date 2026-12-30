@@ -1,3 +1,4 @@
+import { voidTemple } from './voidTemple';
 // The rooms you can walk into (game/interiors.ts): floor, walls, beams, glowing paper windows, hanging lanterns and
 // each room's furniture, built from shapes and merged per material. Only the room the player is in is drawn, with its
 // own warm lamps. Every piece of furniture here has the footprint FURN gives it (that's what blocks).
@@ -474,7 +475,8 @@ export function Interiors({ sim }: { sim: Sim }) {
   });
   const r = room >= 0 ? ROOMS[room] : null;
   const dungeon = !!r && (!!dgById(r.theme) || r.theme === 'twin');
-  const parts = useMemo(() => (r && !r.vista && !r.realm && !r.lair && !dungeon ? buildRoom(r) : null), [r, dungeon]);
+  const parts = useMemo(() => (r && r.theme !== 'void' && !r.vista && !r.realm && !r.lair && !dungeon ? buildRoom(r) : null), [r, dungeon]);
+  if (r?.theme === 'void') return <Temple room={r} />;
   if (r?.vista) return <Panorama key={r.id} room={r} sim={sim} />;
   if (r?.lair) return <LairScene key={r.id} room={r} sim={sim} />;
   if (r?.realm) return <Suspense fallback={<RealmWait sim={sim} />}><RealmScene room={r} sim={sim} /></Suspense>;
@@ -503,4 +505,16 @@ export function Interiors({ sim }: { sim: Sim }) {
         ))}
     </group>
   );
+}
+
+function Temple({ room }: { room: Room }) {
+  const temple = useMemo(voidTemple, []);
+  useFrame(({ clock }) => temple.update(clock.elapsedTime));
+  useEffect(() => () => temple.root.traverse((o) => {
+    if (o instanceof THREE.Mesh || o instanceof THREE.Points) {
+      o.geometry.dispose();
+      o.material.dispose();
+    }
+  }), [temple]);
+  return <primitive object={temple.root} position={[room.ox, ROOM_Y, room.oz]} />;
 }

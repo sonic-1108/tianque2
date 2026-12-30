@@ -1,3 +1,4 @@
+import {voidLevel} from '../game/celestials';
 import { doTouch, fallsTouch, stepLightRun } from '../game/play';
 // 联机 (owner: after 伪帝, play together). One player hosts: their world runs as always and is the truth. Up to three
 // others join with a room code through the relay (Cloudflare, relay/): each gets one of the world's three benched
@@ -415,6 +416,7 @@ function onHostMsg(s: Sim, m: any) {
       s.toast(`${String(m.name ?? '有人').slice(0, 12)}想进来，但两边的游戏版本不一样：两边都按 Ctrl+Shift+R 刷新`);
       return coop.relay?.send({ t: 'no', gid: m.gid, why: '两边的游戏版本不一样：两边都按 Ctrl+Shift+R 刷新一下再试' });
     }
+    if(ROOMS[s.indoor]?.theme==='void' && !(m.level>=voidLevel))return coop.relay?.send({t:'no',gid:m.gid,why:'房主位于虚空领地，需 30 级方可进入'});
     let p = coop.peers.find((x) => x.gid === m.gid);
     const fresh = !p;
     if (!p) {
@@ -564,6 +566,7 @@ function placeGuests(s: Sim, dt: number) {
     if (!auth && a.gp && a.gsq === a.seq) {
       const age = Math.min(0.2, (now - a.gat) / 1000);
       const tx = a.gp[0] + (a.gv[0] ?? 0) * age, tz = a.gp[2] + (a.gv[1] ?? 0) * age;
+      if(!(f.level>=voidLevel)&&roomAt(tx,tz)?.theme==='void'){a.seq++;a.gp=null;continue;}
       const d = Math.hypot(tx - f.pos[0], tz - f.pos[2]);
       const k = d > 6 ? 1 : 1 - Math.exp(-Math.max(dt, 1 / 120) * 20);
       f.pos[0] += (tx - f.pos[0]) * k;
@@ -619,7 +622,7 @@ export function hostAfterStep(s: Sim, dt: number) {
     const R = s.indoor >= 0 ? ROOMS[s.indoor] : null;
     coop.peers.forEach((p, k) => {
       const g = s.fighters[p.slot];
-      if (g.hp <= 0) return;
+      if (g.hp <= 0 || (R?.theme==='void' && !(g.level>=voidLevel))) return;
       // into the room with you (a step to your side) if they were by its door, or out beside you when you come out
       // (one off on their own, through a 传送阵, stays where they are)
       const byDoor = !R || !R.door || Math.hypot(g.pos[0] - R.door[0], g.pos[2] - R.door[1]) < 60;
@@ -1093,6 +1096,7 @@ function applySnap(s: Sim, m: any) {
 /** a guest talks to folk and uses a house's things on its own save (favour, gifts, rumours, errands, shops, the
  *  stove, the books); the inn's bed is left out (sleeping would run my clock away from the host's) */
 function guestFolk(s: Sim, interact: boolean) {
+  s.syncKings();
   const S = s as any, me = s.player;
   const d = (f: Fighter) => Math.hypot(f.pos[0] - me.pos[0], f.pos[2] - me.pos[2]);
   if (s.dialog >= 0) {
@@ -1119,7 +1123,7 @@ function guestFolk(s: Sim, interact: boolean) {
     s.dialog = s.near;
     const t = s.fighters[s.dialog] as any;
     S.faceTo(me, t.pos[0], t.pos[2]);
-    s.talk(t.role, t.folk !== undefined ? t.name : undefined);
+    if(!s.kingIds.includes(t.id)) s.talk(t.role, t.folk !== undefined ? t.name : undefined);
   } else if (s.touch?.kind === 'furn') doFurn(s, s.touch);
   else if (s.touch?.kind === 'falls' || s.touch?.kind==='courier' || s.touch?.kind==='riteTrial' || s.touch?.kind==='kite') doTouch(s, s.touch);
 }

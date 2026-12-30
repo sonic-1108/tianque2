@@ -1,3 +1,4 @@
+import { voidLevel } from './celestials';
 // 通关之后 (owner: once 伪帝 fell there was nothing left to do). Three things open when 天阙's bell has rung:
 //   巨人挑战 at 巨灵碑: any giant you have met, again, at 困难 or 噩梦, against the clock, for gear and names;
 //   天阙试炼塔: floor after floor of foes, a named boss every fifth, a giant every tenth, as high as you can climb;
@@ -30,6 +31,7 @@ export function sequelAt(P: Progress) {
 export const tianmoBeaten = (P: Progress) => !!P.done?.['tianmo'];
 /** may this room's door be used yet */
 export function roomOpen(s: Sim, r: Room) {
+  if (r.theme === 'void') return s.progress.level >= voidLevel;
   if (r.theme === 'trial') return storyDone(s.progress);
   if (r.theme === 'abyss') return storyDone(s.progress) || tianmoBeaten(s.progress); // (owner: open as soon as 伪帝 falls, not only at the sequel's end)
   return true;

@@ -1,3 +1,5 @@
+import {audience,arena,voidDoor,kings,sign,BuddhaCourt} from '../game/celestials';
+import {moves,phase} from '../game/royalVisit';
 import {ascent,sites,stars,riteText,beats,beatPosition,pointer,orbitWindow,beatWindow} from '../game/lanternCourt';
 // On-screen: health and inner strength, level and experience, the six-slot bar with cooldowns, the target, messages,
 // a minimap. Reads the sim ten times a second.
@@ -85,6 +87,26 @@ function BellMeter({ sim, bell }: { sim: Sim; bell: number }) {
   );
 }
 
+function CelestialGuide({sim}:{sim:Sim}){
+ if(sim.dialog>=0||sim.game)return null;
+ const [x,,z]=sim.player.pos,room=ROOMS[sim.indoor];
+ let line='';
+ if(room?.theme==='void'){
+ const next=BuddhaCourt.find(k=>Math.hypot(x-room.ox-k.x,z-room.oz-k.z)<k.size*3.1+4);
+ line='虚空领地 · '+(next?.name??'莲华法界　沿金纹回到南侧光门可离开');
+ }else if(!room){
+ const ms=Date.now(),a=audience(ms);
+ if(Math.hypot(x-arena.x,z-arena.z)<42){
+ const left=Math.ceil(900-a.duel);
+ line=a.fighting?'真假斗法 · 第 '+(1+Math.floor(a.duel/60))+' 回　'+moves[phase(a.duel)]+'　'+Math.floor(left/60)+'分'+(left%60)+'秒　'+(sim.watchingDuel?'Y 退出观战':'Y 跟拍观战'):'星轮台 · 每日北京时间 20:30–20:45 真假斗法　全等级可观战';
+ }else if(Math.hypot(x-voidDoor.x,z-voidDoor.z)<18)line='虚空领地 · 30 级可入　走到金色光门前按 F';
+ else{
+ const i=kings.findIndex(k=>Math.hypot(x-k.x,z-k.z)<(k===kings[0]?34:38));
+ if(i>=0)line=(i===0&&z<292?'绕过潭心石像，到洞底石座　':'')+sign(i,ms)+'（北京时间）';
+ }
+ }
+ return line?<div className="talk-hint" style={{bottom:'auto',top:'15%',color:'#ffdd91',textAlign:'center',pointerEvents:'none'}}>{line}</div>:null;
+}
 function FallsGuide({ sim }: { sim: Sim }) {
   const [x, , z] = sim.player.pos;
   if (sim.indoor >= 0 || sim.dialog >= 0 || sim.game) return null;
@@ -639,7 +661,7 @@ function Minimap({ sim }: { sim: Sim }) {
         {sim.spar && <span className="buff"> · 演武第 {sim.spar.wave} 阵</span>}
         <span className="purse-keys"> · B 包袱</span>
       </div>
-      <FallsGuide sim={sim} />
+      <FallsGuide sim={sim} /><CelestialGuide sim={sim}/>
       {sim.touch && sim.near < 0 && sim.door === -1 && sim.dialog < 0 && !sim.game && <div className="talk-hint">F {sim.touch.label}</div>}
     </>
   );
@@ -1113,7 +1135,7 @@ export function Hud({ sim, tick, onJournal }: { sim: Sim; tick: number; onJourna
       </div>
       {sim.near >= 0 && sim.dialog < 0 && (
         <div className="talk-hint">
-          F 与 {sim.fighters[sim.near].name} 对话{(sim.fighters[sim.near] as any).plan?.act ? ` · ${(sim.fighters[sim.near] as any).plan.act}` : ''}
+          {sim.near===sim.kingIds[0]&&!audience().awake?'F 查看沉睡中的美猴王':'F 与 '+sim.fighters[sim.near].name+' 对话'}{(sim.fighters[sim.near] as any).plan?.act ? ` · ${(sim.fighters[sim.near] as any).plan.act}` : ''}
         </div>
       )}
       {sim.near < 0 && sim.dialog < 0 && sim.door >= 0 && <div className="talk-hint">F 进入 {ROOMS[sim.door].name}</div>}
