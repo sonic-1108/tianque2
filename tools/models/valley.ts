@@ -22,6 +22,7 @@ import {
   type Rite,
 } from '../../src/game/lanternCourt';
 import { WuxiaSound } from '../../src/audio/wuxiaSound';
+import { scenicStalls } from '../../src/render/scenicStalls';
 import { eastScene } from '../../src/render/jiangnanModel';
 import { CX } from '../../src/game/falls';
 const views = [
@@ -58,12 +59,15 @@ const views = [
   [786, 11, 273, 784.5, 10.7, 280],
   [779, 4.3, 247, 787, 5, 257],
   [796, 4, 270, 802, 7, 284],
+  [787.14, 1.93, 245.58, 787.76, 1.69, 247.7],
+  [779.58, 1.78, 261.27, 779, 1.72, 263.3],
 ];
 export function landscape(software = false) {
   const scene = new T.Scene(),
     valley = valleyScene();
   const east = eastScene();
-  scene.add(valley.root, east.root);
+  const stalls = scenicStalls();
+  scene.add(valley.root, east.root, stalls.root);
   const ground = groundMaterial();
   for (let i = 12; i <= 24; i++)
     for (let j = 14; j <= 21; j++) {
@@ -105,16 +109,16 @@ export function landscape(software = false) {
     }
   }
   valley.update(0, 7, true, -1, true, null, true);
-  return { scene, valley, east };
+  return { scene, valley, east, stalls };
 }
 
 if (typeof document !== 'undefined') {
-  const { scene, valley, east } = landscape();
+  const { scene, valley, east, stalls } = landscape();
   const renderer = new T.WebGLRenderer({ antialias: true, canvas: document.querySelector('canvas')! });
   const camera = new T.PerspectiveCamera(53, 1, 0.1, 850);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.minDistance = 3;
+  controls.minDistance = 0.75;
   controls.maxDistance = 170;
   controls.maxPolarAngle = 1.68;
   const sun = new T.DirectionalLight(0xffecd1, 2.65),
@@ -310,7 +314,7 @@ if (typeof document !== 'undefined') {
     },
     true,
   );
-  show(27);
+  show(33);
   renderer.setAnimationLoop((ms) => {
     const t = ms * 0.001,
       dt = Math.min(0.05, t - last);
@@ -363,6 +367,7 @@ if (typeof document !== 'undefined') {
         if (outcome === 'won' && seals === 7) show(15);
       }
     }
+    stalls.update(t, camera.position.x, camera.position.z);
     if (current >= 16) east.update(t, camera.position.x, camera.position.z);
     else
       valley.update(

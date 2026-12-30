@@ -4,6 +4,7 @@ import { Batch, V } from './landmarkBatch';
 import { cataracts } from './fallsModel';
 import { landDetail } from './landDetail';
 import { groundHeight } from '../game/world';
+import { macaques } from './macaques';
 import { monkeyKing } from './monkeyKing';
 import { gorge, limestone, rainCourt, sprayCloud } from './karst';
 import { noise } from '../game/noise';
@@ -190,6 +191,8 @@ export function waterCave() {
   const cloud = sprayCloud();
   root.add(cloud);
   shrine(b, l);
+  const monkeys = macaques();
+  root.add(monkeys.root);
   const king = monkeyKing();
   root.add(king);
   const stone = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.66 });
@@ -267,6 +270,7 @@ export function waterCave() {
     if (!root.visible) return;
     rain.visible = mirror.visible = d < 56;
     cloud.visible = d < 175;
+    monkeys.update(t, x, z);
     king.visible = d < 74;
     rock.geometry.setDrawRange(0, king.visible ? Infinity : exterior);
     rock.castShadow = d < 170;

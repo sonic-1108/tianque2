@@ -11,6 +11,7 @@ import { makeTwin, stepTwin, twFilter, twRespawn, twSpd, twTaken, twThink, twWis
 import { twDown } from './twinBoss';
 import { bmBeaten, bmDealt, bmTaken, bmThink, bmTick, bmWon } from './bossmind';
 import { freezes, regionAt } from './outer';
+import { locals } from './scenicFolk';
 import { REGION_FOLK } from './regions';
 import { LAND_SHOE } from './shoes';
 import { beginCrossing, stepCrossing, type Crossing } from './odyssey';
@@ -449,15 +450,17 @@ export class Sim {
       f.yaw = Math.atan2(n.x, n.z);
     }
     // the folk of the village and the waystations
-    ALL_FOLK.forEach((n, i) => {
-      if (i >= ALL_FOLK.length - REGION_FOLK.length) return; // (made last, below)
+    const localStart = ALL_FOLK.length - locals.length;
+    const regionStart = localStart - REGION_FOLK.length;
+    const spawnFolk = (n: (typeof ALL_FOLK)[number], i: number) => {
       const f = this.make('npc', null, n.name, n.model, 10, n.x, n.z);
       f.master = true;
       f.st.invuln = 1e9;
       (f as any).folk = i;
       f.home = [n.x, n.z];
       f.yaw = Math.atan2(n.x, n.z);
-    });
+    };
+    ALL_FOLK.slice(0, regionStart).forEach(spawnFolk);
     DENS.forEach((d, di) => {
       if (d.land) return; // the four lands' dens are made last (below)
       this.makeDen(d, di);
@@ -493,15 +496,7 @@ export class Sim {
     makeEvents(this);
     makeLunhui(this);
     // 四方 (outer.ts, regions.ts): the four lands' folk and dens, last of all so no one else's number moves
-    REGION_FOLK.forEach((n, k) => {
-      const i = ALL_FOLK.length - REGION_FOLK.length + k;
-      const f = this.make('npc', null, n.name, n.model, 10, n.x, n.z);
-      f.master = true;
-      f.st.invuln = 1e9;
-      (f as any).folk = i;
-      f.home = [n.x, n.z];
-      f.yaw = Math.atan2(n.x, n.z);
-    });
+    REGION_FOLK.forEach((n, k) => spawnFolk(n, regionStart + k));
     DENS.forEach((d, di) => d.land && this.makeDen(d, di));
     // 坐骑 (mounts.ts): my horse and my camel, benched at their stables until whistled; the boat
     (this as any).mt = makeMounts(this);
@@ -518,6 +513,8 @@ export class Sim {
     // 首领巢穴 (lairPlay.ts): the great bosses go down into their caves, along their gorges, up into the clouds
     toLairs(this);
     makeHansi(this); // 寒寺 (hansi.ts), last of all
+    // Append only, preserving existing multiplayer fighter and saved folk indices.
+    locals.forEach((n, k) => spawnFolk(n, localStart + k));
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {

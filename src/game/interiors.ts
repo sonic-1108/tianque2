@@ -5,6 +5,7 @@
 // from world.ts (it imports this).
 import { DUNGEONS, DG_D, DG_W, gateZ, type DgId } from './dungeonLayout';
 import { GATE_HALF, GATE_Z, TW_AT, TW_D, TW_DOOR, TW_DOOR_YAW, TW_H, TW_W } from './twinLayout';
+import { locals } from './scenicFolk';
 import { REGION_FOLK } from './regions';
 import { TOWER, ABYSS, END_ROOMS_AT } from './endLayout';
 import { ROADS } from './layout';
@@ -498,4 +499,4 @@ export const ROOM_FOLK: (Folk & { room: number })[] = (() => {
 
 /** everyone who lives on the map: the folk outside, then the room folk (the index is what a fighter's `folk` holds) */
 /** every folk: the land's, the rooms', then the four lands' (regions.ts; last, so no one else's number moves) */
-export const ALL_FOLK: Folk[] = [...FOLK, ...ROOM_FOLK, ...REGION_FOLK];
+export const ALL_FOLK: Folk[] = [...FOLK, ...ROOM_FOLK, ...REGION_FOLK, ...locals];

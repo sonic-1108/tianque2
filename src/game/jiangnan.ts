@@ -1,4 +1,5 @@
 // 江南四景. Use the same banks, roads and bridge courses for the terrain, model and player.
+import { stalls } from './scenicFolk';
 import { caveRoute } from './waterCave';
 import { inLake, lakeLand, lakeSolids, lakeTrees, lakeRoute, lakeTrail } from './craneLake';
 import { noise } from './noise';
@@ -64,6 +65,7 @@ export const bridgeCourse = spans.flatMap((x) =>
 );
 export const scenerySolids = [
   ...lakeSolids,
+  ...stalls.map(({ x, z }) => ({ x, z, hx: 1.43, hz: 0.46, h: 1.15 })),
   ...hamlet.map(({ x, z, w, n }) => ({ x, z, hx: w, hz: 5, h: 4.1 * n + 2.4 })),
   { x: mill.x, z: mill.z, hx: 7, hz: 1.65, h: 14, y0: -3 },
   { x: mill.x, z: 141, hx: 0.5, hz: 2.9, h: 4 },

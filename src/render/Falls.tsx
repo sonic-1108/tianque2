@@ -1,3 +1,4 @@
+import { scenicStalls } from './scenicStalls';
 import { eastScene } from './jiangnanModel';
 import { useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -11,11 +12,14 @@ export function Falls({ sim }: { sim: Sim }) {
     const v = valleyScene(),
       east = eastScene();
     const group = new Group();
-    group.add(v.root, east.root);
-    return { ...v, east, group };
+    const stalls = scenicStalls();
+    group.add(v.root, east.root, stalls.root);
+    return { ...v, east, stalls, group };
   }, []);
   useFrame(() => {
     const [x, , z] = sim.player.pos;
+    valley.stalls.root.visible = sim.indoor < 0;
+    if (valley.stalls.root.visible) valley.stalls.update(sim.time, x, z);
     valley.east.root.visible = sim.indoor < 0;
     valley.east.update(sim.time, x, z);
     const d = Math.hypot(x - CX, z - BRIDGE_Z);
