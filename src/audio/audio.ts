@@ -1,3 +1,4 @@
+import { attachSpeech } from './royalSpeech';
 // Sound: the old game's synthesised wuxia engine (blades, impacts, gongs, guzheng score), started on the first click
 // or key press (browsers won't play before that). ?silent=1 keeps everything quiet (the owner's rule for tests).
 import { WuxiaSound, type AmbienceId } from './wuxiaSound';
@@ -14,6 +15,7 @@ export function startAudio() {
   const master = ctx.createGain();
   master.gain.value = 0.8;
   master.connect(ctx.destination);
+  attachSpeech(master);
   wuxia.attach(ctx, master, master);
   try {
     wuxia.setAmbience(amb);

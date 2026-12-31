@@ -1,3 +1,4 @@
+import { vocalLevel } from '../audio/royalSpeech';
 import { GLTFLoader, MeshoptDecoder, type GLTF } from 'three-stdlib';
 // Local axes: +Z faces the viewer. All embossed trim and silk are geometry, including the two profiles of the face.
 import * as T from 'three';
@@ -192,7 +193,33 @@ function simian(six: boolean) {
         '#6b3028',
         0.16,
       );
-      if (six) b.hoop([x + s * 0.032, y - 0.045, 0.034], 0.021, 0.003, gold);
+      if (six) {
+        const px = x + s * 0.032;
+        b.hoop([px, y - 0.045, 0.034], 0.021, 0.003, gold);
+        b.oval([px, y - 0.066, 0.035], [0.006, 0.009, 0.006], edge);
+        b.gem(px, y - 0.084, 0.033, 0.008, 0.016, k === 1 ? '#45daca' : '#3152ac');
+        for (let j = 0; j < 9; j++) {
+          const [a, h, z] = ear(0.11 + j * 0.032, 0.91);
+          b.blade(
+            [a, h, z],
+            [a + s * 0.013, h + 0.01, z + 0.01],
+            [a + s * 0.024, h + 0.027, z],
+            0.003,
+            hair[2 + (j % 2)],
+          );
+        }
+      } else {
+        for (let j = 0; j < 13; j++) {
+          const [a, h, z] = ear(0.09 + j * 0.027, 0.87);
+          b.blade(
+            [a, h, z],
+            [a + s * 0.011, h + 0.012, z + 0.004],
+            [a + s * 0.022, h + 0.017, z],
+            0.0029,
+            hair[2 + (j % 2)],
+          );
+        }
+      }
     }
     for (let j = 0; j < 1610; j++) {
       const y = -0.206 + rand() * 0.453,
@@ -351,13 +378,34 @@ function simian(six: boolean) {
     head.add(n);
     return n;
   });
+  // A narrow mouth opening deforms with the actual amplitude of the spoken line.
+  const lips = new Forge();
+  lips.sheet(
+    24,
+    5,
+    (u, v) => {
+      const x = (u - 0.5) * 0.142,
+        y = -0.118 + (v - 1) * 0.018 * sin(u * PI);
+      return [x, y, surface(x, y) + 0.006];
+    },
+    '#451c19',
+  );
+  const speech = lips.piece('speech', 0.08);
+  speech.geometry.translate(0, 0.118, 0);
+  speech.position.y = -0.118;
+  head.add(speech);
+  let openness = 0;
   const open = eyes.piece('amber eyes', 0.08),
     closed = lid.piece('resting eyes', 0.08);
   head.add(b.piece(six ? 'six-ears' : 'golden-mane', 0.18), open, closed);
   return {
     head,
     update(t: number, sleep: number, jump: number, court: boolean) {
-      closed.visible = sleep > 0.4 || t % 5.3 < 0.086;
+      const voice = sleep > 0.4 ? 0 : vocalLevel(six ? 2 : 0);
+      openness += (voice - openness) * 0.45;
+      speech.visible = openness > 0.035;
+      speech.scale.y = openness;
+      closed.visible = sleep > 0.4 || (t + (six ? 1.23 : 0)) % (six ? 4.63 : 5.3) < 0.103;
       open.visible = !closed.visible;
       crests.forEach((n, j) => {
         n.visible = six || !court;
@@ -1127,6 +1175,7 @@ export function monkeyKing(six: boolean) {
     stride = 0,
     contact = 0,
     reach = 0,
+    attention = 0,
   ) {
     if (!skin) {
       request();
@@ -1141,7 +1190,7 @@ export function monkeyKing(six: boolean) {
     face.head.position.y += 0.208;
     face.head.position.z += 0.067;
     face.head.rotation.set(
-      0.123 - 0.084 * perch + 0.271 * sleep + 0.01 * sin(t * 1.5),
+      0.123 + attention * 0.42 - 0.084 * perch + 0.271 * sleep + 0.01 * sin(t * 1.5),
       look + 0.37 * yaw,
       0.116 * sleep,
     );

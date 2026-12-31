@@ -1,3 +1,4 @@
+import { wolfCrest } from './bossRegalia';
 // The giants that are beasts (giants.ts look 'beast': 啸月天狼): the Tripo animal's body, many times its size, its walk
 // played fast as it lopes and faster still as it springs, its fur lit from inside with the giant's colour (and gold
 // while it stands open). Drawn here, not by Rig, which knows only bodies on two legs.
@@ -43,6 +44,7 @@ function Beast({ sim, f }: { sim: Sim; f: Fighter }) {
       walk?.play();
       const gait = walk ? null : makeGait(obj, kit.turn);
       const k = def.bodyH / spec.h;
+      wolfCrest(obj,kit.scale,kit.turn);
       setBody({ obj, mixer, walk, gait, scale: kit.scale * k, floor: kit.floor * k, turn: kit.turn, mats });
     });
     return () => {

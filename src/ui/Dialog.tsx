@@ -1,3 +1,4 @@
+import {speakRoyal,voicesOn,saveSpeech} from '../audio/royalSpeech';
 import {audience,kings,sign} from '../game/celestials';
 import {answer,riddle,sayings,bullLines} from '../game/royalVisit';
 // Talking to a villager (F): the elder gives and takes the story quests, the doctor heals, the storyteller gossips.
@@ -249,13 +250,21 @@ function AudienceDialog({sim,i,onClose}:{sim:Sim;i:number;onClose:()=>void}){
  useEffect(()=>{if(i===1)sim.bullLineAt=Date.now()},[sim,i,line,quiz,reply]);
  const a=audience(ms),q=riddle(i,a.day),available=a.present[i]&&(i!==0||a.awake);
  const won=(sim.progress.done?.['royalVisit'+i]??-1)>=a.day;
+ const [voiced,setVoiced]=useState(voicesOn),[caption,setCaption]=useState('');
+ const cue=quiz?(reply?-1:2):reply?(won?3:-1):line;
+ useEffect(()=>{
+   if(available&&voiced&&cue>=0)return speakRoyal(i,cue,setCaption);
+ },[available,voiced,i,cue]);
+
  return <div className="dialog talk-in" ref={box}>
  <div className="dialog-name">{kings[i].name}　·　{i===1?'巡山中 · 可传音作答':sign(i,ms)+'（北京时间）'}</div>
+ {caption&&<div style={{color:'#ffdb93',fontSize:15,marginBottom:6}}>「{caption}」</div>}
  <div className="dialog-body">{!available?(!i&&a.present[i]?'红袍随呼吸轻轻起伏。石座旁刻着「每逢整点赴战，一刻归来。每晚八时一刻至九时会客」。':'一道流光掠过，座上已空。'):quiz?q.question+'　'+reply:reply||lines[line]}</div>
  <div className="dialog-btns numbered">
  {available&&(quiz?q.answers.map((v,n)=><button key={v} onClick={()=>{setReply(answer(sim,i,n));if(n===q.correct)setQuiz(false)}}>{v}</button>):<>
  <button onClick={()=>{setLine((line+1)%lines.length);setReply('')}}>闲谈</button>
  {!won&&<button className="hot" onClick={()=>{setReply('');setQuiz(true)}}>应答今日一问</button>}</>)}
+ <button aria-pressed={voiced} onClick={()=>{saveSpeech(!voiced);setVoiced(!voiced)}}>配音{voiced?'开':'关'}</button>
  <button onClick={onClose}>告辞 (F)</button>
  </div></div>;
 }

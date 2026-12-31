@@ -1,3 +1,4 @@
+import { equipBoss } from './bossRegalia';
 // One fighter's body: the model (Tripo + Mixamo rig), its clips, the clip for what the sim says it's doing.
 // Every model shares the Mixamo skeleton, so a model without moves of its own borrows another's.
 import { sailing, saddleH } from '../game/mounts';
@@ -351,7 +352,7 @@ function buildClips(raw: THREE.AnimationClip[], plan: Record<string, Spec> = PLA
 export function Rig({ sim, id }: { sim: Sim; id: number }) {
   const f = sim.fighters[id];
   const group = useRef<THREE.Group>(null);
-  const [model, setModel] = useState<{ obj: THREE.Object3D; clips: ReturnType<typeof buildClips>; scale: number; floor: number } | null>(null);
+  const [model, setModel] = useState<{ obj: THREE.Object3D; clips: ReturnType<typeof buildClips>; scale: number; floor: number; regalia: ReturnType<typeof equipBoss> } | null>(null);
   // the body file shown (changes when the 散人 changes his outfit)
   const [file, setFile] = useState(() => bodyOf(sim, f));
   // Start the first download 55 m before a rig can enter view. Distant towns and benched actors
@@ -364,6 +365,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
     if (!wanted) return;
     let alive = true;
     let later: ReturnType<typeof setTimeout> | undefined;
+    const fittings: ReturnType<typeof equipBoss>[] = [];
     const humanGiant = !!giantOf(f) && giantOf(f)!.look !== 'beast';
     const base = BODY_AS[file] ? [...(BODY_AS[file] === 'wanderer_m.glb' ? [] : [BODY_AS[file]]), ...(CLIP_SOURCE[BODY_AS[file]] ?? [])] : CLIP_SOURCE[file] ?? [];
     // a giant borrows from the whole house library (slams, pounds, roars, throws, leaps: giantMotion.ts)
@@ -492,7 +494,9 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
         // a borrowed clip file that never came leaves the body without its stance: fetch it all again in 10 s
         if (!early && !clips!.idle && extra.length) later = setTimeout(() => alive && setTries((n) => n + 1), 10000);
         ((globalThis as any).__T2_CLIPS ??= {})[f.id] = Object.keys(clips!).length;
-        const ready = { obj, clips: clips!, scale: m.scale, floor: m.floor };
+        const regalia = equipBoss(file,bones.spine2,m.scale);
+        if(regalia) fittings.push(regalia);
+        const ready = { obj, clips: clips!, scale: m.scale, floor: m.floor, regalia };
         if (early) first = obj;
         shown = prepare(obj).then(() => alive && setModel(ready));
     };
@@ -508,6 +512,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       });
     return () => {
       alive = false;
+      for (const part of fittings) part?.dispose();
       clearTimeout(later);
     };
   }, [file, f.team, wanted, tries]);
@@ -723,6 +728,7 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       body.flash *= Math.exp(-frameDt * 15);
     }
     if (!mixer || !model) return;
+    model.regalia?.tick(sim.time,gd ? giantPhase(f) : 1,!!gd && giantOpen(f)>0);
     const clips = model.clips;
     const held: THREE.Object3D[] | undefined = model.obj.userData.held;
     if (held?.length && !model.obj.userData.scaled) {

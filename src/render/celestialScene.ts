@@ -339,7 +339,11 @@ export function celestialScene() {
       root.position.set(k.x, i === 0 ? 1.107 : 24.107, k.z);
       root.rotation.y = PI;
       const sleep = i === 0 ? 1 - T.MathUtils.smoothstep(Math.min(a.sec - 72000, 75600 - a.sec), 0, 2) : 0;
-      pose(t, sleep, 0, 0, 0, 0.05 * sin(t * 0.76), 0.17 * sin(0.87 * t));
+      const angle = Math.atan2(k.x - x, k.z - z);
+      const near =
+        (1 - sleep) * (1 - T.MathUtils.smoothstep(d, 3, 10)) * T.MathUtils.smoothstep(cos(angle), -0.45, 0.3);
+      const look = near * T.MathUtils.clamp(angle, -0.72, 0.72) + 0.05 * sin(t * 0.76);
+      pose(t, sleep, 0, 0, 0, 0, look, 0.17 * sin(0.87 * t), 0, 0, near);
     });
     if (fight.root.visible) fight.update(a.duel, pair);
   }

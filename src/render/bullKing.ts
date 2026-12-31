@@ -1,3 +1,4 @@
+import { vocalLevel } from '../audio/royalSpeech';
 import { choreography } from './duel';
 import { arena } from '../game/celestials';
 import * as T from 'three';
@@ -640,7 +641,7 @@ export function bullKing() {
       0.68 * gaze + scan * (1 - reach) + 0.36 * reach - 0.114 * stride,
       0.042 * idle * sin(t * 0.82) - 0.06 * reach,
     );
-    const speech = reply * (1 - smoothstep(spoken, 3.4, 4)) * (0.5 + 0.26 * sin(17 * t) + 0.23 * sin(25 * t));
+    const speech = vocalLevel(1) || reply * (1 - smoothstep(spoken, 3.4, 4)) * (0.5 + 0.26 * sin(17 * t) + 0.23 * sin(25 * t));
     head.expression(t, clamp(gaze + scan * 1.65 * (1 - reach) + 0.52 * reach, -1, 1), speech, snort, stride);
     mantle.rotation.set(0.054 + 0.124 * b.motion + 0.035 * sin(2.45 * t), -0.45 * turn, 0.047 * sin(t * 1.4));
     for (const { s, thigh, shin, foot, arm, fore } of limbs) {

@@ -1,3 +1,4 @@
+import { riverCrest } from './bossRegalia';
 // 覆舟河蛟 (owner: it must not stand on its hind legs; a river dragon swims): the owner's Tripo dragon (crouched, four
 // clawed legs, a long tail with a fin) given bones made here: a spine from its middle forward to the shoulders, neck
 // and head and back through the hips to the fin, and a bone for each leg. Skin weights by the place along the body;
@@ -222,6 +223,7 @@ export function buildSerpent(scene: THREE.Object3D): SerpentBody {
   skinned.frustumCulled = false;
   skinned.add(bones[ROOT]);
   skinned.bind(new THREE.Skeleton(bones));
+  riverCrest(bones);
   const inner = new THREE.Group();
   inner.add(skinned);
   const root = new THREE.Group();
