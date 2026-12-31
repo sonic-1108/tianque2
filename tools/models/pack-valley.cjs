@@ -44,7 +44,7 @@ const nav = [
   '七彩石林',
   '桃核与小满',
   '阿团午睡',
-  '大圣入梦','美猴王','牛魔王','六耳猕猴','星轮斗法','莲华法界','桃花坞','万剑林','摩云洞','虚空金门','大圣近景','六耳近景',
+  '大圣入梦','孙悟空','牛魔王','六耳猕猴','星轮斗法','莲华法界','桃花坞','万剑林','摩云洞','虚空金门','大圣近景','六耳近景',
 ];
 const html = `<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>天阙 · 诸天奇境</title>
 <style>

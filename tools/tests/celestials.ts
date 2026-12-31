@@ -133,6 +133,28 @@ for (const [i, file] of armourFiles.entries()) {
   const head = actor.root.getObjectByName(i ? 'six-ears' : 'golden-mane')!;
   const height = head.getWorldPosition(new Vector3()).y;
   assert.ok(height > 5.3 && height < 6.4, 'head height ' + height);
+  if (i === 0) {
+    const sun = actor.root,
+      pos = (name: string) => sun.getObjectByName(name)!.getWorldPosition(new Vector3());
+    const crest = sun.getObjectByName('wind-swept crest')!;
+    assert.ok(sun.getObjectByName('cloud embroidered capelet'));
+    for (let j = 0; j <= 60; j++) {
+      actor.pose(j / 6, 0);
+      sun.updateMatrixWorld(true);
+      assert.ok(!crest.visible);
+      assert.ok(pos('mixamorigLeftLeg').y > pos('mixamorigHips').y);
+      assert.ok(pos('mixamorigLeftFoot').x < pos('mixamorigRightFoot').x);
+      const rod = sun.getObjectByName('magic-staff')!;
+      const foot = rod.worldToLocal(pos('mixamorigLeftFoot'));
+      assert.ok(Math.hypot(foot.x, foot.z) > 0.48, 'staff must clear raised foot');
+      const hand = rod.worldToLocal(pos('mixamorigRightHandThumb3'));
+      assert.ok(Math.hypot(hand.x, hand.z) < 0.12, 'thumb at grip');
+    }
+    actor.pose(2, 1);
+    assert.ok(sun.getObjectByName('resting eyes')!.visible);
+    actor.pose(2, 0, 0, 0, 0, 0, 0, 0, 0, 4);
+    assert.ok(crest.visible);
+  } else assert.ok(!actor.root.getObjectByName('split silk robe'));
   console.log(file, 'eye height', height.toFixed(2));
 }
 for (const world of [scene, voidWorld]) {

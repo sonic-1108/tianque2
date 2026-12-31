@@ -65,7 +65,7 @@ const views = [
   [787.14, 1.93, 245.58, 787.76, 1.69, 247.7],
   [779.58, 1.78, 261.27, 779, 1.72, 263.3],
   [784, 3.36, 289.11, 784, 4.24, 297.55],
-  [784, 3.2, 287.8, 784, 5.3, 297.55],
+  [784, 4.15, 285.5, 784, 4.55, 297.55],
   [520, 6.15, 279.55, 520, 6.76, 286],
   [-780, 25.87, 191.92, -780, 27.68, 200],
   [540, 10.5, 348.8, 540, 9.3, 365],
@@ -335,7 +335,7 @@ if (typeof document !== 'undefined') {
     },
     true,
   );
-  show(39);
+  show(36);
   renderer.setAnimationLoop((ms) => {
     const t = ms * 0.001,
       dt = Math.min(0.05, t - last);
@@ -389,7 +389,7 @@ if (typeof document !== 'undefined') {
       }
     }
     controls.update();
-    const preview = current === 39 ? Date.UTC(2026,0,1,12,30) + ((t-showAt)%900)*1000
+    const preview = current === 39 ? Date.UTC(2026,0,1,12,0) + ((t-showAt)%900)*1000
       : Date.UTC(2026,0,1,current === 37 ? 4 : current === 35 ? 10 : 12, 15);
     if (autoTrack) {
       const shot = trackingShot((t-showAt)%900, camera.aspect);

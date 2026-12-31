@@ -42,7 +42,7 @@ export const sacredSolids = [
   ...[-1, 1].map((s) => ({ x: voidDoor.x + s * 4, z: voidDoor.z, hx: 0.74, hz: 0.74, h: 9 })),
 ];
 export const kings = [
-  { name: '美猴王', ...kingsSeat, when: '每整点赴战，15 分回洞 · 每日 20:15–21:00 可拜访' },
+  { name: '美猴王 · 孙悟空', ...kingsSeat, when: '每整点赴战，15 分回洞 · 每日 20:15–21:00 可拜访' },
   { name: '牛魔王', x: den.x, z: den.z + 8, when: '全天巡游 · 按 M 查看牛魔王位置' },
   { name: '六耳猕猴', x: wind.x, z: wind.z, when: '每整点赴星轮台斗法，15 分回听风崖' },
 ] as const;

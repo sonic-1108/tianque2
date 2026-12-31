@@ -98,8 +98,9 @@ function simian(six: boolean) {
     eyes = new Forge(),
     lid = new Forge(),
     fur = new Forge();
-  const hair = six ? ['#303845', '#77808b', '#c6ccd5', '#eff3f2'] : ['#2c190e', '#624026', '#a26a31', '#deaa60'];
-  const skin = new T.Color(six ? '#bd8270' : '#a45940'),
+  const hair = six ? ['#303845', '#77808b', '#c6ccd5', '#eff3f2'] : ['#5a2413', '#a95c20', '#e4a342', '#ffe192'];
+  const skin = new T.Color(six ? '#bd8270' : '#e39877'),
+    rouge = new T.Color('#b83339'),
     roots = new T.Color(hair[1]),
     tip = new T.Color(hair[3]);
   const gauss = (x: number, y: number) => Math.exp(-x * x - y * y),
@@ -117,7 +118,7 @@ function simian(six: boolean) {
     const brow = 0.047 * gauss(eye, (y - 0.052 - 0.31 * u) / 0.032);
     const socket = 0.029 * gauss(eye, (y - 0.005 - 0.24 * u) / 0.029);
     const nose = 0.066 * gauss(u / 0.034, (y + 0.009) / 0.089) + 0.055 * gauss(u / 0.053, (y + 0.041) / 0.025);
-    const mouth = (six ? 0.071 : 0.089) * gauss((u / 0.107) ** 2, (y + 0.113) / 0.074);
+    const mouth = (six ? 0.071 : 0.075) * gauss((u / 0.107) ** 2, (y + 0.113) / 0.074);
     const cheek = 0.026 * gauss((u - 0.105) / 0.045, (y + 0.024) / 0.034);
     return (
       r * (0.184 + 0.021 * blend(y, -0.01, 0.09) + brow - socket + nose + mouth + cheek) +
@@ -142,10 +143,15 @@ function simian(six: boolean) {
       const socket = gauss((u - 0.079) / 0.057, (y - 0.005 - 0.24 * u) / 0.035),
         fold = gauss((u - 0.059 + 0.53 * (y + 0.048)) / 0.008, (y + 0.088) / 0.044);
       const line = 0.123 - 0.034 * gauss((y + 0.143) / 0.064, 0) + 0.021 * sin(y * 23 + 1.4);
-      const mask = blend(u, line - 0.015, line + 0.034) + blend(y, 0.092, 0.172) + blend(-y, 0.158, 0.214);
+      const hairline = six ? 0.092 : 0.124 - 0.047 * gauss(x / 0.043, 0);
+      const mask = blend(u, line - 0.015, line + 0.034) + blend(y, hairline, hairline + 0.08) + blend(-y, 0.158, 0.214);
       C.copy(skin).multiplyScalar(
         (0.99 + rand() * 0.104) * (1 - 0.78 * socket - 0.24 * fold - 0.24 * gauss(x / 0.103, (y + 0.128) / 0.017)),
       );
+      if (!six && r > 0) {
+        const blush = gauss((u - 0.097) / 0.048, (y + 0.007) / 0.054) + 0.42 * gauss(x / 0.052, (y + 0.05) / 0.026);
+        C.lerp(rouge, 0.55 * blush);
+      }
       C.lerp(roots, r < 0 ? 1 : Math.min(1, mask));
       colors.push(C.r, C.g, C.b);
       face.attributes.position.setXYZ(j * (nx + 1) + i, x, y, z + 0.00065 * rand());
@@ -179,30 +185,31 @@ function simian(six: boolean) {
   }
   for (const s of sides) {
     const at = (u: number, y: number, z = 0.001): Pt => [s * u, y, surface(u, y) + z];
-    const mouth = (u: number) => -0.117 - 0.007 * (u / 0.086) ** 2 + 0.002 * cos(u * 89);
+    const mouth = (u: number) =>
+      -0.117 - (six ? 0.007 : -0.001) * (u / 0.086) ** 2 + (six ? 0.002 : 0.0012) * cos(u * 89);
     b.line(
-      series(16, (t) => at(t * 0.085, mouth(t * 0.085), 0.002)),
+      series(16, (t) => at(t * 0.085 - (six ? 0 : 0.001), mouth(t * 0.085), 0.002)),
       0.0044,
       '#411d19',
       0.13,
     );
     b.line(
-      series(12, (t) => at(t * 0.068, mouth(t * 0.068) - 0.009, 0.002)),
+      series(12, (t) => at(t * 0.068 - (six ? 0 : 0.001), mouth(t * 0.068) - 0.009, 0.002)),
       0.0048,
       '#b87059',
       0.2,
     );
     b.oval(at(0.025, -0.047, 0.001), [0.012, 0.0065, 0.005], '#291616', s * 0.34);
     const shape = (u: number, v: number) => {
-      const x = 0.033 + u * 0.093,
-        y = 0.001 + 0.226 * x + (v - 0.5) * 0.029 * pow(Math.max(0, sin(PI * u)), 0.73);
+      const x = (six ? 0.033 : 0.036) + u * (six ? 0.093 : 0.084),
+        y = 0.001 + (six ? 0.226 : 0.169) * x + (v - 0.5) * (six ? 0.029 : 0.031) * pow(Math.max(0, sin(PI * u)), 0.73);
       return at(x, y, 0.003 + 0.017 * sin(PI * u) * sin(PI * v));
     };
-    eyes.sheet(20, 9, shape, '#845f46');
-    const iris = shape(0.46, 0.5);
-    eyes.oval(iris, [0.015, 0.014, 0.006], dark);
-    eyes.oval([iris[0], iris[1], iris[2] + 0.002], [0.012, 0.012, 0.005], six ? '#9f4a14' : '#773b0d');
-    eyes.oval([iris[0], iris[1], iris[2] + 0.005], [0.006, 0.008, 0.004], dark);
+    eyes.sheet(20, 9, shape, six ? '#845f46' : '#bf8060');
+    const iris = shape(six ? 0.46 : 0.43, six ? 0.5 : 0.54);
+    eyes.oval(iris, [six ? 0.015 : 0.017, six ? 0.014 : 0.015, 0.006], dark);
+    eyes.oval([iris[0], iris[1], iris[2] + 0.002], [0.012, 0.012, 0.005], six ? '#9f4a14' : '#814319');
+    eyes.oval([iris[0], iris[1], iris[2] + 0.005], [six ? 0.006 : 0.0075, six ? 0.008 : 0.009, 0.004], dark);
     eyes.oval([iris[0] - 0.004, iris[1] + 0.004, iris[2] + 0.009], [0.0024, 0.0024, 0.0015], '#ffedbc');
     for (const v of [0, 1])
       eyes.line(
@@ -217,13 +224,21 @@ function simian(six: boolean) {
       '#381811',
       0.22,
     );
+    if (!six) {
+      // Short copper filaments under the cheek and at the corners of the muzzle.
+      for (let k = 0; k < 55; k++) {
+        const u = 0.085 + (0.035 * (k % 11)) / 10,
+          y = -0.12 + 0.011 * Math.floor(k / 11) + 0.004 * sin(k * 3.1);
+        strand(at(u, y), at(u + 0.004, y - 0.008, 0.003), at(u + 0.011, y - 0.019, 0.003), 0.00087, 0.4);
+      }
+    }
     for (let k = 0; k < 68; k++) {
       const x = 0.021 + 0.097 * rand(),
-        y = 0.033 + x * 0.33 + rand() * 0.017;
+        y = (six ? 0.033 : 0.039) + x * (six ? 0.33 : 0.174) + rand() * 0.017;
       b.line(
-        series(4, (t) => at(x + 0.037 * t, y + 0.02 * t, 0.005 + 0.003 * sin(PI * t))),
+        series(4, (t) => at(x + 0.037 * t, y + (six ? 0.02 : 0.009) * t, 0.005 + 0.003 * sin(PI * t))),
         0.0016,
-        hair[k % 3 === 0 ? 1 : 0],
+        six ? hair[k % 3 === 0 ? 1 : 0] : k % 4 ? '#4d1b12' : '#783c18',
         0.06,
         4,
       );
@@ -264,14 +279,14 @@ function simian(six: boolean) {
         a = 0.67 + rand() * 2.47,
         x = radius(y) * sin(a);
       const z = cos(a) < 0 ? 0.178 * cos(a) : surface(x, y);
-      const len = (six ? 0.088 : 0.068) * (0.6 + 0.72 * rand()),
+      const len = (six ? 0.088 : 0.041) * (0.6 + 0.72 * rand()),
         slope = -1.37 + 1.77 * t + 0.32 * rand();
       const X = s * x;
       strand(
         [X, y, z],
         [X + s * len * 0.81, y + len * (slope - 0.15), z + 0.019 + rand() * 0.029],
         [X + s * len * (0.54 + rand() * 0.45), y + 1.33 * len * slope, z - len * (0.41 + rand())],
-        0.0012 + 0.0047 * rand(),
+        0.0012 + (six ? 0.0047 : 0.0027) * rand(),
         rand(),
       );
     }
@@ -283,7 +298,7 @@ function simian(six: boolean) {
         [x * s, y, z],
         [s * x * 1.5, y + 0.139, z + 0.017],
         [s * x * (six ? 1.83 : 1.23), y + (six ? 0.257 : 0.159) * (0.56 + rand() * 0.61), z - 0.239],
-        0.004 + 0.002 * rand(),
+        (six ? 0.004 : 0.0022) + 0.002 * rand(),
         rand(),
       );
     }
@@ -295,7 +310,7 @@ function simian(six: boolean) {
       strand(
         [x * s, y, z],
         [x * s * 1.25, y - 0.059, z + 0.021],
-        [x * s * 1.53, y - (six ? 0.033 : 0.058) - rand() * 0.038, z - 0.071],
+        [x * s * 1.53, y - (six ? 0.033 : 0.018) - rand() * (six ? 0.038 : 0.021), z - 0.071],
         0.002 + rand() * 0.003,
         rand() * 0.76,
       );
@@ -345,10 +360,26 @@ function simian(six: boolean) {
         [0.079, 0.204],
         [0.009, 0.28],
       ],
-      brass,
+      '#a7091d',
     );
+    for (let i = 0; i < 12; i++) {
+      const a = (i * tau) / 12;
+      b.line(
+        [
+          [0.126 * sin(a), 0.28, 0.126 * cos(a)],
+          [0.148 * sin(a), 0.365, 0.148 * cos(a)],
+          [0.062 * sin(a), 0.42, 0.062 * cos(a)],
+          [0, 0.47, 0],
+        ],
+        0.006,
+        gold,
+      );
+      b.oval([0.145 * sin(a), 0.366, 0.145 * cos(a)], [0.021, 0.027, 0.021], i % 2 ? edge : '#bc1226');
+    }
+    b.oval([0, 0.474, 0], [0.042, 0.042, 0.042], gold);
+    b.oval([0, 0.526, 0], [0.044, 0.05, 0.044], '#c61325');
     for (let k = 0; k < 4; k++) b.hoop([0, 0.244 + k * 0.044, 0], 0.127, 0.009, edge, true);
-    b.gem(0, 0.314, 0.159, 0.043, 0.072, '#af1421');
+    b.gem(0, 0.314, 0.197, 0.043, 0.072, '#af1421');
     for (let k = -4; k <= 4; k++)
       b.blade(
         [0.032 * k, 0.183, 0.193 - 0.022 * abs(k)],
@@ -404,10 +435,11 @@ function simian(six: boolean) {
   head.add(b.piece(six ? 'six-ears' : 'golden-mane', 0.18), open, closed);
   return {
     head,
-    update(t: number, sleep: number, jump: number) {
+    update(t: number, sleep: number, jump: number, court: boolean) {
       closed.visible = sleep > 0.4 || t % 5.3 < 0.086;
       open.visible = !closed.visible;
       crests.forEach((n, j) => {
+        n.visible = six || !court;
         n.rotation.x = -0.046 * sin(t * 2.32 + j * 0.46) - 0.19 * jump;
         n.rotation.z = 0.042 * sin(t * 1.62 + j * 0.38);
       });
@@ -415,7 +447,7 @@ function simian(six: boolean) {
   };
 }
 function mantle(six: boolean) {
-  const cloth = six ? '#132134' : '#670912',
+  const cloth = six ? '#132134' : '#ac1022',
     lining = six ? '#080f29' : '#480812';
   const cape = new Forge();
   const hem = (u: number, v: number): Pt => {
@@ -532,6 +564,370 @@ export function armourLoader() {
   return new GLTFLoader().setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? MeshoptDecoder() : MeshoptDecoder);
 }
 export const armourFiles = ['hero-qiangwang', 'wanderer-yinjia'];
+// Opera-cut split robe. Anchor each panel to the actual joints, so a raised
+// knee can pass in front of the waist instead of stretching a skirt across it.
+function pilgrimCostume() {
+  const root = new T.Group(),
+    sash = new Forge(),
+    shoulders = new Forge();
+  const red = '#b51327',
+    wine = '#771122',
+    saffron = '#eb9732',
+    thread = '#ffd575';
+  function braid(b: Forge, y: number, w: number, d: number, z = 0, thickness = 0.007, c = thread) {
+    b.line(
+      series(41, (t) => [w * sin(t * tau), y, z + d * cos(t * tau)]),
+      thickness,
+      c,
+      1,
+      50,
+    );
+  }
+  function scroll(b: Forge, x: number, y: number, z: number, s: number, r: number) {
+    b.line(
+      series(24, (t) => {
+        const a = 2.61 * PI * t,
+          radius = r * (1 - 0.87 * t);
+        return [x + s * radius * sin(a), y + radius * cos(a), z - 0.003 * sin(a)];
+      }),
+      r * 0.104,
+      thread,
+      0.36,
+      32,
+    );
+  }
+  sash.loft(
+    [
+      [-0.21, 0.297, 0.217],
+      [-0.16, 0.358, 0.282],
+      [-0.06, 0.378, 0.303],
+      [0.06, 0.36, 0.287],
+      [0.13, 0.332, 0.276],
+    ],
+    wine,
+    42,
+  );
+  for (let j = 0; j < 4; j++) {
+    const y = -0.104 + 0.049 * j;
+    sash.loft(
+      [
+        [y, 0.364, 0.301],
+        [y + 0.034, 0.39, 0.31],
+        [y + 0.064, 0.363, 0.302],
+      ],
+      j % 2 ? red : '#9a1322',
+      48,
+      (p, a) => (p[1] += 0.026 * sin(2 * a + j * 0.38)),
+    );
+  }
+  sash.loft(
+    [
+      [-0.048, 0.38, 0.32],
+      [0.053, 0.38, 0.32],
+    ],
+    '#41121b',
+    40,
+  );
+  for (const y of [-0.05, 0.054]) braid(sash, y, 0.379, 0.322, 0, 0.009, gold);
+  for (const s of sides) {
+    for (let j = 1; j <= 5; j++) {
+      const a = j * 0.289;
+      sash.oval([s * 0.382 * sin(a), 0, 0.322 * cos(a)], [0.018, 0.021, 0.017], thread);
+    }
+    scroll(sash, s * 0.065, 0, 0.338, s, 0.05);
+  }
+  sash.hoop([0, 0, 0.333], 0.077, 0.014, gold);
+  sash.gem(0, 0, 0.336, 0.051, 0.072, '#229385');
+  for (const s of sides) {
+    for (let j = 0; j < 4; j++) {
+      const a = s * (0.27 + j * 0.27);
+      const x = 0.358 * sin(a),
+        z = 0.285 * cos(a);
+      sash.blade(
+        [x, -0.074, z],
+        [x * 1.06, -0.17, z * 1.09],
+        [x * 1.06, -0.26 + 0.023 * j, z * 1.08],
+        0.052,
+        j % 2 ? '#971225' : '#6b1421',
+      );
+      sash.line(
+        [
+          [x, -0.116, z + 0.017],
+          [x * 1.06, -0.17, z * 1.09 + 0.011],
+          [x * 1.06, -0.26 + 0.023 * j, z * 1.08],
+        ],
+        0.005,
+        gold,
+        0.26,
+      );
+    }
+  }
+  const belt = sash.piece('vermilion knot');
+  root.add(belt);
+  // Brocade shoulder cape with a scalloped edge, individual cords and gold embroidery.
+  const fall = (t: number, u: number): Pt => {
+    const a = t * tau,
+      r = 0.182 + 0.503 * u;
+    return [
+      sin(a) * r,
+      0.061 - u * u * (0.363 - 0.036 * cos(a) ** 2) - 0.028 * u ** 3 * cos(12 * a),
+      cos(a) * (0.178 + 0.311 * u) - 0.022 * u,
+    ];
+  };
+  shoulders.sheet(120, 15, fall, red);
+  for (const u of [0.26, 0.34, 0.845, 0.958, 0.998])
+    shoulders.line(
+      series(121, (t) => fall(t, u)),
+      u === 0.958 ? 0.017 : 0.007,
+      u === 0.958 ? gold : edge,
+      1,
+      150,
+    );
+  for (let j = 0; j < 12; j++) {
+    const a = j / 12;
+    for (const s of sides) {
+      const pattern = (t: number): Pt => {
+        const f = t * PI * 2.32;
+        const p = fall(a + s * (0.018 + 0.018 * (1 - t) * sin(f)), 0.647 + 0.19 * (1 - t) * cos(f));
+        p[1] += 0.012;
+        p[2] += 0.008 * cos(a * tau);
+        return p;
+      };
+      shoulders.line(series(24, pattern), 0.0075, thread, 0.25, 28);
+    }
+    const [x, y, z] = fall(a, 0.59);
+    shoulders.oval([x, y + 0.01, z], [0.018, 0.014, 0.019], gold);
+    const e = fall(a, 1);
+    shoulders.oval([e[0], e[1] - 0.032, e[2]], [0.022, 0.043, 0.019], thread);
+  }
+  shoulders.gem(0, -0.128, 0.422, 0.052, 0.085, '#9d0b24');
+  const capelet = shoulders.piece('cloud embroidered capelet', 0.23);
+  root.add(capelet);
+  const legs = sides.map((s) => {
+    const pants = new Forge(),
+      shin = new Forge(),
+      shoe = new Forge();
+    const pleat = (p: Pt, a: number, j: number) => {
+      const fold = 0.041 * sin(9 * a + 0.32 * j) + 0.014 * cos(17 * a - 0.57 * j);
+      p[0] *= 1 + fold;
+      p[2] *= 1 + fold;
+      p[1] += 0.016 * cos(3 * a + 0.44 * j);
+    };
+    pants.loft(
+      [
+        [-0.85, 0.012, 0.01],
+        [-0.814, 0.114, 0.109],
+        [-0.775, 0.173, 0.161],
+        [-0.703, 0.196, 0.187],
+        [-0.63, 0.216, 0.193],
+        [-0.586, 0.203, 0.197],
+        [-0.542, 0.218, 0.225],
+        [-0.46, 0.214, 0.224],
+        [-0.39, 0.215, 0.23],
+        [-0.24, 0.199, 0.208],
+        [-0.12, 0.201, 0.204],
+        [0.019, 0.197, 0.181],
+        [0.119, 0.172, 0.128],
+        [0.164, 0.01, 0.01],
+      ],
+      red,
+      48,
+      pleat,
+    );
+    // A narrow panel along the outside seam leaves the knee clear.
+    const panel = (u: number, v: number): Pt => {
+      const a = s * (0.99 + 0.56 * (2 * u - 1) + 0.11 * sin(v * PI));
+      const r = 0.221 + 0.023 * v + 0.006 * cos(u * PI * 6) + 0.018 * sin(v * PI);
+      return [r * sin(a), 0.083 - 0.796 * v + 0.077 * v ** 3 * (2 * u - 1) ** 2, r * cos(a)];
+    };
+    pants.sheet(20, 23, panel, wine);
+    for (const u of [0, 0.08, 0.92, 1])
+      pants.line(
+        series(26, (v) => panel(u, v)),
+        0.0065,
+        u === 0 || u === 1 ? gold : thread,
+      );
+    for (const v of [0.91, 0.981])
+      pants.line(
+        series(24, (u) => panel(u, v)),
+        0.008,
+        thread,
+      );
+    for (let i = 0; i < 3; i++)
+      for (const d of sides)
+        pants.line(
+          series(20, (t) => {
+            const f = t * PI * 2.39,
+              p = panel(0.5 + d * (0.166 + 0.163 * (1 - t) * sin(f)), 0.232 + i * 0.232 + 0.118 * (1 - t) * cos(f));
+            p[0] += 0.009 * s;
+            return p;
+          }),
+          0.008,
+          thread,
+          0.29,
+          25,
+        );
+    shin.loft(
+      [
+        [-0.51, 0.084, 0.093],
+        [-0.466, 0.131, 0.123],
+        [-0.422, 0.165, 0.148],
+        [-0.375, 0.149, 0.136],
+        [-0.341, 0.169, 0.152],
+        [-0.238, 0.186, 0.168],
+        [-0.173, 0.163, 0.155],
+        [-0.092, 0.18, 0.158],
+        [0.045, 0.158, 0.169],
+        [0.119, 0.04, 0.051],
+      ],
+      '#a60f27',
+      44,
+      pleat,
+    );
+    shin.loft(
+      [
+        [-0.709, 0.103, 0.098],
+        [-0.613, 0.104, 0.104],
+        [-0.46, 0.127, 0.123],
+        [-0.385, 0.149, 0.14],
+        [-0.36, 0.156, 0.16],
+      ],
+      '#721728',
+      36,
+    );
+    for (const [y, r] of [
+      [-0.36, 0.164],
+      [-0.39, 0.16],
+      [-0.488, 0.134],
+      [-0.596, 0.114],
+      [-0.619, 0.112],
+    ])
+      braid(shin, y, r, r, 0, 0.009, gold);
+    for (const d of sides) scroll(shin, d * 0.047, -0.538, 0.119, d, 0.045);
+    shoe.loft(
+      [
+        [-0.228, 0.091, 0.253, 0.082],
+        [-0.209, 0.119, 0.281, 0.084],
+        [-0.163, 0.124, 0.287, 0.084],
+        [-0.131, 0.117, 0.28, 0.084],
+      ],
+      '#341b1a',
+      44,
+    );
+    shoe.loft(
+      [
+        [-0.161, 0.125, 0.284, 0.084],
+        [-0.127, 0.123, 0.287, 0.085],
+        [-0.071, 0.115, 0.253, 0.071],
+        [-0.027, 0.113, 0.17, 0.024],
+        [0.045, 0.109, 0.117],
+        [0.089, 0.103, 0.098],
+      ],
+      saffron,
+      44,
+    );
+    shoe.loft(
+      [
+        [-0.134, 0.129, 0.254, 0.09],
+        [-0.062, 0.114, 0.241, 0.071],
+        [0.025, 0.116, 0.135, 0.013],
+        [0.068, 0.114, 0.122],
+      ],
+      wine,
+    );
+    for (const d of sides) {
+      for (let i = 0; i < 3; i++) {
+        const z = 0.075 + 0.062 * i;
+        shoe.line(
+          [
+            [d * 0.116, -0.041 - 0.013 * i, z - 0.062],
+            [d * 0.121, -0.095, z],
+            [d * 0.117, -0.121, z + 0.048],
+          ],
+          0.008,
+          thread,
+          0.36,
+        );
+      }
+    }
+    braid(shoe, -0.16, 0.126, 0.286, 0.084, 0.012, edge);
+    shoe.line(
+      [
+        [0, -0.11, 0.314],
+        [0, -0.089, 0.35],
+        [0, -0.052, 0.375],
+        [0, -0.036, 0.351],
+      ],
+      0.035,
+      gold,
+      0.19,
+    );
+    for (const d of sides)
+      shoe.line(
+        [
+          [d * 0.038, 0.056, 0.105],
+          [d * 0.065, -0.04, 0.143],
+          [d * 0.055, -0.091, 0.263],
+          [0, -0.088, 0.342],
+        ],
+        0.01,
+        thread,
+        0.21,
+      );
+    // Tonal damask folded into the silk, without adding a texture fetch.
+    for (const cloth of [pants, shin]) {
+      for (let i = 0; i < cloth.pos.length; i += 3) {
+        if (cloth.colors[i + 1] > 0.05) continue;
+        const u = Math.atan2(cloth.pos[i], cloth.pos[i + 2]),
+          y = cloth.pos[i + 1];
+        const k = 0.91 + 0.072 * sin(24 * u + 5 * y) + 0.062 * cos(12 * u + 21 * y) * cos(39 * y);
+        for (let j = i; j < i + 3; j++) cloth.colors[j] *= k;
+      }
+    }
+    const thigh = pants.piece('split silk robe', 0.09),
+      calf = shin.piece('gilded gaiter', 0.13),
+      foot = shoe.piece('cloud boot', 0.25);
+    // The cave plinth gets little directional light. Keep the planted sole readable.
+    if (s < 0) {
+      const patch = new T.RingGeometry(0, 1, 36, 6);
+      const rgba = [];
+      const p = patch.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const r = Math.hypot(p.getX(i), p.getY(i));
+        rgba.push(0.024, 0.019, 0.026, 0.78 * (1 - T.MathUtils.smoothstep(r, 0.42, 1)));
+      }
+      patch.setAttribute('color', new T.Float32BufferAttribute(rgba, 4));
+      const shadow = new T.Mesh(
+        patch,
+        new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
+      );
+      shadow.name = 'planted sole';
+      shadow.rotation.x = -PI / 2;
+      shadow.scale.set(0.256, 0.46, 1);
+      shadow.position.set(0, -0.228, 0.071);
+      foot.add(shadow);
+    }
+    root.add(thigh, calf, foot);
+    return { thigh, calf, foot };
+  });
+  const down = V(0, -1, 0),
+    axis = V(0, 0, 0);
+  function dress(i: number, hip: T.Vector3, knee: T.Vector3, ankle: T.Vector3, toe: T.Vector3) {
+    const { thigh, calf, foot } = legs[i];
+    thigh.position.copy(hip);
+    thigh.quaternion.setFromUnitVectors(down, axis.subVectors(knee, hip).normalize());
+    calf.position.copy(knee);
+    calf.quaternion.setFromUnitVectors(down, axis.subVectors(ankle, knee).normalize());
+    foot.position.copy(ankle);
+    axis.subVectors(toe, ankle);
+    foot.rotation.y = Math.atan2(axis.x, axis.z);
+  }
+  return { root, dress, belt, capelet, sole: legs[0].foot.children[0] };
+}
+
+const staffPitch = -1.11,
+  staffRoll = 0.233,
+  identity = new T.Quaternion();
 function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
   const body = g.scene,
     mesh = body.getObjectByProperty('isSkinnedMesh', true) as T.SkinnedMesh;
@@ -548,6 +944,7 @@ function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
     const a = idx.getX(i),
       b = idx.getX(i + 1),
       c = idx.getX(i + 2);
+    if (!six && Math.min(heights[a], heights[b], heights[c]) < 0.504) continue;
     if (Math.max(heights[a], heights[b], heights[c]) < (six ? 0.817 : 0.802)) triangles.push(a, b, c);
   }
   geo.setIndex(triangles);
@@ -582,6 +979,9 @@ function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
   mat.customProgramCacheKey = () => (six ? 'moon-silk' : 'ember-gold');
   const rig = new T.Group();
   rig.add(body);
+  const robes = six ? null : pilgrimCostume();
+  if (robes) rig.add(robes.root);
+  const joints = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)];
   const mixer = new T.AnimationMixer(body);
   mixer.clipAction(g.animations[0]).play();
   mixer.setTime(0.672);
@@ -611,6 +1011,7 @@ function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
       const rest = node.getWorldQuaternion(new T.Quaternion());
       return {
         node,
+        tip,
         aim(x: number, y: number, z: number) {
           node.parent!.getWorldQuaternion(inv).invert();
           node.quaternion
@@ -631,11 +1032,16 @@ function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
   });
   const hand = bone('RightHand'),
     index = bone('RightHandIndex1');
+  const handRest = hand.quaternion.clone(),
+    knuckles = V(0, 0, 0),
+    target = V(0, 0, 0);
+  const pinky = bone('RightHandPinky1'),
+    thumb = bone('RightHandThumb3');
   const height = Math.min(...limbs.map((l) => l.foot.node.getWorldPosition(v).y));
   const wrist = V(0, 0, 0),
     collar = V(0, 0, 0);
   // Solve in actor space. The hip lowering follows actual femur lengths, including the different builds.
-  function pose(t: number, sleep: number, hit: number, jump: number, lean: number, stride: number) {
+  function pose(t: number, sleep: number, hit: number, jump: number, lean: number, stride: number, perch: number) {
     const parent = rig.parent;
     rig.parent = null;
     try {
@@ -651,11 +1057,44 @@ function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
       for (const { s, arm, fore, thigh, shin, foot } of limbs) {
         const a = 0.19 + 0.34 * hit + 1.28 * sleep + 0.41 * jump + 0.36 * s * stride;
         const k = 0.156 + 0.18 * hit + 0.26 * jump - 0.14 * sleep - 0.22 * s * stride;
-        thigh.aim(s * (0.218 + 0.14 * sleep), -cos(a), sin(a) + s * (six ? 0.185 : 0.09) * (1 - sleep));
-        shin.aim(s * 0.079, -cos(k), -sin(k));
-        foot.aim(s * 0.195, -0.58, 1);
+        if (perch > 0) {
+          const L = T.MathUtils.lerp,
+            raised = s > 0;
+          thigh.aim(
+            L(s * 0.218, raised ? -0.081 : 0.126, perch),
+            L(-cos(a), raised ? 0.31 + 0.025 * sin(t * 1.8) : -1, perch),
+            L(sin(a) + s * 0.09, raised ? 1 : 0.036, perch),
+          );
+          shin.aim(
+            L(s * 0.079, raised ? -0.82 : 0.131, perch),
+            L(-cos(k), raised ? -0.89 : -1, perch),
+            L(-sin(k), raised ? 0.15 : -0.045, perch),
+          );
+          foot.aim(L(s * 0.195, raised ? -0.98 : -0.12, perch), -0.58, L(1, raised ? 0.28 : 1, perch));
+        } else {
+          thigh.aim(s * (0.218 + 0.14 * sleep), -cos(a), sin(a) + s * (six ? 0.185 : 0.09) * (1 - sleep));
+          shin.aim(s * 0.079, -cos(k), -sin(k));
+          foot.aim(s * 0.195, -0.58, 1);
+        }
+        if (robes)
+          robes.dress(
+            s < 0 ? 0 : 1,
+            thigh.node.getWorldPosition(joints[0]),
+            shin.node.getWorldPosition(joints[1]),
+            foot.node.getWorldPosition(joints[2]),
+            foot.tip.getWorldPosition(joints[3]),
+          );
         bottom = Math.min(bottom, foot.node.getWorldPosition(v).y);
-        if (s < 0) {
+        if (perch > 0) {
+          const L = T.MathUtils.lerp;
+          if (s < 0) {
+            arm.aim(L(-0.565, -0.568, perch), L(-0.933, -1.09 + 0.067 * sin(t * 1.8), perch), L(0.19, 0.72, perch));
+            fore.aim(L(-0.183, 0.033, perch), L(0.37, 0.51 + 0.046 * sin(t * 1.8), perch), 0.946);
+          } else {
+            arm.aim(L(0.451, -0.05, perch), L(-0.952, -0.693, perch), L(0.05, 0.99, perch));
+            fore.aim(L(0.016, -1, perch), L(-0.96, 0.255, perch), L(0.37, 0.367, perch));
+          }
+        } else if (s < 0) {
           arm.aim(-0.565 + 0.397 * hit, -0.933 + 0.371 * hit, 0.19 + 0.89 * hit);
           fore.aim(-0.183 + 0.32 * hit, 0.37 - 0.692 * hit - 0.51 * sleep + (six ? -0.37 : 0), 0.946);
         } else {
@@ -663,9 +1102,27 @@ function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
           fore.aim(0.016 - 0.67 * sleep, -0.96 + 0.82 * sleep, 0.37 + 0.48 * sleep + 0.16 * stride);
         }
       }
+      if (robes) {
+        robes.sole.visible = perch > 0.99;
+        hip.getWorldPosition(robes.belt.position);
+        robes.belt.position.y += 0.086;
+        neck.getWorldPosition(robes.capelet.position);
+        robes.capelet.rotation.set(0.23 * hit + 0.14 * sleep + breath, yaw, breath);
+      }
       rig.position.y = height - bottom;
       neck.getWorldPosition(collar);
+      hand.quaternion.copy(handRest);
       hand.getWorldPosition(wrist).lerp(index.getWorldPosition(v), 0.87);
+      if (perch > 0) {
+        // Roll the wrist with the staff. Keep the shaft inside the grip, between thumb and knuckles.
+        knuckles.subVectors(index.getWorldPosition(joints[0]), pinky.getWorldPosition(joints[1])).normalize();
+        target.set(0, 1, 0).applyEuler(e.set(staffPitch, 0, staffRoll));
+        hand.parent!.getWorldQuaternion(inv).invert();
+        q.setFromUnitVectors(knuckles.applyQuaternion(inv), target.applyQuaternion(inv));
+        hand.quaternion.premultiply(q.slerp(identity, 1 - perch));
+        knuckles.copy(index.getWorldPosition(joints[0])).lerp(pinky.getWorldPosition(joints[1]), 0.5);
+        wrist.lerp(knuckles.lerp(thumb.getWorldPosition(v), 0.47), perch);
+      }
       return { wrist, collar, yaw };
     } finally {
       rig.parent = parent;
@@ -754,14 +1211,20 @@ export function monkeyKing(six: boolean) {
       request();
       return;
     }
-    const { wrist, collar, yaw } = skin.pose(t, sleep, hit, jump, lean, stride);
+    const court = !six && reach === 0;
+    const perch = court ? T.MathUtils.smoothstep(1 - sleep, 0, 0.99) : 0;
+    const { wrist, collar, yaw } = skin.pose(t, sleep, hit, jump, lean, stride, perch);
     wrap.position.copy(collar);
     wrap.rotation.y = yaw;
     face.head.position.copy(collar);
     face.head.position.y += 0.208;
     face.head.position.z += 0.067;
-    face.head.rotation.set(0.123 + 0.271 * sleep + 0.01 * sin(t * 1.5), look + 0.37 * yaw, 0.116 * sleep);
-    face.update(t, sleep, jump);
+    face.head.rotation.set(
+      0.123 - 0.084 * perch + 0.271 * sleep + 0.01 * sin(t * 1.5),
+      look + 0.37 * yaw,
+      0.116 * sleep,
+    );
+    face.update(t, sleep, jump, court);
     cape.root.position.copy(collar);
     cape.root.position.z -= 0.109;
     cape.root.rotation.y = yaw;
@@ -774,6 +1237,7 @@ export function monkeyKing(six: boolean) {
         (six ? 0.129 : -0.084) * (1 - hit) + 0.21 * sleep - 0.77 * hit,
       ),
     );
+    if (perch > 0) grip.quaternion.slerp(aim.setFromEuler(e.set(staffPitch, 0, staffRoll)), perch);
     if (contact > 0) {
       dir
         .set(0, 4.26 / root.scale.y, reach / root.scale.z)
@@ -788,7 +1252,8 @@ export function monkeyKing(six: boolean) {
         : vertical < -0.01
           ? (wrist.y - 0.012) / -vertical - 2.26
           : 0;
-    staff.position.y = reach === 0 ? travel : vertical > 0 ? Math.max(0, travel) : Math.min(0, travel);
+    staff.position.y =
+      reach === 0 ? T.MathUtils.lerp(travel, 0.43, perch) : vertical > 0 ? Math.max(0, travel) : Math.min(0, travel);
   }
   return {
     root,
