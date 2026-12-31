@@ -138,6 +138,13 @@ for (const [i, file] of armourFiles.entries()) {
       pos = (name: string) => sun.getObjectByName(name)!.getWorldPosition(new Vector3());
     const crest = sun.getObjectByName('wind-swept crest')!;
     assert.ok(sun.getObjectByName('cloud embroidered capelet'));
+    scene.update(1, kings[0].x, kings[0].z, at(20, 16));
+    sun.updateMatrixWorld(true);
+    const sole = pos('planted sole');
+    assert.ok(sole.y > groundHeight(sole.x, sole.z) + 0.038, 'wet cave floor must clear the sole');
+    assert.ok(Math.abs(sole.y - 1.1045) < 0.015, 'boot planted on the throne steps');
+    sun.position.set(0, 0, 0);
+    sun.rotation.y = 0;
     for (let j = 0; j <= 60; j++) {
       actor.pose(j / 6, 0);
       sun.updateMatrixWorld(true);

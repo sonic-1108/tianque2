@@ -34,7 +34,9 @@ export function caveGround(x: number, z: number, h: number) {
   const floor = 1 - 6 * (1 - smooth((pool - 5) / 6));
   const foot = 10 + 11 * w;
   const sides = smooth((u - foot) / 11),
-    end = smooth((z - 299) / 14);
+    // The 4 m terrain grid interpolates the back wall into the throne at z=297.55.
+    // Keep only its central footing level through the next vertex row.
+    end = smooth((z - 299) / 14) * Math.max(smooth((u - 4) / 4), smooth((z - 300) / 4));
   const crest = 38 + 4 * Math.sin(z * 0.26 + x * 0.42) + 2 * Math.cos(z * 0.12 + x * 0.73);
   const canyon = floor + (crest - floor) * Math.max(sides, end) * smooth((z - 232) / 19);
   const target = canyon - (1 - smooth((z - 230) / 14)) * 7;
