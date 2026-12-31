@@ -1,4 +1,4 @@
-import {seaVisit, processionShot} from '../../src/game/seaVisit';
+import {seaVisit, seaStart, seaLead, processionShot} from '../../src/game/seaVisit';
 import { bullPatrol } from '../../src/game/bullPatrol';
 import { trackingShot } from '../../src/render/duel';
 import { celestialScene } from '../../src/render/celestialScene';
@@ -396,8 +396,8 @@ if (typeof document !== 'undefined') {
     controls.update();
     const patrolTime = 3 + (t-showAt)%31;
     const start = Date.UTC(2026,0,1,12);
-    const elapsed = (t-showAt)%120;
-    const preview = current === 47 ? start+(elapsed-60)*1000 : current === 39 ? start + ((t-showAt)%900)*1000
+    const elapsed = (t-showAt)%(seaLead+60);
+    const preview = current === 47 ? start+(elapsed-seaLead)*1000 : current === 39 ? start + ((t-showAt)%900)*1000
       : current === 37 ? start + patrolTime*1000
       : Date.UTC(2026,0,1,current === 35 ? 10 : 12, 15);
     const bull = current === 37 ? bullPatrol(preview) : null;
@@ -407,13 +407,13 @@ if (typeof document !== 'undefined') {
       controls.target.set(bull.x,controls.target.y,bull.z);
       controls.update();
     }
-    if (autoTrack && current===47 && elapsed<60) {
-      const shot = processionShot(seaVisit(3540+elapsed)!,camera.aspect);
+    if (autoTrack && current===47 && elapsed<seaLead) {
+      const shot = processionShot(seaVisit(seaStart+elapsed)!,camera.aspect);
       camera.position.set(shot.x,shot.y,shot.z);
       controls.target.set(shot.tx,shot.ty,shot.tz);
       controls.update();
     } else if (autoTrack) {
-      const shot = trackingShot(current===47 ? elapsed-60 : (t-showAt)%900, camera.aspect);
+      const shot = trackingShot(current===47 ? elapsed-seaLead : (t-showAt)%900, camera.aspect);
       camera.position.set(shot.x,shot.y,shot.z);
       controls.target.set(540,shot.aim,365);
       controls.update();

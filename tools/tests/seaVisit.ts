@@ -5,7 +5,15 @@ import { groundHeight } from '../../src/game/world';
 import { armourLoader } from '../../src/render/monkeyKings';
 import { seaFiles, seaProcession } from '../../src/render/seaProcession';
 
-assert.equal(seaVisit(3539.99), null);
+assert.equal(seaVisit(3419.99), null);
+assert.equal(seaVisit(3420)?.label, '覆海蛟龙 · 破水');
+assert.equal(seaVisit(3495)?.speed, 0);
+assert.equal(seaVisit(3535)?.speed, 0);
+assert.equal(seaVisit(3569.99)?.label, '龙王赴擂');
+assert.equal(seaVisit(3570)?.label, '龙王候战');
+assert.equal(seaVisit(3570)?.x, 524);
+assert.equal(seaVisit(3599.99)?.x, 524);
+assert.equal(seaVisit(0)?.label, '龙王观战');
 assert.equal(seaVisit(960), null);
 assert.equal(seaVisit(900)?.leaving, true);
 assert.equal(seaVisit(0)?.x, 524);
@@ -22,10 +30,10 @@ for (const [i, file] of seaFiles.entries()) {
 }
 const [serpent, king] = visitor.root.children;
 let previous = 452;
-for (let j = 0; j <= 600; j++) {
-  const sec = (3540 + j / 10) % 3600;
+for (let j = 0; j <= 1800; j++) {
+  const sec = (3420 + j / 10) % 3600;
   const v = seaVisit(sec)!;
-  const back = seaVisit(960 - j / 10);
+  const back = seaVisit(960 - v.u);
   if (back) assert.ok(Math.abs(v.x - back.x) < 1e-6 && Math.abs(v.z - back.z) < 1e-6);
   assert.ok(v.x >= previous && v.x - previous < 0.22);
   previous = v.x;

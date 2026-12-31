@@ -2,7 +2,7 @@ import * as T from 'three';
 import type { GLTF } from 'three-stdlib';
 import { Forge, series, type Pt } from './royalFigures';
 import { V } from './landmarkBatch';
-import { ease, type SeaVisit } from '../game/seaVisit';
+import { ease, seaLead, type SeaVisit } from '../game/seaVisit';
 import { arena } from '../game/celestials';
 import { choreography } from './duel';
 const { sin, cos, PI } = Math;
@@ -233,15 +233,17 @@ export function makeSeaKing(g: Pick<GLTF, 'scene' | 'animations'>) {
   root.name = '覆海龙王';
   function pose(v: SeaVisit) {
     const { x, y, z, t, speed, leaving, distance, yaw, man } = v;
-    const cycle = (leaving ? 64 - distance : distance) / 6.4;
-    idle.time = (t + 60) % idle.getClip().duration;
+    // Shorten the inbound stride as he slows for the procession.
+    const cycle = leaving ? (64 - distance) / 6.4 : distance / 2.56;
+    idle.time = (t + seaLead) % idle.getClip().duration;
     walk.time = (cycle % 1) * walk.getClip().duration;
-    walk.setEffectiveWeight(speed);
-    idle.setEffectiveWeight(1 - speed);
+    const weight = leaving ? speed : speed * 0.48;
+    walk.setEffectiveWeight(weight);
+    idle.setEffectiveWeight(1 - weight);
     bones.Head.quaternion.copy(baseHead);
     mixer.update(0);
     baseHead.copy(bones.Head.quaternion);
-    let turn = 0.085 * sin(1.36 * t),
+    let turn = 0.085 * sin(1.36 * t) + v.survey * (0.39 + 0.21 * sin(0.62 * t)),
       pitch = 0.027 * sin(1.82 * t);
     if (!v.arriving && !leaving) {
       const {

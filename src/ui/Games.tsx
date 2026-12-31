@@ -231,7 +231,7 @@ function GateList({ sim, from, onClose }: { sim: Sim; from: string; onClose: () 
   const n = GATES.filter((g) => lit(sim, g)).length;
   return (
     <Frame title={`传送阵 · ${here?.name ?? ''}`} onClose={onClose}>
-      <p className="game-note">星轮台每整点斗法 15 分钟。提前一分钟到场，按 Y 看覆海蛟龙出水化形。牛魔王全天巡山，按 M 查看位置。景点可直接前往，虚空领地传送至入口，入境需 30 级。已点亮 {n} / {GATES.length} 座。走到一座传送阵附近，它就会亮起来。选一座亮着的，一阵白光就到。</p>
+      <p className="game-note">星轮台每整点斗法 15 分钟。每小时 57 分到星轮台西岸，按 Y 看覆海蛟龙出水化形，59 分 30 秒抵达擂台。牛魔王全天巡山，按 M 查看位置。景点可直接前往，虚空领地传送至入口，入境需 30 级。已点亮 {n} / {GATES.length} 座。走到一座传送阵附近，它就会亮起来。选一座亮着的，一阵白光就到。</p>
       <div className="board-list gate-list">
         {[...GATES].sort((a,b)=>Number(b.area==='景点')-Number(a.area==='景点')).map((g) => {
           const on = lit(sim, g), me = g.id === from;

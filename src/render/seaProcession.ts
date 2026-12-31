@@ -3,7 +3,7 @@ import type { GLTF } from 'three-stdlib';
 import { buildSerpent, type SerpentBody } from './GiantSerpent';
 import { armourLoader } from './monkeyKings';
 import { makeSeaKing } from './seaKing';
-import { ease, seaVisit, waveHeight, type SeaVisit } from '../game/seaVisit';
+import { ease, seaStart, seaVisit, waveHeight, type SeaVisit } from '../game/seaVisit';
 import { WATER_Y } from '../game/world';
 import { Forge, series } from './royalFigures';
 const { sin, cos, PI } = Math,
@@ -209,7 +209,7 @@ export function seaProcession() {
     root.visible = false;
     if (closed || Math.hypot(x - 498, z - 360) > 175) return;
     const v = seaVisit(second);
-    if (!v && second < 3525) return;
+    if (!v && second < seaStart - 15) return;
     request(1);
     if (!v || v.arriving || v.leaving || second > 885) request(0);
     if (!v) return;
