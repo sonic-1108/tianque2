@@ -21,7 +21,7 @@ export function Falls({ sim }: { sim: Sim }) {
   useFrame(({ camera }) => {
     const [x, , z] = sim.player.pos;
     valley.divine.root.visible = sim.indoor < 0;
-    if (valley.divine.root.visible) valley.divine.update(sim.time, x, z);
+    if (valley.divine.root.visible) valley.divine.update(sim.time, x, z, Date.now(), sim.dialog === sim.kingIds[1] ? sim.bullLineAt : 0);
     valley.stalls.root.visible = sim.indoor < 0;
     if (valley.stalls.root.visible) valley.stalls.update(sim.time, x, z);
     valley.east.root.visible = sim.indoor < 0;

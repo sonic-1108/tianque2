@@ -1,3 +1,4 @@
+import { bullPatrol } from '../../src/game/bullPatrol';
 import { trackingShot } from '../../src/render/duel';
 import { celestialScene } from '../../src/render/celestialScene';
 import { voidTemple } from '../../src/render/voidTemple';
@@ -66,7 +67,7 @@ const views = [
   [779.58, 1.78, 261.27, 779, 1.72, 263.3],
   [784, 3.36, 289.11, 784, 4.24, 297.55],
   [784, 4.15, 285.5, 784, 4.55, 297.55],
-  [520, 6.15, 279.55, 520, 6.76, 286],
+  [522, 6.35, 277.6, 520, 6.58, 286],
   [-780, 25.87, 191.92, -780, 27.68, 200],
   [540, 10.5, 348.8, 540, 9.3, 365],
   [17500, 7, 14521, 17500, 8, 14490],
@@ -219,7 +220,7 @@ if (typeof document !== 'undefined') {
   controls.addEventListener('start',()=>{autoTrack=false});
   function show(n: number) {
     autoTrack = n === 39;
-    if (n === 15 || n === 10 || n === 39) showAt = last;
+    if (n === 15 || n === 10 || n === 37 || n === 39) showAt = last;
     current = n;
     const offset = sun.position.clone().sub(sun.target.position);
     if (n >= 16) sun.target.position.fromArray(views[n], 3);
@@ -335,7 +336,7 @@ if (typeof document !== 'undefined') {
     },
     true,
   );
-  show(36);
+  show(37);
   renderer.setAnimationLoop((ms) => {
     const t = ms * 0.001,
       dt = Math.min(0.05, t - last);
@@ -389,15 +390,27 @@ if (typeof document !== 'undefined') {
       }
     }
     controls.update();
-    const preview = current === 39 ? Date.UTC(2026,0,1,12,0) + ((t-showAt)%900)*1000
-      : Date.UTC(2026,0,1,current === 37 ? 4 : current === 35 ? 10 : 12, 15);
+    const patrolTime = 3 + (t-showAt)%31;
+    const start = Date.UTC(2026,0,1,12);
+    const preview = current === 39 ? start + ((t-showAt)%900)*1000
+      : current === 37 ? start + patrolTime*1000
+      : Date.UTC(2026,0,1,current === 35 ? 10 : 12, 15);
+    const bull = current === 37 ? bullPatrol(preview) : null;
+    if (bull) {
+      camera.position.x += bull.x-controls.target.x;
+      camera.position.z += bull.z-controls.target.z;
+      controls.target.set(bull.x,controls.target.y,bull.z);
+      controls.update();
+    }
     if (autoTrack) {
       const shot = trackingShot((t-showAt)%900, camera.aspect);
       camera.position.set(shot.x,shot.y,shot.z);
       controls.target.set(540,shot.aim,365);
       controls.update();
     }
-    divine.update(t, camera.position.x, camera.position.z, preview);
+    if (bull && patrolTime >= 13 && patrolTime < 18) {
+      divine.update(t,bull.x+1.6,bull.z-2,preview,start+13000);
+    } else divine.update(t, camera.position.x, camera.position.z, preview);
     temple.root.visible = current === 40;
     if (temple.root.visible) temple.update(t);
     stalls.update(t, camera.position.x, camera.position.z);

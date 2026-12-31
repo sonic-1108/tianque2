@@ -71,9 +71,14 @@ export function bullPatrol(ms = Date.now()) {
     walk < 1 ? (speed * walk * walk) / 2 : left < 1 ? l.length - (speed * left * left) / 2 : speed * (walk - 0.5);
   let yaw = l.yaw(d);
   if (t < pause) {
-    const incoming = prev.yaw(prev.length),
-      delta = yaw - incoming;
-    const f = Math.min(1, t / 2.5);
+    // Face the doorway, the peach trees, the duel or the sword forest before moving on.
+    const landmark = [den, grove, arena, blades][i],
+      here = l.point(0);
+    const facing = i === 0 ? Math.PI : Math.atan2(landmark.x - here.x, landmark.z - here.z);
+    const leaving = t > pause - 2.5;
+    const incoming = leaving ? facing : prev.yaw(prev.length);
+    const delta = (leaving ? yaw : facing) - incoming;
+    const f = Math.min(1, (leaving ? t - pause + 2.5 : t) / 2.5);
     yaw = incoming + Math.atan2(Math.sin(delta), Math.cos(delta)) * f * f * (3 - 2 * f);
   }
   const motion = Math.min(1, walk, left);
@@ -81,6 +86,9 @@ export function bullPatrol(ms = Date.now()) {
   return {
     ...l.point(d),
     yaw,
+    stop: i,
+    elapsed: t,
+    motion,
     lift: motion * Math.cos(cycle),
     stride: ((motion * 2) / Math.PI) * Math.asin(Math.sin(cycle)),
     place: t < pause ? l.from : l.to,

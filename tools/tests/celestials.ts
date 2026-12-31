@@ -7,7 +7,7 @@ import { Sim } from '../../src/game/sim';
 import { GATES, gateAt, lit, travel } from '../../src/game/gates';
 import { ROOMS, roomExit } from '../../src/game/interiors';
 import { audience, kings, scenicGates, arena, voidDoor } from '../../src/game/celestials';
-import { answer, riddle } from '../../src/game/royalVisit';
+import { answer, riddle, bullLines } from '../../src/game/royalVisit';
 import { bullPatrol, patrolSeconds } from '../../src/game/bullPatrol';
 import { worldRocks } from '../../src/game/rocks';
 import { groundHeight, inBuilding, TREES } from '../../src/game/world';
@@ -216,6 +216,30 @@ for (let i = 0; i <= patrolSeconds * 10; i++) {
   }
 }
 assert.equal(stops.size, 4);
+{
+  const bull = scene.actors[1].root,
+    gaze = bull.getObjectByName('bull gaze')!,
+    jaw = bull.getObjectByName('bull jaw')!;
+  const ms = start + 12000,
+    den = bullPatrol(ms);
+  for (const side of [1, -1]) {
+    const lineAt = ms + (side === 1 ? 0 : 1000);
+    for (let j = 0; j < 20; j++) scene.update(0, den.x + side * 2, den.z - 2, lineAt + j * 50, lineAt);
+    assert.ok(gaze.rotation.y * side < -0.2 && gaze.rotation.x > 0.25, 'turn toward the speaker');
+    assert.ok(jaw.position.y < 0, 'move jaw when speaking');
+  }
+  scene.update(0, den.x, den.z - 10, ms + 7000);
+  assert.ok(Math.abs(jaw.position.y) < 1e-5, 'jaw eases shut after dialogue');
+  const times = [12, 82, 166, 239, 38];
+  assert.equal(new Set(times.map((t) => bullLines(start + t * 1000)[0])).size, times.length);
+  assert.notEqual(bullLines(start + 166000)[0], bullLines(start + 166000 + 1800000)[0]);
+  for (const t of times) {
+    const now = start + t * 1000,
+      b = bullPatrol(now);
+    scene.update(t, b.x + 10, b.z, now);
+    assert.equal(bull.getObjectByName('peach blossom')!.visible, t === 82);
+  }
+}
 console.log('OK: hourly schedule, patrol, guest and host positions, obstacles, stops', ...stops);
 for (let i = 0; i < 900 * 8; i++) {
   const t = i / 8;

@@ -3,7 +3,8 @@ import { groundHeight } from '../game/world';
 import { monkeyKing } from './monkeyKings';
 import * as T from 'three';
 import { arena, audience, kings, shrines } from '../game/celestials';
-import { Sculpture, royal, series, gold, bronze, light, ruby, black, ivory } from './royalFigures';
+import { bullKing } from './bullKing';
+import { Sculpture, series, gold, bronze, light, ruby, black, ivory } from './royalFigures';
 import { V } from './landmarkBatch';
 import { duel } from './duel';
 const { sin, cos, PI } = Math,
@@ -176,7 +177,10 @@ function site(id: string) {
     const pink = id === 'grove';
     for (const s of [-1, 1])
       for (let k = 0; k < (pink ? 7 : 2); k++) {
-        const x = s * ((pink ? 7.5 : 8.8) + (k % 2) * 5 + sin(k * 13)),
+        // Leave a sightline across the eastern clearing where the patrol stops.
+        const easternGrove = pink && s === 1;
+        const x =
+            easternGrove && k === 3 ? 4.5 : s * ((pink ? 7.5 : 8.8) + (k % 2) * (easternGrove ? 3 : 5) + sin(k * 13)),
           z = pink ? k * 4 - 12 : k * 6 - 1;
         b.line(
           [
@@ -193,7 +197,7 @@ function site(id: string) {
           const a = (j * TAU) / 5 + k,
             tx = x + 3 * sin(a),
             tz = z + 3 * cos(a),
-            h = 4.55 + sin(k * 5 + j);
+            h = 4.55 + sin(k * 5 + j) + (easternGrove && tx > 9 ? 2.65 : 0);
           b.line(
             [
               [x + s * 0.7, 2.4, z],
@@ -277,11 +281,10 @@ export function celestialScene() {
     root.add(node);
     return node;
   });
-  const actors = kings.map((k, i) => {
-    const a = i === 1 ? royal(i) : monkeyKing(i === 2);
-    root.add(a.root);
-    return a;
-  });
+  const pair = [monkeyKing(false), monkeyKing(true)],
+    bull = bullKing();
+  const actors = [pair[0], bull, pair[1]];
+  for (const actor of actors) root.add(actor.root);
   const showers = places.map((place, i) => {
     const pts = new T.BufferGeometry(),
       xyz = Array.from({ length: 160 }, (_, j) => [
@@ -304,10 +307,9 @@ export function celestialScene() {
     place.add(mist);
     return { pos, xyz };
   });
-  const fight = duel(),
-    pair = [actors[0], actors[2]];
+  const fight = duel();
   root.add(fight.root);
-  function update(t: number, x: number, z: number, ms = Date.now()) {
+  function update(t: number, x: number, z: number, ms = Date.now(), bullLineAt = 0) {
     for (const obj of places)
       obj.visible = Math.hypot(obj.position.x - x, obj.position.z - z) < (obj.name === 'throne' ? 75 : 180);
     showers.forEach(({ pos, xyz }, i) => {
@@ -319,28 +321,21 @@ export function celestialScene() {
       pos.needsUpdate = true;
     });
     const a = audience(ms);
-    if (Math.hypot(x - arena.x, z - arena.z) < 155)
-      pair.forEach((a) => {
-        if ('request' in a) a.request();
-      });
-    actors.forEach((a, i) => {
-      if ('request' in a && Math.hypot(x - kings[i].x, z - kings[i].z) < 150) a.request();
-    });
-    fight.root.visible = a.fighting && Math.hypot(x - arena.x, z - arena.z) < 130;
-    actors.forEach(({ root, pose }, i) => {
-      if (i === 1) {
-        const b = bullPatrol(ms);
-        root.visible = Math.hypot(x-b.x, z-b.z) < 155;
-        if (!root.visible) return;
-        root.position.set(b.x, groundHeight(b.x,b.z), b.z);
-        root.rotation.y = b.yaw;
-        pose(t, 0, 0, 0, 0, 0.07*b.stride, 0.22*sin(t*0.74), b.stride, b.lift);
-        return;
-      }
-      const k = kings[i],
-        battle = i !== 1 && a.fighting;
-      root.visible = battle ? fight.root.visible : a.present[i] && Math.hypot(x - k.x, z - k.z) < 80;
-      if (!root.visible || battle) return;
+    const b = bullPatrol(ms);
+    bull.root.visible = Math.hypot(x - b.x, z - b.z) < 155;
+    if (bull.root.visible) {
+      bull.root.position.set(b.x, groundHeight(b.x, b.z), b.z);
+      bull.patrol(b, ms, x, z, bullLineAt, a.fighting);
+    }
+    const distance = Math.hypot(x - arena.x, z - arena.z);
+    fight.root.visible = a.fighting && distance < 130;
+    pair.forEach(({ root, pose, request }, index) => {
+      const i = index * 2,
+        k = kings[i],
+        d = Math.hypot(x - k.x, z - k.z);
+      if (distance < 155 || d < 150) request();
+      root.visible = a.fighting ? fight.root.visible : d < 80;
+      if (!root.visible || a.fighting) return;
       root.position.set(k.x, i === 0 ? 1.107 : 24.107, k.z);
       root.rotation.y = PI;
       const sleep = i === 0 ? 1 - T.MathUtils.smoothstep(Math.min(a.sec - 72000, 75600 - a.sec), 0, 2) : 0;

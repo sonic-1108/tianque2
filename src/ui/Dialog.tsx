@@ -1,5 +1,5 @@
 import {audience,kings,sign} from '../game/celestials';
-import {answer,riddle,sayings} from '../game/royalVisit';
+import {answer,riddle,sayings,bullLines} from '../game/royalVisit';
 // Talking to a villager (F): the elder gives and takes the story quests, the doctor heals, the storyteller gossips.
 import { giveFirstGu, guList, lp, startArchery, startCaravan, startRace } from '../game/landplay';
 import { regionAt } from '../game/outer';
@@ -245,14 +245,16 @@ function AudienceDialog({sim,i,onClose}:{sim:Sim;i:number;onClose:()=>void}){
  const box=useNumberKeys();
  const [ms,setMs]=useState(Date.now),[line,setLine]=useState(0),[quiz,setQuiz]=useState(false),[reply,setReply]=useState('');
  useEffect(()=>{const id=setInterval(()=>setMs(Date.now()),500);return()=>clearInterval(id)},[]);
+ const [lines]=useState(()=>i===1?bullLines(ms):sayings[i]);
+ useEffect(()=>{if(i===1)sim.bullLineAt=Date.now()},[sim,i,line,quiz,reply]);
  const a=audience(ms),q=riddle(i,a.day),available=a.present[i]&&(i!==0||a.awake);
  const won=(sim.progress.done?.['royalVisit'+i]??-1)>=a.day;
  return <div className="dialog talk-in" ref={box}>
  <div className="dialog-name">{kings[i].name}　·　{i===1?'巡山中 · 可传音作答':sign(i,ms)+'（北京时间）'}</div>
- <div className="dialog-body">{!available?(!i&&a.present[i]?'红袍随呼吸轻轻起伏。石座旁刻着「每逢整点赴战，一刻归来。每晚八时一刻至九时会客」。':'一道流光掠过，座上已空。'):quiz?q.question+'　'+reply:reply||sayings[i][line]}</div>
+ <div className="dialog-body">{!available?(!i&&a.present[i]?'红袍随呼吸轻轻起伏。石座旁刻着「每逢整点赴战，一刻归来。每晚八时一刻至九时会客」。':'一道流光掠过，座上已空。'):quiz?q.question+'　'+reply:reply||lines[line]}</div>
  <div className="dialog-btns numbered">
  {available&&(quiz?q.answers.map((v,n)=><button key={v} onClick={()=>{setReply(answer(sim,i,n));if(n===q.correct)setQuiz(false)}}>{v}</button>):<>
- <button onClick={()=>{setLine(1-line);setReply('')}}>闲谈</button>
+ <button onClick={()=>{setLine((line+1)%lines.length);setReply('')}}>闲谈</button>
  {!won&&<button className="hot" onClick={()=>{setReply('');setQuiz(true)}}>应答今日一问</button>}</>)}
  <button onClick={onClose}>告辞 (F)</button>
  </div></div>;

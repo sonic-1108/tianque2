@@ -14,6 +14,36 @@ export const sayings = [
     '都问我听得见多远。其实最难听清的，是自己心里那句话。',
   ],
 ];
+// Choose once when the audience starts, even if the patrol moves on mid-conversation.
+export function bullLines(ms: number) {
+  const b = bullPatrol(ms);
+  if (!b.resting)
+    return [
+      `往${b.place}去。跟得上么？俺走慢些，你可别踩着俺的披风。`,
+      '当年那猴头一个筋斗就没了影。可这一路上哪棵树的桃最甜，他就没俺清楚。',
+    ];
+  switch (b.stop) {
+    case 1:
+      return [
+        '嘘，手别动。你看，这片花瓣落在俺掌心，倒像一只小船。',
+        '去年俺在这儿打了个喷嚏。唉，半树桃花，叫那群小猴子笑到秋天。',
+      ];
+    case 2:
+      return audience(ms).fighting
+        ? [
+            '瞧那猴头的脚跟！一离地，下一棍就要从天上来了。',
+            '这招俺吃过一回亏。接棍倒容易，难的是方才脚底下那座山，没了。',
+          ]
+        : ['听见台下那声嗡鸣没？他俩收了棍，这石头还在抖。', '等到整点，你站俺身后看。碎石子飞过来，俺替你挡着。'];
+    case 3:
+      return [
+        '这林子里有把断剑。俺每回经过，都给它主人行个礼。',
+        '那年山洪，执剑的少年守在桥头。最后一个娃娃过了桥，他才肯走。',
+      ];
+    default:
+      return sayings[1];
+  }
+}
 const riddles = [
   ['什么东西一声叫它，满山都答，却半步也不肯走？', '回声', '山风', '溪水'],
   ['我有一根棍，越是舞得快，地上却像多了一样东西。是什么？', '棍影', '石笋', '落日'],

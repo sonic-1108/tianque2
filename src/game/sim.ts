@@ -422,6 +422,7 @@ export class Sim {
   dialog = -1;
   /** seconds since this talk began, and with whom (the talk scene: render/Scene camera, Rig bow, Hud bars) */
   talkT = 0;
+  bullLineAt = 0;
   talkWith = -1;
   /** the player holding R for an ultimate: seconds held (null = not charging) */
   ultCharge: number | null = null;
