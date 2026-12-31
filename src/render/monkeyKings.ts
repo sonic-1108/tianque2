@@ -1187,10 +1187,10 @@ export function monkeyKing(six: boolean) {
     wrap.position.copy(collar);
     wrap.rotation.y = yaw;
     face.head.position.copy(collar);
-    face.head.position.y += 0.208;
+    face.head.position.y += 0.208 + 0.049 * attention;
     face.head.position.z += 0.067;
     face.head.rotation.set(
-      0.123 + attention * 0.42 - 0.084 * perch + 0.271 * sleep + 0.01 * sin(t * 1.5),
+      0.123 + attention * (six ? 0.16 : 0.095) - 0.084 * perch + 0.271 * sleep + 0.01 * sin(t * 1.5),
       look + 0.37 * yaw,
       0.116 * sleep,
     );
