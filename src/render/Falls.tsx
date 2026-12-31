@@ -44,10 +44,12 @@ export function Falls({ sim }: { sim: Sim }) {
       );
   });
   useEffect(() => {
+    valley.divine.visitor.activate();
     valley.divine.actors.forEach((a) => {
       if ('activate' in a) a.activate();
     });
     return () => {
+      valley.divine.visitor.dispose();
       valley.divine.actors.forEach((a) => {
         if ('dispose' in a) a.dispose();
       });

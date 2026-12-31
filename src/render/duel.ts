@@ -19,9 +19,9 @@ export function choreography(t: number) {
     u = cycle - beat;
   const lead = k === 2 ? 1 : k === 3 ? 0 : (beat + round) % 2;
   const ease = (v: number) => 0.5 - 0.5 * cos(PI * v);
-  const close = ease(Math.min(1, u / 0.52)) * ease(Math.min(1, (1 - u) / 0.48));
+  const close = ease(Math.min(1, (u / 0.52) ** 1.72)) * ease(Math.min(1, (1 - u) / 0.48));
   const strike = Math.pow(close, 2),
-    sweep = sin(TAU * u),
+    recoil = sin(PI * Math.min(1, Math.max(0, (u - 0.52) / 0.34))) ** 2,
     air = sin(PI * Math.min(1, u / 0.52)) ** 2;
   const turn = [0.34, 0.58, 1.6, 0.5, 1.25, 1.9, 0.1][k];
   const angle =
@@ -43,44 +43,52 @@ export function choreography(t: number) {
       (k === 3 && attack) ||
       (k === 2 && !attack);
     const jump = flying ? air : 0;
+    const bank = (attack ? 1 : -0.45) * air + (attack ? -0.4 : 1) * recoil;
+    const side = s * 1.56 * bank;
+    const load = (attack ? 1 : 0.58) * air;
+    const stagger = (attack ? 0.24 : 1) * recoil;
     const d =
       range * (1 - close) +
-      close * (attack ? 3.46 : 3.88) +
-      (!attack && u > 0.52 ? 1.28 * sin((PI * (u - 0.52)) / 0.48) ** 2 : 0);
+      close * (attack ? 3.08 : 3.5) +
+      0.64 * load +
+      (!attack && u > 0.52 ? 1.76 * sin((PI * (u - 0.52)) / 0.48) ** 2 : 0);
     const hit = (attack ? 1 : 0.64) * strike;
     const spin =
       k === 4 || (k === 2 && attack) || (k === 3 && attack) || k === 5 || (k === 6 && round > 8)
         ? TAU * ease(Math.min(1, u / 0.49)) * (i ? -1 : 1)
         : 0;
     return {
-      px: s * x * d,
-      pz: s * z * d,
-      y: jump * (k === 3 ? 4.1 : k === 6 ? 4.6 : 2.4),
-      yaw: Math.atan2(-s * x, -s * z),
-      stride: stride * (1 - jump) + jump * 0.8,
+      px: s * x * d - z * side,
+      pz: s * z * d + x * side,
+      y: jump * (k === 3 ? 4.1 : k === 6 ? 5.6 : attack ? 4.7 : 2.3),
+      yaw: Math.atan2(-s * x, -s * z) + 0.48 * bank,
+      stride: stride * (1 - jump) * (1 - strike) + jump * 1.27 + strike * (attack ? 1.12 : -0.94),
       hit,
       jump,
       spin,
-      lean: sweep * (attack ? 0.93 : -0.34),
+      lean: -1.02 * load + 0.47 * hit + 0.58 * stagger,
+      load,
+      stagger,
       attack,
     };
   });
-  return { actors, age, k, angle, strike };
+  return { actors, age, k, angle, strike, range };
 }
 // A swept strip connects actual ferrule positions. Sample age, not frame count, controls length.
 const add = { transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending };
 const origin = new T.Vector3(arena.x, arena.y, arena.z);
 export function trackingShot(t: number, aspect: number) {
-  const { angle, actors } = choreography(t);
-  const side = angle + 0.18 * sin(t * 0.61);
-  const reach = Math.hypot(actors[0].px, actors[0].pz),
+  const { angle, actors, age, k, range } = choreography(t);
+  const side = angle + 0.34 * sin(t * 0.61);
+  const reach = range,
     height = Math.max(actors[0].y, actors[1].y);
-  const radius = Math.max(11.2, ((reach + 3.1) * 1.84) / Math.min(1.55, aspect)) + 0.68 * height;
+  const radius = Math.max(10.9, ((reach + 3.1) * 1.81) / Math.min(1.62, aspect)) + 0.11 * height;
+  const kick = age > 0 ? sin(age * 31) * Math.exp(-age * 12) * (k === 6 ? 0.48 : 0.22) : 0;
   return {
     x: arena.x + radius * sin(side),
-    y: arena.y + 5.55,
+    y: arena.y + 4.48 + 1.7 * sin(t * 0.6) + 0.25 * height + kick,
     z: arena.z - radius * cos(side),
-    aim: arena.y + 4.68 + 0.49 * height,
+    aim: arena.y + 4.16 + 0.45 * height,
   };
 }
 function staffTrail(blue: boolean) {
@@ -119,13 +127,13 @@ function staffTrail(blue: boolean) {
     let size = 0;
     for (let j = 0; j < count; j++) {
       const frame = history[j],
-        age = (t - frame.t) / 0.21;
+        age = (t - frame.t) / 0.29;
       if (frame.t < 0 || age > 1) break;
       size++;
       for (let k = 0; k <= rows; k++) {
         const i = j * (rows + 1) + k,
-          weight = (1 - age) ** 1.45;
-        tmp.copy(frame.p).addScaledVector(frame.d, (k - 4) * 0.41 * (1 - 0.58 * age));
+          weight = (1 - age) ** 1.13;
+        tmp.copy(frame.p).addScaledVector(frame.d, (k - 4) * 0.68 * (1 - 0.72 * age));
         const c = range[k];
         pos.setXYZ(i, tmp.x, tmp.y, tmp.z);
         colors.setXYZ(i, c.r * weight, c.g * weight, c.b * weight);
@@ -198,6 +206,31 @@ function shockWave(color: string, seed: number) {
   }
   return wave;
 }
+function crescent(blue: boolean) {
+  const geo = new T.PlaneGeometry(1, 1, 80, 5),
+    pos = geo.attributes.position;
+  const colors = new T.Float32BufferAttribute(new Float32Array(pos.count * 3), 3);
+  geo.setAttribute('color', colors);
+  const tint = new T.Color(blue ? '#1984ff' : '#ff4313'),
+    edge = new T.Color(blue ? '#86ffff' : '#ffe17e');
+  for (let i = 0; i <= 80; i++) {
+    const u = i / 80,
+      env = sin(PI * u) ** 1.4,
+      a = (u - 0.5) * 3.6 + (blue ? PI : 0);
+    for (let j = 0; j < 6; j++) {
+      const k = j * 81 + i,
+        r = 1 - [0.29, 0.18, 0.069, 0.018, 0, -0.035][j] * env;
+      const col = j === 3 ? edge : tint,
+        intensity = [0, 0.13, 0.48, 1.21, 0.42, 0][j] * env;
+      pos.setXYZ(k, cos(a) * r, sin(a) * r, 0.28 * sin(a * 2));
+      colors.setXYZ(k, col.r * intensity, col.g * intensity, col.b * intensity);
+    }
+  }
+  const arc = new T.Mesh(geo, new T.MeshBasicMaterial({ ...add, vertexColors: true }));
+  arc.position.y = 4.26;
+  arc.rotation.order = 'YXZ';
+  return arc;
+}
 export function duel() {
   const root = new T.Group();
   root.position.copy(origin);
@@ -210,8 +243,9 @@ export function duel() {
       new T.MeshBasicMaterial({ color: '#000310', transparent: true, depthWrite: false }),
     );
     shadow.rotation.x = -PI / 2;
-    root.add(sweep.ribbon, charge.mesh, ring, shadow);
-    return { sweep, charge, shadow, ring };
+    const arc = crescent(blue);
+    root.add(sweep.ribbon, charge.mesh, ring, shadow, arc);
+    return { sweep, charge, shadow, ring, arc };
   });
   // Two instanced draws for the entire burst, with gravity and a separate hot core.
   const sparks = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial({ ...add }), 188);
@@ -237,19 +271,19 @@ export function duel() {
     sparks.visible = dust.visible = flare.visible = glow > 0.0001;
     light.intensity = glow ** 3 * (ultimate ? 112 : 65);
     if (!sparks.visible) return;
-    flare.scale.setScalar(0.038 + glow ** 6 * (ultimate ? 1.05 : 0.48));
+    flare.scale.setScalar(0.024 + glow ** 6 * (ultimate ? 0.43 : 0.22));
     flare.material.opacity = glow;
     const event = Math.round((t - age) * 100);
     for (let j = 0; j < sparks.count; j++) {
       const a = 2.39996 * j + event,
-        vel = (ultimate ? 14 : 9) * (0.12 + 0.88 * rand(j + 3));
+        vel = (ultimate ? 23 : 16) * (0.12 + 0.88 * rand(j + 3));
       const speed = vel * (1 - 0.48 * f),
         vy = (rand(j + 5) - 0.41) * vel * 1.72;
       v.set(cos(a) * speed, vy - 11 * age, sin(a) * speed);
-      dummy.position.set(v.x * age, 4.26 + age * (vy - 5.5 * age), v.z * age);
+      dummy.position.set(v.x * (age + 0.037), 4.26 + (age + 0.037) * (vy - 8 * age), v.z * (age + 0.037));
       dummy.quaternion.setFromUnitVectors(zAxis, v.normalize());
-      const width = (0.009 + rand(j + 17) * 0.026) * (1 - f);
-      dummy.scale.set(width, width, width * (2 + rand(j + 13) * 15));
+      const width = (0.012 + rand(j + 17) * 0.038) * (1 - f);
+      dummy.scale.set(width, width, width * (3 + rand(j + 13) * 22));
       dummy.updateMatrix();
       sparks.setMatrixAt(j, dummy.matrix);
       color.set(j % 3 === 0 ? '#8ce6ff' : j % 3 === 1 ? '#ff7824' : '#ffe386').multiplyScalar(1.7 * (1 - f));
@@ -272,11 +306,11 @@ export function duel() {
     }
   };
   function update(t: number, pair: Actor[]) {
-    const { actors, k, strike, age } = choreography(t);
+    const { actors, k, strike, age, angle } = choreography(t);
     let ready = true;
-    actors.forEach(({ px, pz, y, yaw, hit, jump, spin, lean, attack, stride }, i) => {
+    actors.forEach(({ px, pz, y, yaw, hit, jump, spin, lean, attack, stride, load, stagger }, i) => {
       const actor = pair[i],
-        { shadow, sweep, charge, ring } = trails[i];
+        { shadow, sweep, charge, ring, arc } = trails[i];
       actor.root.position.set(arena.x + px, arena.y + y, arena.z + pz);
       actor.root.rotation.y = yaw;
       actor.pose(
@@ -288,8 +322,11 @@ export function duel() {
         lean,
         0,
         stride,
-        T.MathUtils.smoothstep(strike, 0.27, 0.986),
+        T.MathUtils.smoothstep(strike, 0.48, 0.993),
         Math.hypot(px, pz),
+        0,
+        load,
+        stagger,
       );
       const weapon = actor.root.getObjectByName('magic-staff');
       if (!weapon) {
@@ -298,17 +335,29 @@ export function duel() {
       }
       const intensity = Math.min(
         1,
-        (attack ? 0.94 : 0.54) * Math.sqrt(strike) + 0.77 * Math.abs(sin(spin * 0.5)) + 0.51 * jump,
+        (attack ? 0.94 : 0.54) * Math.sqrt(strike) +
+          0.77 * Math.abs(sin(spin * 0.5)) +
+          0.51 * jump +
+          0.67 * load +
+          0.32 * stagger,
       );
       const tip = sweep.update(weapon, t, intensity);
       charge.update(t, tip.p, tip.d, intensity);
-      shadow.position.set(px, 0.042, pz);
+      shadow.position.set(px, 0.063, pz);
       shadow.material.opacity = 0.49 / (1 + y);
+      const bloom = age / (k === 6 ? 0.71 : 0.44);
+      arc.visible = bloom >= 0 && bloom < 1;
+      if (arc.visible) {
+        arc.scale.setScalar(1.06 + (k === 6 ? 7.4 : 4.43) * (1 - (1 - bloom) ** 2));
+        arc.rotation.set(0.37 * sin(k * 1.8) + 0.3, -angle, 1.03 + 1.94 * bloom + 0.48 * k);
+        arc.material.opacity = (1 - bloom) ** 1.25;
+      }
       const f = (age - i * 0.066) / (k === 6 ? 1.05 : 0.73);
       ring.visible = f > 0 && f < 1;
       if (ring.visible) {
-        const r = 0.21 + (k === 6 ? 13 : 8) * (1 - (1 - f) ** 2);
-        ring.scale.set(r, 2 + i, r);
+        const r = 1.3 + (k === 6 ? 15 : 11) * (1 - (1 - f) ** 2);
+        ring.scale.set(r, 3 + i, r);
+        ring.position.y = 0.073;
         ring.material.opacity = (1 - f) ** 1.31;
       }
     });

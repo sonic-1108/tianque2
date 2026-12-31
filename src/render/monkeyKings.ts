@@ -1010,22 +1010,34 @@ function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
   const wrist = V(0, 0, 0),
     collar = V(0, 0, 0);
   // Solve in actor space. The hip lowering follows actual femur lengths, including the different builds.
-  function pose(t: number, sleep: number, hit: number, jump: number, lean: number, stride: number, perch: number) {
+  function pose(
+    t: number,
+    sleep: number,
+    hit: number,
+    jump: number,
+    lean: number,
+    stride: number,
+    perch: number,
+    load: number,
+    stagger: number,
+    duel: boolean,
+  ) {
     const parent = rig.parent;
     rig.parent = null;
     try {
       const yaw = lean + (six ? 0.245 : -0.17) * (1 - hit) * (1 - sleep),
-        breath = sin(t * 1.8) * 0.016;
+        breath = sin(t * 1.8) * 0.016,
+        pitch = 0.42 * hit + 0.14 * sleep + breath - 0.25 * stagger + 0.17 * load;
       chest.quaternion
         .copy(inv.copy(chestParent).invert())
-        .multiply(q.setFromEuler(e.set(0.23 * hit + 0.14 * sleep + breath, yaw, breath)))
+        .multiply(q.setFromEuler(e.set(pitch, yaw, breath)))
         .multiply(chestParent)
         .multiply(chestRest);
       rig.position.y = 0;
       let bottom = Infinity;
       for (const { s, arm, fore, thigh, shin, foot } of limbs) {
-        const a = 0.19 + 0.34 * hit + 1.28 * sleep + 0.41 * jump + 0.36 * s * stride;
-        const k = 0.156 + 0.18 * hit + 0.26 * jump - 0.14 * sleep - 0.22 * s * stride;
+        const a = 0.19 + 0.52 * hit + 0.28 * load + 1.28 * sleep + 0.41 * jump + 0.36 * s * stride;
+        const k = 0.156 + 0.31 * hit + 0.23 * load + 0.26 * jump - 0.14 * sleep - 0.22 * s * stride;
         if (perch > 0) {
           const L = T.MathUtils.lerp,
             raised = s > 0;
@@ -1041,7 +1053,11 @@ function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
           );
           foot.aim(L(s * 0.195, raised ? -0.98 : -0.12, perch), -0.58, L(1, raised ? 0.28 : 1, perch));
         } else {
-          thigh.aim(s * (0.218 + 0.14 * sleep), -cos(a), sin(a) + s * (six ? 0.185 : 0.09) * (1 - sleep));
+          thigh.aim(
+            s * (0.218 + 0.16 * hit + 0.23 * load + 0.14 * sleep),
+            -cos(a),
+            sin(a) + s * (six ? 0.185 : 0.09) * (1 - sleep),
+          );
           shin.aim(s * 0.079, -cos(k), -sin(k));
           foot.aim(s * 0.195, -0.58, 1);
         }
@@ -1064,8 +1080,24 @@ function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
             fore.aim(L(0.016, -1, perch), L(-0.96, 0.255, perch), L(0.37, 0.367, perch));
           }
         } else if (s < 0) {
-          arm.aim(-0.565 + 0.397 * hit, -0.933 + 0.371 * hit, 0.19 + 0.89 * hit);
-          fore.aim(-0.183 + 0.32 * hit, 0.37 - 0.692 * hit - 0.51 * sleep + (six ? -0.37 : 0), 0.946);
+          arm.aim(
+            -0.565 + 0.397 * hit - 0.32 * load,
+            -0.933 + 0.66 * hit + 1.55 * load + 0.88 * stagger,
+            0.19 + 0.89 * hit - 0.79 * load,
+          );
+          fore.aim(
+            -0.183 + 0.32 * hit,
+            0.37 - 0.65 * hit + 0.65 * load + 0.44 * stagger - 0.51 * sleep + (six ? -0.37 : 0),
+            0.946,
+          );
+        } else if (duel) {
+          // Off hand counters the reach, snaps up to guard, then opens on impact.
+          arm.aim(
+            0.63 + 0.34 * hit,
+            -0.64 + 0.75 * hit + 0.55 * load + 0.82 * jump,
+            0.29 + 0.58 * load - 1.2 * hit - 0.61 * jump,
+          );
+          fore.aim(-0.55 + 0.84 * hit, 0.57 - 0.85 * hit + 0.36 * stagger, 0.8 - 0.96 * hit);
         } else {
           arm.aim(0.451, -0.952, 0.05 + 0.29 * sleep - 0.41 * hit);
           fore.aim(0.016 - 0.67 * sleep, -0.96 + 0.82 * sleep, 0.37 + 0.48 * sleep + 0.16 * stride);
@@ -1076,7 +1108,7 @@ function bindArmour(g: Pick<GLTF, 'scene' | 'animations'>, six: boolean) {
         hip.getWorldPosition(robes.belt.position);
         robes.belt.position.y += 0.086;
         neck.getWorldPosition(robes.capelet.position);
-        robes.capelet.rotation.set(0.23 * hit + 0.14 * sleep + breath, yaw, breath);
+        robes.capelet.rotation.set(pitch, yaw, breath);
       }
       rig.position.y = height - bottom;
       neck.getWorldPosition(collar);
@@ -1176,6 +1208,8 @@ export function monkeyKing(six: boolean) {
     contact = 0,
     reach = 0,
     attention = 0,
+    load = 0,
+    stagger = 0,
   ) {
     if (!skin) {
       request();
@@ -1183,7 +1217,7 @@ export function monkeyKing(six: boolean) {
     }
     const court = !six && reach === 0;
     const perch = court ? T.MathUtils.smoothstep(1 - sleep, 0, 0.99) : 0;
-    const { wrist, collar, yaw } = skin.pose(t, sleep, hit, jump, lean, stride, perch);
+    const { wrist, collar, yaw } = skin.pose(t, sleep, hit, jump, lean, stride, perch, load, stagger, reach > 0);
     wrap.position.copy(collar);
     wrap.rotation.y = yaw;
     face.head.position.copy(collar);
@@ -1202,9 +1236,9 @@ export function monkeyKing(six: boolean) {
     grip.position.copy(wrist);
     grip.quaternion.setFromEuler(
       e.set(
-        (six ? -0.17 : 0.045) * (1 - hit) + hit * 1.33 + spin,
+        (six ? -0.17 : 0.045) * (1 - hit) + hit * 1.33 + spin - load * 1.26 + stagger * 1.51,
         lean,
-        (six ? 0.129 : -0.084) * (1 - hit) + 0.21 * sleep - 0.77 * hit,
+        (six ? 0.129 : -0.084) * (1 - hit) + 0.21 * sleep - 0.77 * hit + 0.54 * load - 0.82 * stagger,
       ),
     );
     if (perch > 0) grip.quaternion.slerp(aim.setFromEuler(e.set(staffPitch, 0, staffRoll)), perch);

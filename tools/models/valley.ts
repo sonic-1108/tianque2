@@ -1,3 +1,4 @@
+import {seaVisit, processionShot} from '../../src/game/seaVisit';
 import { bullPatrol } from '../../src/game/bullPatrol';
 import { trackingShot } from '../../src/render/duel';
 import { celestialScene } from '../../src/render/celestialScene';
@@ -77,6 +78,7 @@ const views = [
   [620, 8, 339, 620, 9, 350],
   [784.55, 6.45, 294.12, 784, 6.75, 297.55],
   [-780.62, 29.44, 196.62, -780, 29.6, 200],
+  [460,7,370,454,1,356],
 ];
 export function landscape(software = false) {
   const scene = new T.Scene(),
@@ -219,8 +221,10 @@ if (typeof document !== 'undefined') {
   let autoTrack = false;
   controls.addEventListener('start',()=>{autoTrack=false});
   function show(n: number) {
-    autoTrack = n === 39;
-    if (n === 15 || n === 10 || n === 37 || n === 39) showAt = last;
+    autoTrack = n === 39 || n === 47;
+    camera.fov = autoTrack ? 62 : 53;
+    camera.updateProjectionMatrix();
+    if (n === 15 || n === 10 || n === 37 || autoTrack) showAt = last;
     current = n;
     const offset = sun.position.clone().sub(sun.target.position);
     if (n >= 16) sun.target.position.fromArray(views[n], 3);
@@ -336,7 +340,7 @@ if (typeof document !== 'undefined') {
     },
     true,
   );
-  show(37);
+  show(47);
   renderer.setAnimationLoop((ms) => {
     const t = ms * 0.001,
       dt = Math.min(0.05, t - last);
@@ -392,7 +396,8 @@ if (typeof document !== 'undefined') {
     controls.update();
     const patrolTime = 3 + (t-showAt)%31;
     const start = Date.UTC(2026,0,1,12);
-    const preview = current === 39 ? start + ((t-showAt)%900)*1000
+    const elapsed = (t-showAt)%120;
+    const preview = current === 47 ? start+(elapsed-60)*1000 : current === 39 ? start + ((t-showAt)%900)*1000
       : current === 37 ? start + patrolTime*1000
       : Date.UTC(2026,0,1,current === 35 ? 10 : 12, 15);
     const bull = current === 37 ? bullPatrol(preview) : null;
@@ -402,8 +407,13 @@ if (typeof document !== 'undefined') {
       controls.target.set(bull.x,controls.target.y,bull.z);
       controls.update();
     }
-    if (autoTrack) {
-      const shot = trackingShot((t-showAt)%900, camera.aspect);
+    if (autoTrack && current===47 && elapsed<60) {
+      const shot = processionShot(seaVisit(3540+elapsed)!,camera.aspect);
+      camera.position.set(shot.x,shot.y,shot.z);
+      controls.target.set(shot.tx,shot.ty,shot.tz);
+      controls.update();
+    } else if (autoTrack) {
+      const shot = trackingShot(current===47 ? elapsed-60 : (t-showAt)%900, camera.aspect);
       camera.position.set(shot.x,shot.y,shot.z);
       controls.target.set(540,shot.aim,365);
       controls.update();

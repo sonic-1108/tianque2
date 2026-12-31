@@ -1,10 +1,12 @@
+import { buildStarArena } from './starArena';
+import { seaProcession } from './seaProcession';
 import { bullPatrol } from '../game/bullPatrol';
 import { groundHeight } from '../game/world';
 import { monkeyKing } from './monkeyKings';
 import * as T from 'three';
 import { arena, audience, kings, shrines } from '../game/celestials';
 import { bullKing } from './bullKing';
-import { Sculpture, series, gold, bronze, light, ruby, black, ivory } from './royalFigures';
+import { Forge, series, gold, bronze, light, ruby, black, ivory } from './royalFigures';
 import { V } from './landmarkBatch';
 import { duel } from './duel';
 const { sin, cos, PI } = Math,
@@ -13,8 +15,8 @@ const { sin, cos, PI } = Math,
   jade = '#17646d';
 const rock = new T.DodecahedronGeometry(1, 0);
 function site(id: string) {
-  const b = new Sculpture(),
-    lit = new Sculpture();
+  const b = new Forge(),
+    lit = new Forge();
   const post = (x: number, z: number, h: number, r: number, c = stone) => {
     b.turned(
       x,
@@ -152,18 +154,7 @@ function site(id: string) {
   if (id === 'arena' || id === 'void') {
     const gate = id === 'void';
     if (!gate) {
-      b.put(new T.CylinderGeometry(13, 13, 0.22, 96), V(0, -0.095, 0), V(1, 1, 1), '#263752');
-      for (const r of [1.4, 4, 4.2, 9.5, 11.9, 12.15, 12.9]) lit.hoop([0, 0.044, 0], r, 0.021, gold, true);
-      for (let j = 0; j < 48; j++) {
-        const a = (j * TAU) / 48;
-        b.rod(
-          V(10 * sin(a), 0.03, 10 * cos(a)),
-          V(11.5 * sin(a), 0.03, 11.5 * cos(a)),
-          j % 3 ? 0.048 : 0.093,
-          j % 2 ? bronze : gold,
-        );
-        if (j % 6 === 3) post(14 * sin(a), 14 * cos(a), 6.4, 0.49, j % 12 === 3 ? jade : ruby);
-      }
+      buildStarArena(b, lit);
     } else {
       for (const s of [-1, 1]) post(s * 4, 0, 8.5, 0.57, jade);
       for (const r of [3.25, 3.5, 3.98]) lit.hoop([0, 3.29, 0], r, 0.061, light);
@@ -307,6 +298,8 @@ export function celestialScene() {
     place.add(mist);
     return { pos, xyz };
   });
+  const visitor = seaProcession();
+  root.add(visitor.root);
   const fight = duel();
   root.add(fight.root);
   function update(t: number, x: number, z: number, ms = Date.now(), bullLineAt = 0) {
@@ -321,6 +314,7 @@ export function celestialScene() {
       pos.needsUpdate = true;
     });
     const a = audience(ms);
+    visitor.update(a.duel, x, z);
     const b = bullPatrol(ms);
     bull.root.visible = Math.hypot(x - b.x, z - b.z) < 155;
     if (bull.root.visible) {
@@ -347,5 +341,5 @@ export function celestialScene() {
     });
     if (fight.root.visible) fight.update(a.duel, pair);
   }
-  return { root, update, actors, fight };
+  return { root, update, actors, fight, visitor };
 }

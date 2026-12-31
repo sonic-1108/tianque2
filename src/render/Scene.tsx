@@ -1,3 +1,4 @@
+import {seaVisit,nearProcession,processionShot} from '../game/seaVisit';
 import { arena, audience, kings } from '../game/celestials';
 import { trackingShot } from './duel';
 import { Hansi } from './Hansi';
@@ -210,8 +211,11 @@ function Loop({ sim }: { sim: Sim }) {
     const m = takeMouse();
     const watchKey = took('KeyY');
     const [px, , pz] = sim.player.pos;
-    const event = Math.hypot(px-arena.x,pz-arena.z)<42 ? audience() : null;
-    if (!event?.fighting || ui.open || sim.player.hp <= 0 || look.on ||
+    const inRing=Math.hypot(px-arena.x,pz-arena.z)<42;
+    const event = sim.indoor<0 && (inRing||nearProcession(px,pz)) ? audience() : null;
+    const visit=event && seaVisit(event.duel);
+    const follow=visit&&(visit.arriving||visit.leaving||inRing||sim.watchingDuel);
+    if (!follow || sim.dialog >= 0 || sim.game || ui.open || sim.player.hp <= 0 || look.on ||
         ['KeyW','KeyA','KeyS','KeyD','Space'].some(heldKey)) sim.watchingDuel = false;
     else if (watchKey) sim.watchingDuel = !sim.watchingDuel;
     // V: look at a face, and V again (or a step) to come back
@@ -419,7 +423,11 @@ function Loop({ sim }: { sim: Sim }) {
       }
     } else if (!tk) talkCam.id = -1;
     // Side-on tracking keeps both staves in frame even when the duel circles the stage.
-    if (sim.watchingDuel && event?.fighting) {
+    if (sim.watchingDuel && visit && !event?.fighting) {
+      const shot=processionShot(visit,camera.aspect);
+      camera.position.set(shot.x,shot.y,shot.z);
+      camera.lookAt(shot.tx,shot.ty,shot.tz);
+    } else if (sim.watchingDuel && event?.fighting) {
       const shot = trackingShot(event.duel, camera.aspect);
       camera.position.set(shot.x, shot.y, shot.z);
       camera.lookAt(arena.x, shot.aim, arena.z);
@@ -438,6 +446,8 @@ function Loop({ sim }: { sim: Sim }) {
 const Actor = memo(({ sim, id }: { sim: Sim; id: number; actor: Sim['fighters'][number]; team: string }) => <Rig sim={sim} id={id} />);
 
 export function Scene({ sim, version }: { sim: Sim; version: number }) {
+  const bystanders = useRef<THREE.Group>(null);
+  useFrame(() => { if (bystanders.current) bystanders.current.visible = !sim.watchingDuel; });
   void version; // bumps when the player's body changes (a hero picked)
   return (
     <>
@@ -445,6 +455,7 @@ export function Scene({ sim, version }: { sim: Sim; version: number }) {
       <World sim={sim} />
       <KuhanLava sim={sim} />
       <Hansi sim={sim} />
+      <group ref={bystanders}>
       {sim.fighters.filter((f) => !sim.kingIds.includes(f.id) && giantOf(f)?.look !== 'beast' && giantOf(f)?.look !== 'serpent').map((f) => (
         <Actor key={`${f.id}:${f.model}`} sim={sim} id={f.id} actor={f} team={f.team} />
       ))}
@@ -454,6 +465,7 @@ export function Scene({ sim, version }: { sim: Sim; version: number }) {
       <Thrush sim={sim} />
       <Others sim={sim} />
       <Team sim={sim} />
+      </group>
       <HouseFx sim={sim} />
       <Juice sim={sim} />
       {/* blows on the world: marks, dust, debris, grass, trees, light (render/env) */}

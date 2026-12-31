@@ -1,3 +1,4 @@
+import {seaVisit,nearProcession} from '../game/seaVisit';
 import { bullMarker } from './bullMarker';
 import { bullPatrol } from '../game/bullPatrol';
 import {audience,duelDuration,arena,voidDoor,kings,sign,BuddhaCourt} from '../game/celestials';
@@ -98,9 +99,13 @@ function CelestialGuide({sim}:{sim:Sim}){
  line='虚空领地 · '+(next?.name??'莲华法界　沿金纹回到南侧光门可离开');
  }else if(!room){
  const ms=Date.now(),a=audience(ms);
- if(Math.hypot(x-arena.x,z-arena.z)<42){
+ const visit=seaVisit(a.duel);
+ const ring=Math.hypot(x-arena.x,z-arena.z)<42;
+ if(visit&&!a.fighting&&(ring||nearProcession(x,z))){
+ line=visit.label+'　'+(visit.arriving?'距开战 '+Math.ceil(3600-a.duel)+' 秒':'星轮台西岸')+'　Y '+(sim.watchingDuel?'退出跟拍':'跟拍龙王');
+ }else if(ring||sim.watchingDuel){
  const left=Math.ceil((a.fighting?duelDuration:3600)-a.duel);
- line=a.fighting?'真假斗法 · 第 '+(1+Math.floor(a.duel/60))+' 回　'+moves[phase(a.duel)]+'　'+Math.floor(left/60)+'分'+(left%60)+'秒　'+(sim.watchingDuel?'Y 退出观战':'Y 跟拍观战'):'星轮台 · 每整点斗法 15 分钟　距开战 '+Math.floor(left/60)+'分'+(left%60)+'秒　全等级可观战';
+ line=a.fighting?'真假斗法 · 第 '+(1+Math.floor(a.duel/60))+' 回　'+moves[phase(a.duel)]+'　'+Math.floor(left/60)+'分'+(left%60)+'秒　'+(sim.watchingDuel?'Y 退出观战':'Y 跟拍观战'):'星轮台 · 每整点斗法 15 分钟　距开战 '+Math.floor(left/60)+'分'+(left%60)+'秒　每小时 59 分西岸观龙';
  }else if(Math.hypot(x-voidDoor.x,z-voidDoor.z)<18)line='虚空领地 · 30 级可入　走到金色光门前按 F';
  else{
  const b=bullPatrol(ms), distance=Math.round(Math.hypot(x-b.x,z-b.z));
@@ -1012,6 +1017,15 @@ function VistaGuide({sim}:{sim:Sim}){
 
 export function Hud({ sim, tick, onJournal }: { sim: Sim; tick: number; onJournal: () => void }) {
   void tick;
+  if (sim.watchingDuel) {
+    const a = audience(), remaining = Math.ceil((a.fighting ? duelDuration : 3600) - a.duel);
+    const title = a.fighting ? '第 ' + (1+Math.floor(a.duel/60)) + ' 回　' + moves[phase(a.duel)] : seaVisit(a.duel)?.label;
+    const time = a.fighting ? Math.floor(remaining/60)+'分'+remaining%60+'秒' : a.duel>=3540 ? '距开战 '+remaining+' 秒' : '';
+    return <div className="hud" style={{pointerEvents:'none',background:'linear-gradient(#060c18aa,transparent 14%,transparent 87%,#060c18bb)'}}>
+      <div style={{position:'absolute',top:'3%',left:'4%',color:'#ffe6ad',fontSize:'clamp(14px,1.4vw,23px)',letterSpacing:'.15em'}}>星轮台　·　{title}</div>
+      <div style={{position:'absolute',bottom:'3%',right:'4%',color:'#ffe6ad'}}>{time}　 Y 退出跟拍</div>
+    </div>;
+  }
   const p = sim.player;
   const P = sim.progress;
   const h = heroOf(P.hero);
