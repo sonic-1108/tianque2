@@ -1,6 +1,7 @@
 // Festival dressing: strings of red lanterns (on cords from ropes between posts) over the market street and round the village square for 春节, 元宵 and
 // 中秋 (glowing at night), and fireworks over the village on the nights of 春节 and 元宵.
-import { useMemo, useRef } from 'react';
+import { newYearSky } from './newYearSky';
+import { useMemo, useRef, useEffect } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
@@ -13,6 +14,12 @@ const FIRE_FESTS = new Set(['春节', '元宵灯会']);
 const BURSTS = 7, PER = 90;
 
 export function Festive({ sim }: { sim: Sim }) {
+  // Visible throughout the outdoor world, independent of game calendar, party and quality.
+  const greeting = useMemo(newYearSky, []);
+  useEffect(() => () => greeting.dispose(), [greeting]);
+  useFrame(({ camera }) => {
+    if (sim.indoor < 0) greeting.update(camera as THREE.PerspectiveCamera, Date.now());
+  });
   const lan = useMemo(() => {
     // Every lantern hangs on a short cord from a sagging rope, and the ropes run between lacquered posts (they used to
     // float in the air). Ropes, cords and posts are one unit cylinder, instanced and stretched between two points.
@@ -150,6 +157,7 @@ export function Festive({ sim }: { sim: Sim }) {
   });
   return (
     <>
+      <primitive object={greeting.root} />
       <primitive object={lan.im} />
       <primitive object={lan.rig} />
       <primitive object={fw.pts} />
