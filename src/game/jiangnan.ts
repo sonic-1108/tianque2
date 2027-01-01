@@ -1,3 +1,4 @@
+import { coast } from './tideData';
 // 江南四景. Use the same banks, roads and bridge courses for the terrain, model and player.
 import { shrines } from './celestials';
 import { stalls } from './scenicFolk';
@@ -26,6 +27,7 @@ export const hamlet = [
   [350, 1, 6, 1],
 ].map(([x, s, w, n]) => ({ x, z: riverZ + s * (27 + (x % 3)), s, w, n }));
 export const stops = [
+  ...coast,
   ...shrines,
   { x: 784, z: 280, name: '水帘洞', mark: '帘' },
   { x: 784, z: 156, name: '鹤鸣泽', mark: '鹤' },
@@ -111,6 +113,7 @@ export function eastPath(x: number, z: number) {
   );
 }
 export function reserved(x: number, z: number) {
+  if (coast.some(s=>Math.abs(x-s.x)<s.r+2 && Math.abs(z-s.z)<s.r+2)) return true;
   if (shrines.some(s=>Math.abs(x-s.x)<s.r+2 && Math.abs(z-s.z)<s.r+2)) return true;
   return (
     inLake(x, z) ||

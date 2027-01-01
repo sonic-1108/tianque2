@@ -1,3 +1,5 @@
+import { coast } from '../game/tideData';
+import { tideStage } from '../game/tideStory';
 // The little games and panels of 玩法 (game/play.ts): the notice board, the bag, fishing, lantern riddles, the
 // imperial exam, the cases at the drum, the morning court, dice and pot throwing. Space or F plays; Esc leaves.
 import { duelNext, lampsLit, startDuel, startMirror, startRun } from '../game/hansi';
@@ -228,12 +230,14 @@ function GateList({ sim, from, onClose }: { sim: Sim; from: string; onClose: () 
       </Frame>
     );
   }
+  const stop = coast[Math.floor(tideStage(sim)/4)];
   const n = GATES.filter((g) => lit(sim, g)).length;
   return (
     <Frame title={`传送阵 · ${here?.name ?? ''}`} onClose={onClose}>
+      <p className="game-note" style={{color:'#ffda86'}}>三更还潮　灯鳐湾 → 白骨潮汐 → 归潮天阙　{sim.netGuest?'随房主同行':stop?'当前去'+stop.name+'找'+stop.keeper:'已通关 · 三地可重战'}</p>
       <p className="game-note">星轮台每整点斗法 15 分钟。每小时 57 分到星轮台西岸，按 Y 看覆海蛟龙出水化形，59 分 30 秒抵达擂台。牛魔王全天巡山，按 M 查看位置。景点可直接前往，虚空领地传送至入口，入境需 30 级。已点亮 {n} / {GATES.length} 座。走到一座传送阵附近，它就会亮起来。选一座亮着的，一阵白光就到。</p>
       <div className="board-list gate-list">
-        {[...GATES].sort((a,b)=>Number(b.area==='景点')-Number(a.area==='景点')).map((g) => {
+        {[...GATES].sort((a,b)=>Number(b.name===stop?.name)-Number(a.name===stop?.name)||Number(b.area==='景点')-Number(a.area==='景点')).map((g) => {
           const on = lit(sim, g), me = g.id === from;
           return (
             <button
@@ -246,7 +250,7 @@ function GateList({ sim, from, onClose }: { sim: Sim; from: string; onClose: () 
                 else onClose();
               }}
             >
-              <b>{g.name}</b> <span className="bi-where">· {g.name===bull.place ? (bull.resting?'牛魔王在此':'牛魔王将至') : g.name===arena.name?'整点开战':g.area}</span>
+              <b>{g.name}</b> <span className="bi-where">· {g.name===stop?.name?'三更还潮 · 当前章':g.name===bull.place ? (bull.resting?'牛魔王在此':'牛魔王将至') : g.name===arena.name?'整点开战':g.area}</span>
               <span className="bi-reward">{me ? '你在这里' : on ? '前往' : '未点亮'}</span>
             </button>
           );

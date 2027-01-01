@@ -1,3 +1,5 @@
+import {tideStage,tideMask} from '../game/tideStory';
+import {coast} from '../game/tideData';
 import {voidLevel} from '../game/celestials';
 import { doTouch, fallsTouch, stepLightRun } from '../game/play';
 // 联机 (owner: after 伪帝, play together). One player hosts: their world runs as always and is the truth. Up to three
@@ -699,6 +701,7 @@ export function hostAfterStep(s: Sim, dt: number) {
     gf: s.giantFight,
     f: F,
     me: Object.fromEntries(coop.peers.map((p) => [p.slot, meRecord(s.fighters[p.slot])])),
+    tide:[tideStage(s),...coast.map((_,i)=>tideMask(s,i))],
     tel: T,
     z: zones,
     p: proj,
@@ -1008,6 +1011,7 @@ function applySnap(s: Sim, m: any) {
     if (a.scripted) a.away = true;
     coop.target.delete(f.id);
   }
+  if (Array.isArray(m.tide)) s.tide.guestLights=m.tide;
   s.teles = m.tel.map((t: any[]) => ({ shape: t[0], x: t[1], z: t[2], yaw: t[3], r: t[4], r2: t[5], t: t[6], wind: t[7], color: t[8], owner: mapId(t[9]) }));
   s.zones = m.z.map((z: any) => ({ ...z, owner: mapId(z.owner) }));
   s.proj = m.p.map((p: any) => ({ ...p, owner: p.owner !== undefined ? mapId(p.owner) : p.owner }));

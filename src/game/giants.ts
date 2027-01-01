@@ -1,3 +1,4 @@
+import { tideGiants } from './tideData';
 // 巨型首领 (owner: the bosses were small and weak; wanted ones several storeys tall, burly, with big moves you have to
 // learn, beaten with helpers): a giant is a den's boss fighter made huge. It never flinches; it works through a list
 // of big moves, each shown first as a red mark on the ground (a circle, a ring, a cone, a strip, a scatter of circles)
@@ -95,6 +96,7 @@ export const GIANT_OF_RING: Record<number, string> = { 0: 'leibiao', 1: 'tianlan
 export const AVATAR_KEY = 'fadi';
 
 export const GIANTS: Record<string, GiantDef> = {
+  ...tideGiants,
   leibiao: {
     key: 'leibiao',
     name: '血傀 · 雷彪',

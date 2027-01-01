@@ -1,3 +1,5 @@
+import { coast,tideEndings,tideGiants } from '../game/tideData';
+import { tideStage,tideAction,tideHint } from '../game/tideStory';
 import {speakRoyal,voicesOn,saveSpeech} from '../audio/royalSpeech';
 import {audience,kings,sign} from '../game/celestials';
 import {answer,riddle,sayings,bullLines} from '../game/royalVisit';
@@ -269,8 +271,35 @@ function AudienceDialog({sim,i,onClose}:{sim:Sim;i:number;onClose:()=>void}){
  </div></div>;
 }
 
+function TideDialog({sim,index,onClose}:{sim:Sim;index:number;onClose:()=>void}){
+ const box=useNumberKeys(),i=Math.floor(index/2),site=coast[i],stage=tideStage(sim);
+ const witness=index%2===1,step=stage-i*4,ended=stage===12;
+ const hint=tideHint(sim,i);
+ const final=ended?tideEndings[(sim.progress.done?.tideEnding??1)-1]:null;
+ const body=sim.netGuest?site.clue:witness?(final&&i===2?final[2]:site.clue):
+   step<0?'海上来的人，你还缺一件信物。'+hint:
+   step===0?site.account:step===1?site.clue:step===2?tideGiants[site.key].intro:
+   step===3?site.answer:site.aftermath;
+ const go=(choice=0)=>{if(tideAction(sim,i,choice))onClose()};
+ const canReplay=ended&&sim.tide.replay<0&&sim.giantFight<0;
+ return <div className="dialog talk-in" ref={box}>
+   <div className="dialog-name">{witness?site.witness:site.keeper}　·　三更还潮 第{['一','二','三'][i]}章</div>
+   <div className="dialog-body">{body}</div>
+   {!witness&&step===1&&<p style={{color:'#ffe394'}}>{hint}</p>}
+   <div className="dialog-btns numbered">
+    {!witness&&!sim.netGuest&&(canReplay?<button onClick={()=>go()}>重战 · {tideGiants[site.key].name}</button>:
+      step===0?<button className="hot" onClick={()=>go()}>{['替你点灯','追上蓝火','解开钟阵'][i]}</button>:
+      step===3&&i===2?tideEndings.map(([label,title],j)=><button key={title} onClick={()=>go(j)}>{label} · 得「{title}」</button>):
+      step===3?<button className="hot" onClick={()=>go()}>收下信物 · 下一站{coast[i+1].name}</button>:null)}
+    <button onClick={onClose}>告辞 (F)</button>
+   </div>
+ </div>
+}
+
 export function Dialog({ sim, onClose, onChange }: { sim: Sim; onClose: () => void; onChange: () => void }) {
   const f = sim.fighters[sim.dialog];
+  const tide=sim.tide.people.indexOf(sim.dialog);
+  if(tide>=0)return <TideDialog sim={sim} index={tide} onClose={onClose}/>;
   const king=sim.kingIds.indexOf(sim.dialog);
   if (king>=0) return <AudienceDialog key={king} sim={sim} i={king} onClose={onClose}/>;
   if (f && (f as any).ghost) return <PlayerDialog sim={sim} onClose={onClose} />;

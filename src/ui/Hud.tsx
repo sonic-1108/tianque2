@@ -1,3 +1,5 @@
+import { coast } from '../game/tideData';
+import { tideHint,tideSite } from '../game/tideStory';
 import {seaStart,seaVisit,nearProcession} from '../game/seaVisit';
 import { bullMarker } from './bullMarker';
 import { bullPatrol } from '../game/bullPatrol';
@@ -98,6 +100,8 @@ function CelestialGuide({sim}:{sim:Sim}){
  const next=BuddhaCourt.find(k=>Math.hypot(x-room.ox-k.x,z-room.oz-k.z)<k.size*3.1+4);
  line='虚空领地 · '+(next?.name??'莲华法界　沿金纹回到南侧光门可离开');
  }else if(!room){
+ const site=tideSite(x,z);
+ if(site>=0 && sim.giantFight<0) return <div className="talk-hint" style={{top:'12%',bottom:'auto',color:'#ffdf98',textAlign:'center',pointerEvents:'none'}}>三更还潮 · {coast[site].name}　{tideHint(sim,site)}</div>;
  const ms=Date.now(),a=audience(ms);
  const visit=seaVisit(a.duel);
  const ring=Math.hypot(x-arena.x,z-arena.z)<42;

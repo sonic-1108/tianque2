@@ -1,3 +1,5 @@
+import { tideRun,tideStage,stepTide,tideDefeated } from './tideStory';
+import { coast,tideGiants } from './tideData';
 // The whole game world, stepped once per frame: the player, the bandits in their dens, projectiles, zones on
 // the ground and the little effects the renderer draws. Pure logic: no React, no three.js.
 import './auditAreas';
@@ -218,6 +220,7 @@ export class Sim {
   }
   private projSeq = 0;
   /** the villager the player stands next to (F talks), and the one being talked to */
+  tide = tideRun();
   watchingDuel = false;
   kingIds:number[]=[];
   // Let a player finish the riddle by voice at the meeting point without
@@ -551,6 +554,20 @@ export class Sim {
       return f.id;
     });
     this.syncKings();
+    // Append the coast cast after the old roster, keeping save and co-op indices stable.
+    coast.forEach((site,i)=>{
+      for(const side of [0,1]){
+        const x=site.x+(side?6:0),z=site.z-21;
+        const npc=this.make('npc',null,side?site.witness:site.keeper,side?site.extra:site.model,10,x,z);
+        npc.master=true;npc.st.invuln=1e9;npc.home=[x,z];this.tide.people.push(npc.id);
+      }
+      const def=tideGiants[site.key], level=Math.max([5,12,20][i],this.progress.level);
+      const boss=this.make('sect',null,def.name,def.model!,level,site.x,site.z);
+      boss.home=[site.x,site.z];
+      Object.assign(boss,{boss:true,foeKind:FOE_KINDS[[3,10,6][i]]});
+      makeGiant(this,boss,site.key);this.tide.bosses.push(boss.id);
+      if(tideStage(this)!==i*4+2){boss.hp=0;Object.assign(boss,{benched:true});}
+    });
     // an escort under way when the game was closed starts again from its start
     const q0 = this.quest();
     if (q0 && this.progress.quest.state === 'active') {
@@ -1045,6 +1062,7 @@ export class Sim {
     if ((def as any).boss && (att.id === PLAYER || att.team === 'ally')) bmBeaten(this, def);
     if ((def as any).spar || (def as any).pooled || (def as any).arena) def.respawn = undefined;
     def.aggro = false;
+    tideDefeated(this,def);
     if (att.id === PLAYER || att.team === 'ally') {
       const P = this.progress;
       this.questKill(def);
@@ -1526,6 +1544,7 @@ export class Sim {
       stepAnimals(this.animals, dt, { px: pl.pos[0], pz: pl.pos[2], here: pl.hp > 0 && this.indoor < 0, loud: pl.act === 'attack' || !!pl.run, gore: (a) => this.gore(a), far: this.guestBodies.length ? (x, z) => this.watchDist(x, z) : undefined });
     }
     stepSnow(this, dt);
+    stepTide(this);
     stepSagas(this, dt); // 江湖传
     stepLairs(this, dt); // 首领巢穴
     if ((this.gateT -= dt) <= 0) {

@@ -1,3 +1,5 @@
+import { tideCoast } from './tideCoast';
+import { tideStage,tideMask } from '../game/tideStory';
 import { celestialScene } from './celestialScene';
 import { scenicStalls } from './scenicStalls';
 import { eastScene } from './jiangnanModel';
@@ -15,11 +17,19 @@ export function Falls({ sim }: { sim: Sim }) {
     const group = new Group();
     const stalls = scenicStalls();
     const divine = celestialScene();
-    group.add(divine.root, v.root, east.root, stalls.root);
-    return { ...v, east, stalls, divine, group };
+    const tide=tideCoast();
+    group.add(tide.root,divine.root, v.root, east.root, stalls.root);
+    return { ...v, east, stalls, divine, tide, group };
   }, []);
   useFrame(({ camera }) => {
     const [x, , z] = sim.player.pos;
+    valley.tide.root.visible = sim.indoor < 0;
+    if (valley.tide.root.visible) {
+      const lights = sim.netGuest ? sim.tide.guestLights : undefined;
+      valley.tide.sites.forEach((site, i) =>
+        site.update(sim.time, x, z, lights?.[0] ?? tideStage(sim), lights?.[i+1] ?? tideMask(sim, i)),
+      );
+    }
     valley.divine.root.visible = sim.indoor < 0;
     if (valley.divine.root.visible) valley.divine.update(sim.time, x, z, Date.now(), sim.dialog === sim.kingIds[1] ? sim.bullLineAt : 0);
     valley.stalls.root.visible = sim.indoor < 0;
@@ -49,6 +59,7 @@ export function Falls({ sim }: { sim: Sim }) {
       if ('activate' in a) a.activate();
     });
     return () => {
+      valley.tide.sites.forEach(site => site.dispose());
       valley.divine.visitor.dispose();
       valley.divine.actors.forEach((a) => {
         if ('dispose' in a) a.dispose();

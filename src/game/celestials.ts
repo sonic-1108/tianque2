@@ -1,3 +1,4 @@
+import { coast } from './tideData';
 // Shared by the map, physics, NPCs and WebGL scenes. Beijing time, independent of
 // the accelerated in-game clock. A late spectator samples the same phase of the duel.
 export const voidLevel = 30;
@@ -21,17 +22,30 @@ export const scenicGates = [
   ['鹤鸣泽', 781, 137, 781, 153],
   ['水帘洞', 777, 269, 771, 278],
   ...shrines.map(({ name, x, z, id }) => [name, x, z - (id === 'den' ? 24 : id === 'arena' ? 20 : 12), x, z] as const),
+  ...coast.map(({name,x,z})=>[name,x,z-29,x,z] as const),
 ] as const;
+const sacredSites=[...shrines,...coast];
 export function sacredLand(x: number, z: number, height: number) {
-  for (const p of shrines) {
+  for (const p of sacredSites) {
     if (Math.abs(x - p.x) > p.r + 14 || Math.abs(z - p.z) > p.r + 14) continue;
     const t = Math.min(1, Math.max(0, (Math.hypot(x - p.x, z - p.z) - p.r) / 14));
-    return p.y + (height - p.y) * t * t * (3 - 2 * t);
+    const beach = !('id' in p) && p !== coast[2] ? Math.min(1, Math.max(0, (z - p.z - 22) / 12)) : 0;
+    const y = p.y - beach * (p.y + 4);
+    return y + (height - y) * t * t * (3 - 2 * t);
   }
   return height;
 }
 const kingsSeat = { x: 784, z: 297.55 };
 export const sacredSolids = [
+  ...[-1,1].flatMap(s=>[
+    ...[-8,10].map(z=>({x:coast[0].x+s*22,z:coast[0].z+z,hx:3,hz:3,h:12})),
+    ...Array.from({length:10},(_,j)=>{
+      const w=12+.43*(9+8*Math.sin(Math.PI*(j+1)/12));
+      return {x:coast[1].x+s*w*.97,z:coast[1].z-14+j*4.16+2.57,hx:.52,hz:.52,h:4};
+    }),
+    {x:coast[2].x+s*22,z:coast[2].z+16,hx:3,hz:3,h:24},
+    {x:coast[2].x+s*10,z:coast[2].z+22,hx:1.75,hz:1.75,h:22},
+  ]),
   ...[-1, 1].map((s) => ({ x: den.x + s * 14, z: den.z, hx: 3, hz: 18, h: 19 })),
   { x: den.x, z: den.z + 15, hx: 15, hz: 3, h: 19 },
   { x: den.x, z: den.z, hx: 14, hz: 17, h: 9, y0: 16, underside: 16 },
