@@ -1,3 +1,4 @@
+import { DuoRoom } from './duoRoom';
 import {tideStage,tideMask} from '../game/tideStory';
 import {coast} from '../game/tideData';
 import {voidLevel} from '../game/celestials';
@@ -111,6 +112,7 @@ interface Peer {
   seen: number;
 }
 export const coop = {
+  duo: new DuoRoom(),
   role: 'off' as Role,
   room: '',
   status: '',
@@ -327,6 +329,7 @@ export function leaveRoom(s: Sim) {
   leave(s);
 }
 export function leave(s: Sim) {
+  coop.duo.clear();
   if (coop.role === 'host') {
     for (const p of coop.peers) bench(s, p.slot);
     coop.relay?.send({ t: 'bye' });
@@ -454,6 +457,7 @@ function onHostMsg(s: Sim, m: any) {
     }
     coop.key = 23; // the next snapshot carries everyone's body and name
     coop.relay?.send({ t: 'welcome', gid: m.gid, slot: p.slot, host: s.progress.level, hn: myName(s), wt: s.worldT });
+    coop.duo.sync(coop.relay, p.gid);
     coop.status = `房间 ${coop.room.slice(2)} · ${coop.peers.length + 1} 人`;
     return;
   }
@@ -470,6 +474,7 @@ function onHostMsg(s: Sim, m: any) {
     return;
   }
   p.seen = s.time;
+  if (m.t === 'duoMove') return coop.duo.input(s, coop.relay, p.gid, m);
   if (m.t === 'in') {
     const a = s.fighters[p.slot] as any;
     const prev: RemoteIn = a.rin ?? { mx: 0, mz: 0, yaw: 0, cast: [] };
@@ -614,6 +619,7 @@ export function hostAfterStep(s: Sim, dt: number) {
       bench(s, p.slot);
       coop.peers = coop.peers.filter((x) => x !== p);
     }
+  coop.duo.tick(s, coop.relay, coop.peers);
   if (!coop.peers.length) {
     coop.outV.length = coop.outFx.length = coop.outEv.length = coop.outB.length = coop.outT.length = 0;
     if (s.guestBodies.length) s.guestBodies = [];
@@ -840,6 +846,7 @@ function onGuestMsg(s: Sim, m: any) {
     if (!again) s.toast(back ? '房主回来了，又在同一个江湖里了' : '进入了房主的江湖：怪、任务和世界都是房主的；你打到的经验和铜钱记在自己身上');
     return;
   }
+  if (m.t === 'duoBoard' && m.gid === coop.gid && s.netGuest) return coop.duo.receive(s, m);
   if (m.t === 'pay') {
     const P = s.progress;
     P.coins = (P.coins ?? 0) + m.coins;

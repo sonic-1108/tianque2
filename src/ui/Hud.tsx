@@ -766,6 +766,7 @@ function TeamBox({ sim }: { sim: Sim }) {
   return (
     <div className="quest team-box">
       <div className="quest-title">队友 · 房间 {coop.room.slice(2)} · 点名字带路</div>
+      {coop.duo.board && <div className="quest-what">O · {coop.duo.board.phase==='invite' ? (coop.role==='guest'?'收到双人邀请':'等待队友应邀') : '回到双人局'}</div>}
       {list.map((f) => {
         const a = f as any;
         const dx = f.pos[0] - p[0], dz = f.pos[2] - p[2], d = Math.round(Math.hypot(dx, dz));

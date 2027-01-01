@@ -1,3 +1,4 @@
+import { Duo } from './Duo';
 // 江湖 (O): your account (sign up / in with an email and a password, the cloud save, sign out), your friends (who's
 // online and how far, whisper, invite, add by 名号, requests), everyone online, and 组队 (a 联机 room: open one and read
 // its letters out, or type a friend's letters; an invite does the same in one click). From the very start of the game.
@@ -7,7 +8,7 @@ import { coop, hostRoom, joinRoom, leaveRoom } from '../net/coop';
 import { account, changePassword, login, logout, ranks, register, upload, type RankKey } from '../net/account';
 import { addFriend, answerFriend, dropFriend, invite, world } from '../net/world';
 
-type Tab = 'me' | 'friends' | 'all' | 'party' | 'rank';
+type Tab = 'me' | 'friends' | 'all' | 'party' | 'duo' | 'rank';
 const whisper = (name: string) => window.dispatchEvent(new CustomEvent('tq-whisper', { detail: name }));
 
 /** sign up or sign in (also on the start screen) */
@@ -307,7 +308,7 @@ function Ranks() {
 
 export function Online({ sim, onClose }: { sim: Sim; onClose: () => void }) {
   const [, setN] = useState(0);
-  const [tab, setTab] = useState<Tab>(account.auth ? 'friends' : 'me');
+  const [tab, setTab] = useState<Tab>(coop.duo.board ? 'duo' : account.auth ? 'friends' : 'me');
   useEffect(() => {
     const t = setInterval(() => setN((n) => n + 1), 400);
     return () => clearInterval(t);
@@ -325,6 +326,7 @@ export function Online({ sim, onClose }: { sim: Sim; onClose: () => void }) {
               ['friends', `好友${world.reqs.length ? ` (${world.reqs.length})` : ''}`],
               ['all', '在线'],
               ['party', '组队'],
+              ['duo', coop.duo.board ? '双人 ●' : '双人'],
               ['rank', '排行'],
             ] as [Tab, string][]
           ).map(([k, label]) => (
@@ -336,7 +338,11 @@ export function Online({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         {tab === 'me' && (signed ? <Me sim={sim} /> : <AccountForm onDone={() => setTab('friends')} />)}
         {tab === 'friends' && (signed ? <Friends sim={sim} /> : <p className="game-note">登录后才能加好友。</p>)}
         {tab === 'all' && (signed ? <All sim={sim} /> : <p className="game-note">登录后，在线的人都在同一个江湖里，路上就能遇见。</p>)}
-        {tab === 'party' && <Party sim={sim} redraw={redraw} />}
+        {tab === 'party' && <>
+          <Party sim={sim} redraw={redraw} />
+          <div className="online-row"><button className="hot" onClick={()=>setTab('duo')}>{coop.duo.board?'回到双人局':'双人江湖 · 同舟、翻牌、比剑'}</button></div>
+        </>}
+        {tab === 'duo' && <Duo sim={sim} party={()=>setTab('party')} redraw={redraw} />}
         {tab === 'rank' && <Ranks />}
         <button className="game-close" onClick={onClose}>
           离开 (Esc)
