@@ -853,6 +853,7 @@ export function giantTakes(f: Fighter, dmg: number) {
   const st = G(f);
   return st.open > 0 ? dmg * 2 : dmg;
 }
+export const giantCast = (f:Fighter) => G(f)?.move ?? null;
 export const giantOpen = (f: Fighter) => G(f)?.open ?? 0;
 export const giantPhase = (f: Fighter) => G(f)?.phase ?? 1;
 /** keep bodies out of a giant's girth */

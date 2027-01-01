@@ -761,7 +761,8 @@ export function Rig({ sim, id }: { sim: Sim; id: number }) {
       if (gp && clips[gp.key]) key = gp.key;
       else if ((key === 'run' || key === 'walk' || (key === 'idle' && body.turn > 0.6)) && clips.g_walk) key = 'g_walk';
     }
-    const restarted = f.act !== lastAct.current.act || f.anim !== lastAct.current.anim || f.actT < lastAct.current.t - 0.01 || (!!gp && gp.id !== body.gpId);
+    const restarted = gp ? gp.id !== body.gpId :
+      f.act !== lastAct.current.act || f.anim !== lastAct.current.anim || f.actT < lastAct.current.t - 0.01;
     body.gpId = gp?.id ?? null;
     lastAct.current.act = f.act;
     lastAct.current.anim = f.anim;

@@ -898,3 +898,28 @@ button:not(:disabled):hover { border-color: var(--gold); }
 .hansi-row span { flex: 1; line-height: 1.5; }
 .hansi-tiers { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; margin: 4px 0 10px; }
 .hansi-tiers .won { background: #1f5f86; color: #fff; }
+
+.gb-cast {
+  position: relative; display: flex; align-items: center; width: fit-content; margin: 6px auto;
+  padding: 4px 13px 6px; gap: 10px; border-radius: 5px; overflow: hidden; font-size: 14px;
+  background: linear-gradient(100deg,#431c17ef,#151922eb); color: #ffe2a7; border: 1px solid #e1a65c88;
+}
+.gb-cast span { color: #fffbef; }
+.gb-cast strong { font-variant-numeric: tabular-nums; }
+.gb-cast i { position: absolute; inset: auto 0 0; height: 3px; background: linear-gradient(90deg,#e34f26,#ffdd87); transform-origin: left; transition: transform .09s linear; }
+.gate-chart { display: flex; gap: 12px; align-items: start; padding: 13px 16px; border-radius: 7px; color: #ffedbd; background: radial-gradient(ellipse at top right,#34685d,#10282d 80%); }
+.gate-chart svg, .gate-item svg { flex: none; }
+.gate-chart details { color: #c4e0d3; font-size: 13px; line-height: 1.7; }
+.gate-chart summary { margin-top: 3px; cursor: pointer; }
+.gate-tabs { display: flex; gap: 5px; margin: 10px 0; align-items: center; flex-wrap: wrap; }
+.gate-tabs span { font-size: 13px; margin-left: auto; }
+.gate-tabs button { font: inherit; font-size: 14px; border: 1px solid #a28e69; color: inherit; background: transparent; border-radius: 14px; padding: 4px 10px; cursor: pointer; }
+.gate-tabs button[aria-pressed=true] { color: #ffeab9; background: #24524c; }
+.board-list.gate-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); max-height: 48vh; }
+.gate-list .gate-item { align-items: center; gap: 9px; background: linear-gradient(115deg,#152c30,#26493f); color: #ffedc7; }
+.gate-list .gate-item:hover:not(:disabled) { background: #315c55; border-color: #e8bb6a; }
+.gate-list .gate-item.done { opacity: .85; background: #433f39; }
+.gate-list .gate-item.here { border: 1px solid #f5c052; background: #633626; }
+.gate-item small { display: block; color: #cce1d9; font-size: 12px; }
+.gate-item .bi-reward { font-size: 12px; color: #ffe2a6; flex: none; }
+@media(max-width: 560px) { .board-list.gate-list { grid-template-columns: 1fr; } }

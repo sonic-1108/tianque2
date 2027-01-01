@@ -1,3 +1,4 @@
+import { Cover, Glyph, Tactical } from './DuoArt';
 import { useState } from 'react';
 import { coop, myName } from '../net/coop';
 import { bonus, paidToday } from '../net/duoRoom';
@@ -64,12 +65,14 @@ function Boat({ b }: { b: Board }) {
   );
 }
 function report(b: Board, me: Seat) {
+  if (b.mode === 'dragon') return b.result === 'pass' ? '双剑镇潮，恶蛟归海！' : '阵法已破，再试一局';
   if (b.result === 'pass') return b.mode === 'boat' ? '平安靠岸，八道礁尽过！' : '十六灯影，悉数归匣！';
   if (b.result === 'lose') return b.mode === 'boat' ? '船身破损，渡潮失败' : '灯会散场，尚有未合的灯影';
   if (b.result === 'draw') return '平分秋色';
   return b.result === me ? '你赢了这一场' : '对方技高一筹';
 }
 export function Duo({ sim, party, redraw }: { sim: Sim; party: () => void; redraw: () => void }) {
+  const [preview, choose] = useState<Mode>('dragon');
   const [selected, pick] = useState('');
   const { duo, peers, role, relay } = coop,
     b = duo.board,
@@ -115,27 +118,38 @@ export function Duo({ sim, party, redraw }: { sim: Sim; party: () => void; redra
             </>
           )}
         </div>
-        {modes.map((m) => (
-          <div key={m} className={'duo-choice ' + m}>
-            <span className="duo-seal">{games[m].seal}</span>
-            <div>
-              <b>{games[m].name}</b>　
-              <small>
-                {games[m].type} · {paidToday(sim, m) ? '今日已领' : bonus + ' 文'}
-              </small>
-              <p>{games[m].summary}</p>
-              <small>
-                {sim.progress.done?.['duoWon_' + m] ? '◆ 已获' : '胜得'}「{games[m].title}」
-              </small>
-            </div>
-            {host && peer && <button onClick={() => invite(m)}>邀战</button>}
+        <div className="duo-gallery">
+          {modes.map((m) => (
+            <button key={m} onClick={() => choose(m)} aria-pressed={preview === m}>
+              <Cover mode={m} />
+              <em>{games[m].type}</em>
+              <strong>{games[m].name}</strong>
+              <small>{paidToday(sim, m) ? '今日已领' : '◈ ' + bonus}</small>
+            </button>
+          ))}
+        </div>
+        <div className="duo-intro">
+          <div>
+            <b>{games[preview].summary}</b>
+            <br />
+            <small>
+              {sim.progress.done?.['duoWon_' + preview] ? '◆ 已获' : '胜得'}「{games[preview].title}」
+            </small>
           </div>
-        ))}
-        <p className="game-tip">
-          协作通关或比剑打完，每项每天各领一次铜钱（北京时间零点刷新）。三项都赢过可得「江湖知己」。
-          <br />
-          组队时外面的世界还在运行，建议先到安全处落座。
-        </p>
+          {host && peer ? (
+            <button onClick={() => invite(preview)}>邀战</button>
+          ) : role === 'off' ? (
+            <button onClick={party}>去组队</button>
+          ) : (
+            <small>{host ? '等队友加入' : '由房主邀战'}</small>
+          )}
+        </div>
+        <details className="duo-info">
+          <summary>玩法与奖励</summary>
+          <p>{games[preview].rules}</p>
+          <p>协作通关或打完对决，每项每天奖励 {bonus} 文，北京时间零点刷新。五项都赢过可得「五绝同游」。</p>
+          <p>联机时外面仍会发生战斗，请在安全处入座。</p>
+        </details>
       </div>
     );
   const mode = games[b.mode],
@@ -154,17 +168,22 @@ export function Duo({ sim, party, redraw }: { sim: Sim; party: () => void; redra
     redraw();
   };
   const order = b.lead === me;
-  const myTurn = b.picks[me] === -1 && (b.mode !== 'pairs' || order || b.picks[other] !== -1);
+  const myTurn =
+    b.mode === 'four' ? order : b.picks[me] === -1 && (b.mode !== 'pairs' || order || b.picks[other] !== -1);
   const roleName = (seat: Seat) =>
-    b.mode === 'boat'
-      ? seat === b.lead
-        ? '舵手'
-        : '桨手'
-      : b.mode === 'pairs'
+    b.mode === 'four'
+      ? seat === 0
+        ? '● 黑棋'
+        : '○ 白棋'
+      : b.mode === 'boat'
         ? seat === b.lead
-          ? '先翻'
-          : '后翻'
-        : '';
+          ? '舵手'
+          : '桨手'
+        : b.mode === 'pairs'
+          ? seat === b.lead
+            ? '先翻'
+            : '后翻'
+          : '';
   const labels = b.mode === 'sword' ? blades : order ? ['向左', '直行', '向右'] : ['收桨 · 0', '轻划 · 1', '全力 · 2'];
   return (
     <div className="duo">
@@ -196,9 +215,24 @@ export function Duo({ sim, party, redraw }: { sim: Sim; party: () => void; redra
         ))}
       </div>
       {waiting ? (
-        <p>{mode.story}</p>
+        <>
+          <Cover mode={b.mode} />
+          <p>{mode.story}</p>
+        </>
       ) : (
         <>
+          {(b.mode === 'four' || b.mode === 'dragon') && <Tactical b={b} me={me} move={move} />}
+          {b.mode === 'sword' && (
+            <div className="duo-spar">
+              <Cover mode="sword" key={b.round} hit={b.last.length > 0} />
+              {b.last.map((n, i) => (
+                <span key={i}>
+                  <Glyph i={8 + n} />
+                  {blades[n]}
+                </span>
+              ))}
+            </div>
+          )}
           {b.mode === 'boat' && (
             <>
               <Boat b={b} />
@@ -232,7 +266,16 @@ export function Duo({ sim, party, redraw }: { sim: Sim; party: () => void; redra
                     onClick={() => move(k)}
                     aria-label={`第${k + 1}张 ${faces[v] ?? '未翻'}`}
                   >
-                    {faces[v] ?? k + 1}
+                    <span className="duo-face" key={v}>
+                      {v < 0 ? (
+                        <>
+                          <i>✧</i>
+                          <small>{k + 1}</small>
+                        </>
+                      ) : (
+                        <Glyph i={v} />
+                      )}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -241,23 +284,29 @@ export function Duo({ sim, party, redraw }: { sim: Sim; party: () => void; redra
               </div>
             </>
           )}
-          <div aria-live="polite" className="duo-log">
-            {b.log || mode.story}
-          </div>
+          {b.log && (
+            <div aria-live="polite" className="duo-log">
+              {b.log}
+            </div>
+          )}
           {!ended && (
             <div className="duo-status">
               {myTurn
-                ? b.mode === 'pairs'
-                  ? '轮到你翻牌'
-                  : b.mode === 'boat'
-                    ? '你来' + (order ? '选方向' : '决定划几格')
-                    : '选好招式后自动锁定'
+                ? b.mode === 'four'
+                  ? '轮到你落子'
+                  : b.mode === 'dragon'
+                    ? '选剑夹击 · 避开红雷 · 绿莲回血'
+                    : b.mode === 'pairs'
+                      ? '轮到你翻牌'
+                      : b.mode === 'boat'
+                        ? '你来' + (order ? '选方向' : '决定划几格')
+                        : '选好招式后自动锁定'
                 : b.mode === 'sword'
                   ? '已锁定「' + blades[b.picks[me]] + '」，等对方出招'
                   : '等搭档行动…'}
             </div>
           )}
-          {b.mode !== 'pairs' && !ended && (
+          {(b.mode === 'boat' || b.mode === 'sword') && !ended && (
             <div className="online-row">
               {labels.map((name, j) => (
                 <button
@@ -266,6 +315,7 @@ export function Duo({ sim, party, redraw }: { sim: Sim; party: () => void; redra
                   disabled={!legal(b, me, j)}
                   onClick={() => move(j)}
                 >
+                  <Glyph i={b.mode === 'sword' ? 8 + j : order ? 12 + j : 1} />
                   {name}
                 </button>
               ))}
@@ -279,7 +329,10 @@ export function Duo({ sim, party, redraw }: { sim: Sim; party: () => void; redra
           <p>{duo.receipt}</p>
         </>
       ) : (
-        <p className="duo-rules">{mode.rules}</p>
+        <details className="duo-info" open={waiting}>
+          <summary>怎么玩</summary>
+          <p>{mode.rules}</p>
+        </details>
       )}
       <div className="online-row">
         {waiting &&

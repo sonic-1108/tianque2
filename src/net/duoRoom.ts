@@ -11,12 +11,13 @@ type Delivery = { board: Board | null; remaining: number };
 function settle(s: Sim, b: Board, me: Seat) {
   const d = done(s.progress);
   const won = b.result === 'pass' || b.result === me;
-  if (!won && b.mode !== 'sword') return '这次没有过关，再试一次吧。';
+  if (!won && b.mode !== 'sword' && b.mode !== 'four') return '这次没有过关，再试一次吧。';
   const collect = !paidToday(s, b.mode);
   if (won) {
     d['duoWon_' + b.mode] = 1;
     addTitle(s, games[b.mode].title);
-    if (modes.every((m) => d['duoWon_' + m])) addTitle(s, '江湖知己');
+    if (['boat', 'pairs', 'sword'].every((m) => d['duoWon_' + m])) addTitle(s, '江湖知己');
+    if (modes.every((m) => d['duoWon_' + m])) addTitle(s, '五绝同游');
   }
   if (collect) d['duoDay_' + b.mode] = day();
   earn(s, collect ? bonus : 0);
@@ -91,9 +92,12 @@ export class DuoRoom {
         !Array.isArray(b.names) ||
         b.names.length !== 2 ||
         !b.names.every((n) => typeof n === 'string') ||
+        b.cards?.length !== (b.mode === 'four' ? 42 : b.mode === 'dragon' ? 9 : b.mode === 'pairs' ? 16 : 0) ||
         ![b.picks, b.hp, b.qi, b.cards, b.last].every(
-          (a) => Array.isArray(a) && a.length <= 16 && a.every(Number.isInteger),
+          (a) => Array.isArray(a) && a.length <= 42 && a.every(Number.isInteger),
         ) ||
+        ![b.picks, b.hp, b.qi].every((a) => a.length === 2) ||
+        (b.mode === 'dragon' && (b.hp[0] < 0 || b.hp[0] > 3 || b.hp[1] < 0 || b.hp[1] > 15)) ||
         !Number.isInteger(b.turn) ||
         typeof b.log !== 'string' ||
         !Number.isFinite(m.remaining))

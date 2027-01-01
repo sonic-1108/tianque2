@@ -55,6 +55,11 @@ const CHARGE: GMotion = { clip: 'g_crouch', seg: [0.0, 0.12, 0.18, 0.3], charge:
 // jump_down starts up on a ledge, so only its fall and landing are used; the gathering crouch is box_02's guard
 const LEAP = (h: number): GMotion => ({ clip: 'g_leap', seg: [0.5, 0.55, 0.64, 0.85], strike: 0.7, leap: h, windClip: 'g_crouch', windSeg: [0.0, 0.12] });
 
+const coastMotion: Record<string,Record<string,GMotion>> = {
+  rayCourt:{sweep:{...SLAM,spin:1,strike:.45},slam:THROW,pools:{...PUSH,at:.68}},
+  boneCourt:{roar:POUND,slam:LEAP(.38),pools:ROAR,quake:{...PUSH,strike:.34}},
+  bellCourt:{quake:PUSH,sweep:{...SWEEP,strike:.39},boulders:THROW,roar:LEAP(.29)},
+};
 export const GIANT_MOTION: Record<string, GMotion> = {
   // 血傀 · 雷彪
   slam: SLAM,
@@ -149,7 +154,8 @@ export function giantPose(f: Fighter, openFor: number): GPose | null {
   if (!st) return null;
   const mv = st.move;
   if (mv && f.hp > 0) {
-    const mo = GIANT_MOTION[mv.m.id];
+    const boss=(f as any).giant.key;
+    const mo = coastMotion[boss]?.[mv.m.id] ?? GIANT_MOTION[mv.m.id];
     if (!mo) return null;
     const W = mv.m.wind, t = mv.t;
     const [s0, s1, s2, s3] = mo.seg;
@@ -186,6 +192,12 @@ export function giantPose(f: Fighter, openFor: number): GPose | null {
       const R = Math.max(0.35, W + 0.6 - Ti);
       pose.u = s2 + (s3 - s2) * easeOut(Math.min(1, (t - Ti) / R));
     }
+    // Shift weight back, drive through contact, then settle before returning to idle.
+    const gather = Math.sin(Math.PI*.5*Math.min(1,t/Math.max(.01,Ts)));
+    const drive = Math.exp(-(((t-Ti)/.15)**2));
+    const settle = Math.max(0,1-Math.max(0,t-Ti)/.46);
+    pose.lean = ((mo.leap ? .09 : -.095) * gather + (mo.leap ? .12 : .28) * drive) * settle;
+    if(!mo.spin && !mo.leap)pose.spin=(drive-.5*gather)*.33*settle;
     if (mo.spin) {
       // wound back through the wind-up, then round in full turns as the strike falls
       const back = -0.7;

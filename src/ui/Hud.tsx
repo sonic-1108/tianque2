@@ -30,7 +30,7 @@ import type { Sim } from '../game/sim';
 import { ULT_CHARGE } from '../game/sim';
 import { SKILLS } from '../game/skills';
 import { DENS, FOE_KINDS, bossNameOf, menNameOf } from '../game/foes';
-import { giantOf, giantOpen, giantPhase } from '../game/giants';
+import { giantCast, giantOf, giantOpen, giantPhase } from '../game/giants';
 import { WORLD_R } from '../game/world';
 import { INNER_R, ROADS } from '../game/layout';
 import { OUTER_ROADS, TOWNS } from '../game/outer';
@@ -940,18 +940,42 @@ function GiantBar({ sim }: { sim: Sim }) {
   const open = giantOpen(g) > 0, ph = giantPhase(g);
   const monk = giantOf(g)?.key === 'kuhan';
   const fire = monk && ph === 3;
+  const cast = giantCast(g);
+  const attack = cast && cast.t < cast.m.wind ? cast.m : null;
+  const tactics: Record<string, string> = {
+    qj_cores: '用反色印齐击双核',
+    qj_beam: '躲到柱后',
+    qj_lock: '被锁者引开，队友击背',
+  };
+  const hint = {
+    cone: ['M16 27 3 10Q16 -1 29 10Z', '绕到身后'],
+    circle: ['M28 16a12 12 0 1 1-24 0a12 12 0 1 1 24 0M12 16h8M16 12v8', '离开落点'],
+    ring: ['M30 16a14 14 0 1 1-28 0a14 14 0 1 1 28 0M22 16a6 6 0 1 0-12 0a6 6 0 1 0 12 0', '进内圈或远离'],
+    line: ['M9 3v26M23 3v26M12 13l4-6 4 6m-8 9 4-6 4 6', '向侧面闪避'],
+  };
   return (
     <div className={'giant-bar' + (open ? ' open' : '')}>
       <div className="gb-name">
         {fire ? '焚窟火僧 · 苦寒' : g.name} <span>{['', '一', '二', '三'][ph]}阶</span>
         <span className="learned">{isRed(g) ? '红血 · ' : ''}已学 {(g as any).bmN ?? nodesOf(sim, g)} / {MAX_NODES}</span>
-        {open && <em>破绽！伤害翻倍</em>}
+        {open && <em>破绽 · 伤害翻倍 {giantOpen(g).toFixed(1)} 秒</em>}
       </div>
       <div className="gb-bar">
         <i style={{ width: `${(g.hp / g.maxHp) * 100}%` }} />
         <s style={{ left: monk ? '50%' : '33.3%' }} />
         <s style={{ left: monk ? '75%' : '66.6%' }} />
       </div>
+      {attack && cast && (
+        <div className="gb-cast">
+          <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+            <path d={hint[attack.shape][0]} stroke="currentColor" strokeWidth="2" fill="currentColor" fillOpacity=".24" fillRule="evenodd" />
+          </svg>
+          <b>{attack.name}</b>
+          <span>{tactics[attack.id] ?? hint[attack.shape][1]}</span>
+          <strong>{(Math.ceil((attack.wind - cast.t) * 10) / 10).toFixed(1)} 秒</strong>
+          <i style={{ transform: 'scaleX(' + cast.t / attack.wind + ')' }} />
+        </div>
+      )}
       {fire && <div className="gb-name"><span>岩浆正在蔓延 · 站上未发红的石地</span></div>}
     </div>
   );

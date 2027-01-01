@@ -1,5 +1,24 @@
 // 双人江湖. Only the room host holds the deck and unresolved sword choices.
 export const games = {
+  dragon: {
+    name: '双侠镇蛟',
+    seal: '蛟',
+    type: '合击',
+    summary: '避开雷区，隔阵夹击。',
+    story: '恶蛟破封，两人合力守住江心九宫阵。',
+    rules:
+      '每人选一格，踩雷扣一点心火，挤在同格不能攻击。安全的双剑相隔阵心可合击 3 点，普通双击 1 点。绿莲回复 1 点心火。七轮内击退恶蛟。',
+    title: '伏蛟客',
+  },
+  four: {
+    name: '四象连珠',
+    seal: '棋',
+    type: '棋局',
+    summary: '轮流落子，抢先连四。',
+    story: '石桌一方，黑白两色。让子落到最底，试试谁先看穿对方的下一步。',
+    rules: '点任意一列落子。横、竖、斜线任意四颗同色棋子连在一起就赢。',
+    title: '弈林高手',
+  },
   boat: {
     name: '同舟渡险',
     summary: '一人掌舵，一人划桨，合力闯过八道礁口。',
@@ -87,6 +106,14 @@ export function deal(mode: Mode, gid: string, names: [string, string], now = Dat
     matches: 0,
   };
   const deck: number[] = [];
+  if (mode === 'four') {
+    board.cards = Array(42).fill(-1);
+    board.lead = Math.random() < 0.5 ? 0 : 1;
+  }
+  if (mode === 'dragon') {
+    board.hp = [3, 15];
+    storm(board);
+  }
   if (mode === 'boat') channel(board);
   if (mode === 'pairs') {
     board.cards = Array(16).fill(-1);
@@ -105,6 +132,8 @@ export function view(b: Board, me: Seat): Board {
 }
 export function legal(b: Board, me: Seat, n: number) {
   if (b.phase !== 'play' || !Number.isInteger(n) || n < 0 || b.picks[me] !== -1) return false;
+  if (b.mode === 'four') return me === b.lead && n < 7 && b.cards[n] === -1;
+  if (b.mode === 'dragon') return n < 9;
   if (b.mode === 'pairs')
     return (
       n < 16 &&
@@ -168,6 +197,71 @@ function duel(b: Board) {
   b.log = b.picks.map((k, i) => b.names[i] + ' · ' + blades[k] + (dmg[i] ? ' −' + dmg[i] : '')).join('　/　');
   if (!b.hp[0] || !b.hp[1] || b.round === 12) b.result = b.hp[0] === b.hp[1] ? 'draw' : b.hp[0] > b.hp[1] ? 0 : 1;
 }
+
+// -1 lightning, 0 strike, 1 lotus. Keep a safe mirrored pair in every storm.
+function storm(b: Board) {
+  const pair = Math.floor(Math.random() * 4);
+  const cells = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((k) => k !== pair && k !== 8 - pair);
+  b.cards = Array(9).fill(0);
+  for (let j = 0; j < (b.hp[1] > 7 ? 4 : 6); j++) {
+    const i = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
+    b.cards[i] = j === 0 ? 1 : -1;
+  }
+}
+function raid(b: Board) {
+  const [p, q] = b.picks;
+  b.last = [p, q];
+  const hits = b.picks.filter((k) => b.cards[k] < 0).length;
+  const heal = b.cards[p] === 1 || b.cards[q] === 1;
+  const damage = hits || p === q || heal ? 0 : p + q === 8 ? 3 : 1;
+  b.hp[0] = Math.max(0, Math.min(3, b.hp[0] - hits + Number(heal)));
+  b.hp[1] = Math.max(0, b.hp[1] - damage);
+  b.log = hits
+    ? '雷击 −' + hits + (heal ? ' · 青莲 +1' : '')
+    : heal
+      ? '青莲回复'
+      : p === q
+        ? '撞在一起，分开站位'
+        : damage === 3
+          ? '双剑合璧 −3'
+          : '斩击 −1';
+  if (!b.hp[1]) b.result = 'pass';
+  else if (b.hp[0] <= 0 || b.round === 7) b.result = 'lose';
+  else storm(b);
+}
+function drop(b: Board, col: number) {
+  let r = 5;
+  while (b.cards[r * 7 + col] !== -1) r--;
+  const id = r * 7 + col;
+  b.cards[id] = b.lead;
+  b.last = [id];
+  for (const [dx, dy] of [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [1, -1],
+  ]) {
+    const run = [id];
+    for (const sign of [-1, 1]) {
+      for (let j = 1; j < 7; j++) {
+        const x = col + j * sign * dx,
+          y = r + j * sign * dy;
+        if (x < 0 || x >= 7 || y < 0 || y >= 6 || b.cards[y * 7 + x] !== b.lead) break;
+        run.push(y * 7 + x);
+      }
+    }
+    if (run.length >= 4) {
+      b.last = run;
+      b.result = b.lead;
+      break;
+    }
+  }
+  if (b.result === null && b.round === 42) b.result = 'draw';
+  if (b.result === null) {
+    b.round++;
+    b.lead = b.lead === 0 ? 1 : 0;
+  } else b.phase = 'end';
+}
 export function act(t: Table, me: Seat, turn: number, n: number, now = Date.now()) {
   const b = t.board;
   // Two inputs may cross on the wire. Accept the other player's first
@@ -178,13 +272,20 @@ export function act(t: Table, me: Seat, turn: number, n: number, now = Date.now(
   if (b.phase === 'invite') {
     if (me !== 1 || n !== -1) return false;
     b.phase = 'play';
+  } else if (b.mode === 'four') {
+    if (!legal(b, me, n)) return false;
+    drop(b, n);
   } else {
     if (!legal(b, me, n)) return false;
     if (b.mode === 'pairs') pairFlip(t, me, n);
     else b.picks[me] = n;
     if (b.picks.every((k) => k >= 0)) {
       if (b.mode === 'boat') row(b);
-      if (b.mode === 'sword') duel(b);
+      if (b.mode === 'sword') {
+        b.last = [...b.picks];
+        duel(b);
+      }
+      if (b.mode === 'dragon') raid(b);
       b.picks = [-1, -1];
       if (b.result !== null) b.phase = 'end';
       else {

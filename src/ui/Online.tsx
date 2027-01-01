@@ -340,7 +340,7 @@ export function Online({ sim, onClose }: { sim: Sim; onClose: () => void }) {
         {tab === 'all' && (signed ? <All sim={sim} /> : <p className="game-note">登录后，在线的人都在同一个江湖里，路上就能遇见。</p>)}
         {tab === 'party' && <>
           <Party sim={sim} redraw={redraw} />
-          <div className="online-row"><button className="hot" onClick={()=>setTab('duo')}>{coop.duo.board?'回到双人局':'双人江湖 · 同舟、翻牌、比剑'}</button></div>
+          <div className="online-row"><button className="hot" onClick={()=>setTab('duo')}>{coop.duo.board?'回到双人局':'双人江湖 · 五种玩法'}</button></div>
         </>}
         {tab === 'duo' && <Duo sim={sim} party={()=>setTab('party')} redraw={redraw} />}
         {tab === 'rank' && <Ranks />}

@@ -122,4 +122,49 @@ for (let n = 0; n < 3; n++) {
   act(lost, lead === 0 ? 1 : 0, lost.board.turn, 1);
 }
 assert.equal(reveal(lost, 1).result, 'lose');
-console.log('双人三局、交错操作、隐藏信息、退出、超时、奖励通过');
+A.invite(host, ha, 'dragon', 'g', names);
+accept();
+for (let i = 0; i < 5; i++) {
+  const cells = A.board!.cards;
+  assert.deepEqual(cells, B.board!.cards);
+  const idx = [0, 1, 2, 3].find((k) => cells[k] === 0 && cells[8 - k] === 0)!;
+  assert(Number.isInteger(idx));
+  const prev = B.board!;
+  play(idx);
+  B.move(guest, gb, 'g', prev, 8 - idx);
+  assert.equal(B.board!.hp[1], 12 - 3 * i);
+}
+assert.equal(A.board!.result, 'pass');
+for (const s of [host, guest]) assert(s.progress.titles?.includes('伏蛟客'));
+play(-2);
+A.invite(host, ha, 'four', 'g', names);
+accept();
+const starter = A.board!.lead;
+const moves = [play, join];
+moves[1 - starter](4);
+assert.equal(A.board!.turn, 1);
+for (let k = 0; k < 7; k++) moves[A.board!.lead](k % 2);
+assert.equal(B.board!.result, starter);
+assert.equal(A.board!.last.length, 4);
+assert([host, guest][starter].progress.titles?.includes('五绝同游'));
+for (const s of [host, guest]) assert(paidToday(s, 'four'));
+for (const cols of [
+  [0, 6, 1, 6, 2, 6, 3],
+  [0, 1, 1, 2, 4, 2, 2, 3, 4, 3, 5, 3, 3],
+  [6, 5, 5, 4, 2, 4, 4, 3, 2, 3, 1, 3, 3],
+]) {
+  const t = deal('four', 'g', names),
+    b = t.board;
+  act(t, 1, 0, -1);
+  const first = b.lead;
+  for (const col of cols) {
+    assert(act(t, b.lead, b.turn, col));
+    assert(!act(t, b.lead, b.turn - 1, col));
+  }
+  assert.equal(b.result, first);
+}
+const full = deal('four', 'g', names);
+act(full, 1, 0, -1);
+for (let i = 0; i < 6; i++) assert(act(full, full.board.lead, full.board.turn, 0));
+assert(!legal(full.board, full.board.lead, 0));
+console.log('双人五局、交错操作、隐藏信息、连珠四向、退出、超时、奖励通过');

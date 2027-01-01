@@ -1,7 +1,8 @@
 // A giant's warnings (game/giants.ts sim.teles): a red mark on the ground for every blow on its way, the shape of where
 // it lands (a disc, a ring, a fan, a strip), its edge bright, filling from the middle as the moment comes; a white flash
 // in its last tenth of a second.
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { giantTrails } from './vfx/GiantTrails';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { Sim } from '../game/sim';
@@ -24,7 +25,14 @@ void main(){
   float stripes = 0.5 + 0.5 * sin((d - uT * 3.0) * 4.0);
   float a = 0.16 + 0.14 * stripes + edge * 0.6 + fill * 0.32;
   vec3 c = mix(uC, vec3(1.0), smoothstep(0.9, 1.0, uK) * 0.8);
-  gl_FragColor = vec4(c * 1.4, a);
+  float lane = uShape > 2.5 ? vP.y : d;
+  float lo = uShape > 2.5 ? -1.0 : (uShape > 0.5 && uShape < 1.5 ? uR2 : 0.0);
+  float progress = mix(lo,uR,uK);
+  float leading = 1.0 - smoothstep(.03,.27,abs(lane-progress));
+  float glyphs = uShape > 2.5 ? cos(vP.y*3.7-abs(vP.x)*4.7-uT*7.) : cos(atan(vP.x,vP.y+.00001)*24.+uT*1.8);
+  float ticks = smoothstep(.48,.95,glyphs) * (1.0 - smoothstep(.05,.49,abs(lane-uR+.77)));
+  c = mix(c,vec3(1.,.88,.52),.85*max(ticks,leading));
+  gl_FragColor = vec4(c * 1.4, min(.97, a*.85+.52*max(ticks,leading)));
 }`;
 
 const SHAPE: Record<Tele['shape'], number> = { circle: 0, ring: 1, cone: 2, line: 3 };
@@ -53,9 +61,13 @@ export function Telegraphs({ sim }: { sim: Sim }) {
       group.add(m);
       items.push(m);
     }
-    return { group, items };
+    const trails=giantTrails();
+    group.add(trails.mesh);
+    return { group, items, trails };
   }, []);
+  useEffect(()=>()=>{pool.trails.dispose();for(const m of pool.items){m.geometry.dispose();(m.material as THREE.Material).dispose()}},[pool]);
   useFrame((state) => {
+    pool.trails.update(sim);
     const T = sim.teles;
     pool.items.forEach((m, i) => {
       const t = T[i];

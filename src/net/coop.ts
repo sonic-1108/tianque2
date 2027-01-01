@@ -979,7 +979,13 @@ function applySnap(s: Sim, m: any) {
       const [key, mid, mt, open, phase, awake, lavaT] = row[14];
       const def = GIANTS[key];
       const move = def?.moves.find((x) => x.id === mid);
-      a.giant.move = move ? { m: move, t: mt, marks: [], done: mt >= move.wind } : null;
+      // Preserve the attack identity so the rig doesn't restart the clip on every snapshot.
+      const prev = a.giant.move;
+      if (move && prev?.m === move && mt >= (prev.netTime ?? 0)) {
+        prev.t = Math.min(mt + .045, Math.max(prev.t, mt));
+        prev.netTime = mt;
+        prev.done = mt >= move.wind;
+      } else a.giant.move = move ? { m: move, t: mt, netTime: mt, marks: [], done: mt >= move.wind } : null;
       a.giant.lavaT = lavaT ?? undefined;
       a.giant.open = open;
       a.giant.phase = phase;
@@ -1221,6 +1227,8 @@ export function guestStep(s: Sim, dt: number, inp: { move: number[]; camYaw: num
     dy = ((dy + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     f.yaw += dy * k;
     f.actT += dt;
+    const cast = (f as any).giant?.move;
+    if (cast) cast.t = Math.min((cast.netTime ?? cast.t) + .12, cast.t + dt);
   }
   for (const a of s.animals as any[]) {
     const t = a.netT;
