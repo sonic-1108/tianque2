@@ -59,7 +59,7 @@ export function Falls({ sim }: { sim: Sim }) {
       if ('activate' in a) a.activate();
     });
     return () => {
-      valley.tide.sites.forEach(site => site.dispose());
+      valley.tide.dispose();
       valley.divine.visitor.dispose();
       valley.divine.actors.forEach((a) => {
         if ('dispose' in a) a.dispose();

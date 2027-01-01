@@ -37,7 +37,9 @@ export function sacredLand(x: number, z: number, height: number) {
 }
 const kingsSeat = { x: 784, z: 297.55 };
 export const sacredSolids = [
+  {x:coast[1].x,z:coast[1].z+22.4,hx:7.45,hz:3.42,h:12},
   ...[-1,1].flatMap(s=>[
+    {x:coast[0].x+s*10.5,z:coast[0].z+22,hx:5.86,hz:.22,h:1.84},
     ...[-8,10].map(z=>({x:coast[0].x+s*22,z:coast[0].z+z,hx:3,hz:3,h:12})),
     ...Array.from({length:10},(_,j)=>{
       const w=12+.43*(9+8*Math.sin(Math.PI*(j+1)/12));
