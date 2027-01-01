@@ -292,10 +292,15 @@ function ribs(b: Forge, l: Forge) {
     ivory,
     18,
   );
-  b.gem(0, 11.5, 18.96, 0.76, 1.68, '#24bfb9');
+  b.oval([0, 6.31, 19.45], [1.26, 1.03, 1], ivory);
+  b.oval([0, 0.82, 19.71], [1.62, 0.91, 0.92], bone);
+  b.gem(0, 11.5, 18.73, 0.76, 1.68, '#24bfb9');
+  l.put(crystal, V(0, 11.5, 18.51), V(0.47, 1.1, 0.29), aqua);
   b.oval([0, 4.4, 24], [7.9, 4.8, 1.8], '#102332');
   for (let j = 0; j < 47; j++) {
-    const a = j * 2.4, r = Math.sqrt(j / 47), size = .04 + .083 * (1 - r);
+    const a = j * 2.4,
+      r = Math.sqrt(j / 47),
+      size = 0.04 + 0.083 * (1 - r);
     l.put(crystal, V(5.17 * r * sin(a), 3.7 + 1.89 * r * cos(a), 21.4), V(size, size * 1.7, size), aqua);
   }
 }
@@ -507,18 +512,37 @@ function bell(b: Forge, l: Forge) {
   for (let j = 0; j < 24; j++) {
     const a = (j * tau) / 24;
     const at = (r: number, y: number, d = 0): Pt => [r * sin(a + d), y, 22 + r * cos(a + d)];
-    const petal = (u: number, v: number): Pt =>
-      at(
-        5.92 - 0.78 * v + 0.16 * sin(PI * u),
-        7.23 + 0.28 * cos(8 * a) * (1 - v) + 1.94 * v,
-        (u - 0.5) * 0.26 * (0.67 + 0.33 * sin(PI * v)) * (1 - v ** 5),
-      );
-    b.sheet(5, 7, petal, j % 2 ? enamel : rim);
+    // Sample the bell profile, including the lip undulations. Sink the
+    // petal margins into the bronze so that oblique views show no gaps.
+    const petal = (u: number, v: number): Pt => {
+      const d = (u - 0.5) * 0.255 * (0.68 + 0.32 * sin(PI * v)) * (1 - v ** 5);
+      const t = 4 + 1.5 * v,
+        row = Math.floor(t),
+        blend = t - row;
+      const [r, h] = profile[row],
+        [r1, h1] = profile[row + 1];
+      const relief = 0.23 * sin(PI * u) * sin(PI * v) ** 0.42;
+      return at(r + (r1 - r) * blend - 0.025 + relief, h + (h1 - h) * blend + (1 - t / 6) * 0.43 * cos(8 * (a + d)), d);
+    };
+    b.sheet(8, 12, petal, j % 2 ? enamel : rim);
+    b.sheet(
+      2,
+      9,
+      (u, v) => {
+        const [x, y, z] = petal(0.45 + u * 0.1, 0.16 + v * 0.67);
+        return [x + 0.025 * sin(a), y, z + 0.025 * cos(a)];
+      },
+      j % 2 ? rim : bronze,
+    );
     const pt = at(5.13, 9.6);
     b.put(lantern, V(...pt), V(0.18, 0.18, 0.18), gold);
     if (!(j % 2)) {
       const leaf = (u: number, v: number): Pt =>
-        at(4.98 - 0.11 * v + 0.29 * sin(PI * u), 10 + 4.23 * v, (u - 0.5) * 0.489 * (0.2 + 0.77 * sin(PI * v)));
+        at(
+          4.88 - 0.13 * v + 0.34 * sin(PI * u) * sin(PI * v) ** 0.45,
+          10 + 4.23 * v,
+          (u - 0.5) * 0.489 * (0.2 + 0.77 * sin(PI * v)),
+        );
       b.sheet(6, 9, leaf, enamel);
       for (const k of [0, 1])
         b.line(
@@ -528,7 +552,9 @@ function bell(b: Forge, l: Forge) {
           1,
           11,
         );
-      l.put(crystal, V(...at(5.21, 12.14)), V(0.46, 1.19, 0.46), gold);
+      const setting = new T.Quaternion().setFromAxisAngle(V(0, 1, 0), a);
+      b.put(crystal, V(...at(5.08, 12.14)), V(0.72, 1.61, 0.36), rim, setting);
+      l.put(crystal, V(...at(5.23, 12.14)), V(0.46, 1.19, 0.32), gold, setting);
     }
   }
   b.line(
